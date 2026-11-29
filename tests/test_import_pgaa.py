@@ -5,6 +5,7 @@ einigen Zeilen getestet, die hier direkt stehen; der Integrationstest läuft nur
 ``db-source/`` lokal vorhanden ist.
 """
 
+import importlib.util
 from pathlib import Path
 
 import pytest
@@ -115,7 +116,8 @@ def test_package_snapshot_is_distributable():
 REAL = Path(__file__).parents[1] / "db-source"
 
 
-@pytest.mark.skipif(not (REAL / pgaa_xls.FILES["prompt"]).is_file(), reason="PGAA-Excel nicht vorhanden")
+@pytest.mark.skipif(not (REAL / pgaa_xls.FILES["prompt"]).is_file() or importlib.util.find_spec("xlrd") is None,
+                    reason="PGAA-Excel oder xlrd nicht vorhanden")
 def test_real_files_parse():
     prompt = pgaa_xls.parse_lines(REAL / pgaa_xls.FILES["prompt"], kind="prompt")
     assert len(prompt) > 30000 and prompt[0]["target"] == "H-1"

@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.2** · Stand 2026-11-26
+**Zu NucDB-Spezifikation 1.2** (Paket ab 1.2.0, aktuell 1.3.0) · Stand 2026-11-29
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -22,11 +22,14 @@ ohne weitere Einrichtung.
 
 | Wann | Eintrag in `pyproject.toml` bzw. `requirements.txt` |
 |---|---|
-| sobald NucDB auf GitHub veröffentlicht ist (empfohlen) | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.2.0` |
-| bis dahin, lokal auf dem Entwicklungsrechner | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
+| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0` |
+| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.3.0-py3-none-any.whl` |
+| beim Entwickeln an NucDB selbst | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
 
-Immer auf ein **Release-Tag** festlegen (`@v1.2.0`), nicht auf `main`. Ein Update auf `v1.x` ist
-nach Spezifikation 10 ohne Codeänderung möglich.
+Immer auf ein **Release-Tag** festlegen (`@v1.3.0`), nicht auf `main`. Ein Update auf `v1.x` ist
+nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
+getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
+Spezifikation 1.2; was sich ändert, steht in `CHANGELOG.md`.
 
 ### 1.2 PyInstaller-Builds
 
@@ -306,8 +309,9 @@ NucOffice *kann* zusätzlich zentral aktualisieren:
 - Eine neuere **verteilbare** Datenbank (geprüft mit `nucdb validate --distributable`) als Ordner nach
   `<NucOffice-Daten>/data/nucdb/` legen (Linux `~/.local/share/nucoffice/data/nucdb/`, Windows
   `%LOCALAPPDATA%\NucOffice\data\nucdb\`). Alle Tools nutzen sie dann automatisch (Spezifikation 2).
-- Quelle der Aktualisierung: ein Release-Asset `nucdb-data-<data_version>.zip` des NucDB-Repositorys
-  (wird mit dem ersten Release angelegt).
+- Quelle der Aktualisierung: das Release-Asset `nucdb-data-<data_version>.zip` des NucDB-Repositorys
+  (ab v1.3.0 bei jedem Release, mit `SHA256SUMS`). Es enthält den Ordner `nucdb/` und wird so
+  entpackt, dass `<NucOffice-Daten>/data/nucdb/manifest.json` entsteht.
 - Lokale Datenbanken mit nicht weitergebbaren Quellen (`db-local/`) **nie** verteilen.
 - Registry-Eintrag für NucDB selbst: `entry = "nucdb"` (Kommandozeile); der Editor mit GUI folgt.
 

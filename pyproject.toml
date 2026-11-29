@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nucdb"
-version = "1.2.0"
+version = "1.3.0"
 description = "NucDB – Nukliddatenbank (JSON) mit Lese-API, Einheiten-Umrechnung und Editor"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -25,6 +25,8 @@ dev = ["pytest>=8"]
 import = ["xlrd>=2"]
 # nur zum Erzeugen der HTML-Doku (tools/build_docs.py)
 docs = ["markdown>=3.5"]
+# nur zum Bauen eines Releases (tools/make_release.py)
+release = ["build>=1.2"]
 
 [project.scripts]
 nucdb = "nucdb.cli:main"

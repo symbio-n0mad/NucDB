@@ -291,6 +291,13 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    - Hauptzerfallsart = Zweig mit dem größten Verzweigungsverhältnis (z. B. B-n → β⁻, B+p → β⁺/EC).
    - Spezifikation unverändert (1.2): Plots lesen nur über die Lese-API.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
+   - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
+     `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,
+     `validate --distributable`, Wheel, Quellpaket, `nucdb-data-<data_version>.zip`, `SHA256SUMS`),
+     GitHub-Workflows `tests.yml` (3.11–3.13) und `release.yml` (Tag `v*` → GitHub-Release).
+     Paketversion und Spezifikation sind getrennt nummeriert (1.3.0 implementiert Spezifikation 1.2).
+   - **Offen: Umstellung der Konsumenten** in deren eigenen Projekten nach `NUCDB-INTEGRATION.md`
+     (plotSPE über die Werkstatt, ActivityPartitioner, radonlab), jeweils mit `@v1.3.0`.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 

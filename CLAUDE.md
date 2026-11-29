@@ -27,4 +27,7 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
 - Eigene Nuklidkarte: `src/nucdb/gui/chartviewer.py` (aus `nebenprojekte/show-pdf.py`), Extra `chart`.
   Kacheln nur im Benutzer-Cache (`~/.cache/nucdb/charts/`), nie neben die PDF (db-source bleibt
   unberührt). Test-PDF: `db-source/Nuklidkarte.pdf` (Karlsruher Karte, nicht verteilen).
+- Release: Version in `pyproject.toml` und `src/nucdb/__init__.py` (Paketversion ≠ Spezifikation),
+  `CHANGELOG.md`, dann `tools/make_release.py`; Tag `vX.Y.Z` pushen → `.github/workflows/release.yml`
+  legt das GitHub-Release an. Bedienungsanleitung: `docs/HANDBUCH.md`.
 - Status und Etappenplan: `docs/KONZEPT.md` Abschnitte 8 und 9.

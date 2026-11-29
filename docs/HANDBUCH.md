@@ -1,0 +1,176 @@
+# NucDB – Handbuch
+
+**Paket 1.3.0 · Spezifikation 1.2** · Stand 2026-11-29
+
+NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
+ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
+Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.
+
+- Format und Zusagen für Programmierer: `NUCDB-SPEC.md`
+- Einbindung in die einzelnen Tools: `NUCDB-INTEGRATION.md`
+
+## 1. Installation
+
+| Zweck | Befehl |
+|---|---|
+| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"` |
+| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"` |
+| Plots als Bild ohne Editor | Extra `plot` (matplotlib) |
+| eigene Nuklidkarte (große Bild-PDF) | Extra `chart` (pymupdf, pyvips) |
+| Entwicklung | `python3 -m venv .venv && .venv/bin/pip install -e '.[dev,gui,chart]'` |
+
+Fertige Pakete (Wheel) und die Datenbank allein als ZIP liegen bei jedem
+[Release](https://github.com/symbio-n0mad/NucDB/releases).
+
+## 2. Welche Datenbank geladen wird
+
+Ohne Angabe sucht NucDB in dieser Reihenfolge (Spezifikation 2):
+
+1. NucOffice-Datenordner des Benutzers (Linux `~/.local/share/nucoffice/data/nucdb/`,
+   Windows `%LOCALAPPDATA%\NucOffice\data\nucdb\`),
+2. systemweiter NucOffice-Datenordner (`/opt/nucoffice/data/nucdb/`),
+3. die mit dem Paket gelieferte Datenbank (`nucdb/data/`).
+
+Mit `--db ORDNER` (Kommandozeile) bzw. `NucDB(ordner)` wählt man eine bestimmte Datenbank, z. B.
+eine lokale mit Prompt-Gammas. `nucdb info` zeigt, welche geladen ist.
+
+**Ergänzungsdatenbank (Overlay):** Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
+von der zentralen Datenbank im Benutzerordner (Linux `~/.local/share/nucdb-user/`) und gelten für
+alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und sind als „eigener
+Eintrag“ gekennzeichnet. `--no-overlay` blendet sie aus.
+
+## 3. Kommandozeile
+
+```
+nucdb info                         # Datenbank, Version, Quellen
+nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Zerfällen, Linien
+nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
+nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
+nucdb chain Rn-222                 # Zerfallskette
+nucdb convert "5,27 a" d           # Einheiten, auch T½ → λ: convert "3.8235 d" 1/h
+nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
+nucdb plot ba -o ba.png            # Plot als Bild (PNG, PDF, SVG)
+nucdb plot chart_decay -o k.dat    # … oder als Daten (CSV, gnuplot)
+nucdb validate [ORDNER]            # Datenbank prüfen
+nucdb editor                       # Editor (Extra gui)
+nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
+```
+
+Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: `Co-60`, `60Co`, `Co60`, `Tc-99m`.
+
+## 4. Editor
+
+Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`).
+
+- **Nuklide:** Suche nach Name, Element, `Z=27`, `A=60`. Rechts Werte, Zerfallswege und alle
+  Strahlungsarten mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte.
+- **Peak-Suche:** Linien bei einer Energie mit Bewertung, auch Escape-Peaks, 511/1022 keV und
+  Pb-Röntgenfluoreszenz.
+- **Plots:** siehe Abschnitt 5.
+- **Eigene Einträge:** alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank.
+- **Quellen** und **Änderungsprotokoll**.
+
+**Ziel der Änderungen** (oben links):
+
+- *Eigene Ergänzungen (Overlay):* für alle Nutzer erlaubt, ohne Quellenpflicht.
+- *Zentrale Datenbank:* nur mit Kurationsordner und **Quellenpflicht**. Änderungen landen in
+  `curation/` und überstehen jeden Neuaufbau (Abschnitt 7). Entfernen braucht eine Begründung.
+
+**Nuklidkarte (Strg+K):** NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
+lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
+`~/.cache/nucdb/charts/`). Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
+folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuklid im Editor.
+
+## 5. Plots
+
+| Vorlage | Inhalt |
+|---|---|
+| `ba` | Bindungsenergie pro Nukleon B/A gegen A, eingefärbt nach Hauptzerfallsart |
+| `mass_excess` | Massenexzess gegen A |
+| `chart_decay` | Nuklidkarte N–Z nach Hauptzerfallsart, mit magischen Zahlen |
+| `chart_halflife` | Nuklidkarte N–Z nach Halbwertszeit (log. Farbskala) |
+| `halflife` | Halbwertszeit gegen A (nur radioaktive) |
+| `abundance` | natürliche Isotopenhäufigkeit gegen A |
+| `sigma` | thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten) |
+
+**Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
+N − Z, N/Z, B/A, Massenexzess, T½, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
+Farbe. Auswahl: Grundzustände, alle Zustände oder nur Isomere; alle, nur stabile oder nur
+radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.
+
+- **Hauptzerfallsart** = Zweig mit dem größten Verzweigungsverhältnis; verzögerte Emission zählt
+  zur Mutterart (β⁻n → β⁻, β⁺p → β⁺/EC).
+- **Logarithmische Farbskala:** auf das 2.–98. Perzentil begrenzt, damit Ausreißer (T½ bis 10³¹ s)
+  nicht alles in eine Farbe drücken; Pfeile an der Farbleiste zeigen Werte außerhalb.
+- **Im Editor:** das gewählte Nuklid ist rot markiert, die Maus zeigt die Werte des Punkts, ein
+  Doppelklick öffnet das Nuklid. Die Werkzeugleiste zoomt und verschiebt.
+- **Export:** Bild (PNG, PDF, SVG) oder Daten. `.csv` hat eine Kopfzeile mit den Spaltennamen,
+  `.dat` ist für gnuplot gedacht (Leerraum getrennt, Kopf mit `#`, fehlende Werte `NaN`):
+
+  ```
+  nucdb plot ba -o ba.dat
+  gnuplot -e 'set xlabel "A"; set ylabel "B/A (MeV)"; plot "ba.dat" using 4:5 with points'
+  ```
+
+Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Die Daten stehen
+unter CC BY 4.0; der Vermerk sollte beim Weitergeben erhalten bleiben.
+
+In Python:
+
+```python
+from nucdb import NucDB
+from nucdb.plotting import PRESETS, PlotSpec, collect, write_table
+
+db = NucDB()
+data = collect(db, PlotSpec("n_minus_z", "q_alpha_kev", color="z", states="all"))
+write_table(data, "qa.csv")                       # ohne matplotlib
+
+from nucdb.plotting import save_figure            # braucht matplotlib
+save_figure(collect(db, PRESETS["chart_decay"].spec), "karte.svg")
+```
+
+## 6. Lese-API (Kurzüberblick)
+
+```python
+from nucdb import PRACTICALLY_STABLE_S, NucDB, units
+
+db = NucDB()
+co = db.nuclide("60Co")
+co.half_life("a"), co.decay_constant("1/h"), co.format_half_life()
+db.gammas("Co-60", min_intensity=0.01)
+db.find_gammas(1332.5, tol_kev=1.0)
+db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)
+units.parse_quantity("5,27(1) a", kind="half_life")
+```
+
+Vollständig und verbindlich: `NUCDB-SPEC.md`, Abschnitt 9.
+
+## 7. Pflege der zentralen Datenbank
+
+Nur für die Pflege im Repository (Rohdaten in `db-source/`, nicht im Repository):
+
+```
+nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
+nucdb build db-local --src db-source --local                # zusätzlich PGAA (nie weitergeben)
+nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
+nucdb manifest src/nucdb/data                               # nach Datenänderungen
+```
+
+- `build` wendet nach den Importern den Kurationsordner `curation/` an (Korrekturen aus dem Editor).
+- Quellen mit `redistributable: false` gelangen nie in die verteilte Datenbank;
+  `validate --distributable` meldet sie als Fehler.
+
+## 8. Release
+
+1. Version in `pyproject.toml` und `src/nucdb/__init__.py` setzen, `CHANGELOG.md` ergänzen;
+   bei Formatänderungen auch Spezifikation und `SCHEMA_VERSION` (Semver-Regel der Spezifikation).
+2. `python tools/make_release.py` prüft Versionen, Tests und Weitergabefähigkeit und baut nach
+   `dist/`: Wheel, Quellpaket, `nucdb-data-<data_version>.zip` und `SHA256SUMS`.
+3. Commit, Tag `vX.Y.Z` und Push. Der Workflow `.github/workflows/release.yml` baut dasselbe auf
+   GitHub und legt das Release mit den Dateien und dem Abschnitt aus `CHANGELOG.md` an.
+
+## 9. Lizenz und Quellen
+
+Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:
+
+> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020 und AME2020.

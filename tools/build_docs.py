@@ -18,9 +18,11 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCS = ROOT / "docs"
 OUT = DOCS / "html"
 PAGES = [
+    ("HANDBUCH.md", "handbuch.html", "Handbuch"),
     ("NUCDB-SPEC.md", "spezifikation.html", "Spezifikation"),
     ("NUCDB-INTEGRATION.md", "integration.html", "Einbindung in die Tools"),
 ]
+# Startseite (index.html) = erste Seite
 
 CSS = """
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; }
