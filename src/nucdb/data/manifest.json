@@ -1,14 +1,14 @@
 {
- "created_at": "2026-11-26T12:40:02Z",
- "data_version": "2026.11.3",
+ "created_at": "2026-11-29T21:51:12Z",
+ "data_version": "2026.11.4",
  "files": {
   "activation_gamma.json": {
    "records": 0,
    "sha256": "54aa879e83ec7dfda24d0b271e9cfe0226825e6e6aafd078738ca28b670e3558"
   },
   "changelog.json": {
-   "records": 3,
-   "sha256": "6fbb7f2edd4e809d5b0c9ab48a3b4f37472825686a5a187426e015d338a7dbcf"
+   "records": 4,
+   "sha256": "45ae3d88e403e02075463c73db2a1caad3d0cbb16e5fe1ce14b12a1347755265"
   },
   "decay_alpha.json": {
    "records": 1724,
@@ -40,7 +40,7 @@
   },
   "nuclides.json": {
    "records": 4454,
-   "sha256": "6b67016787fb8d674ec70fc35fb23226dbd55ff0cb6c822195a7ce1116c82040"
+   "sha256": "9771091c784d9b659e455269a6d4d1c65668dd76eb91f50039daef21e03606d0"
   },
   "prompt_gamma.json": {
    "records": 0,
@@ -51,8 +51,8 @@
    "sha256": "5d01a891fd96db67f88f7c233e6eddffad0c3eb1f3300620e9839a6b38a998cb"
   },
   "sources.json": {
-   "records": 7,
-   "sha256": "6f1a0bfd6b5400e0b5dcd9390d24fe0e530752e837a05db25606081039351673"
+   "records": 8,
+   "sha256": "4f98367fd0510acef0e2220d3c54d48eb5c0e815474aa45f1f03761394543934"
   },
   "special_lines.json": {
    "records": 9,

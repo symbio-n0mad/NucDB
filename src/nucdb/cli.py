@@ -206,7 +206,8 @@ def cmd_build_base(args) -> int:
 
 
 IMPORTERS = {"amdc2020": "nucdb.importers.amdc2020", "ddep": "nucdb.importers.ddep",
-             "livechart": "nucdb.importers.livechart", "pgaa": "nucdb.importers.pgaa_xls"}
+             "livechart": "nucdb.importers.livechart", "pgaa": "nucdb.importers.pgaa_xls",
+             "endf": "nucdb.importers.endf"}
 
 
 def cmd_import(args) -> int:

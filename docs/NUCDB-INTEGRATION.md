@@ -65,7 +65,8 @@ db = NucDB(pfad_aus_einstellungen) # wenn der Nutzer eine andere Datenbank gewä
 Die Daten stehen unter **CC BY 4.0** und verlangen Namensnennung. Jedes Tool, das Werte anzeigt
 oder exportiert, nennt in „Über …“ oder der Hilfe:
 
-> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020 und AME2020.
+> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
+> und ENDF/B-VIII.1 (NNDC).
 
 Die genauen Zitate liefert `db.source(key).citation`, die Quelle eines Wertes
 `nuclid.preferred("half_life_s").source` bzw. `linie.source`. Wo es passt (Tooltip, Export-Kopf),

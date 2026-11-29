@@ -285,11 +285,16 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Zahlen, log. Achsen/Farbskala (log. Farbskala auf 2.–98. Perzentil begrenzt), Quellenvermerk im Bild
      (Daten CC BY 4.0).
    - Vorlagen: B/A gegen A, Massenexzess gegen A, Nuklidkarte nach Zerfallsart bzw. T½, T½ gegen A,
-     Häufigkeit gegen A, σ gegen A (σ nur in lokalen Datenbanken mit PGAA-Daten).
-   - Editor-Tab „Plots“ (gewähltes Nuklid markiert, Doppelklick öffnet es), `nucdb plot`
+     Häufigkeit gegen A, σ gegen A (σ seit Datenstand 2026.11.4 aus ENDF/B-VIII.1, siehe Etappe 6b).
+   - Editor-Tab „Plots“ (Klick zeigt das Nuklid im Datenfeld mit Bearbeiten, Mausrad zoomt), `nucdb plot`
      (`--list`, Vorlage oder `--x/--y/--color`, `-o` Bild oder Daten), Extra `plot`.
    - Hauptzerfallsart = Zweig mit dem größten Verzweigungsverhältnis (z. B. B-n → β⁻, B+p → β⁺/EC).
    - Spezifikation unverändert (1.2): Plots lesen nur über die Lese-API.
+   **Etappe 6b – Einfangquerschnitte aus ENDF/B-VIII.1 (erledigt 2026-11-29):** Importer
+   `nucdb.importers.endf` berechnet σ(n,γ) bei 0,0253 eV für 553 Nuklide aus der NNDC-Neutronen-
+   bibliothek (frei weitergebbar), Quelle `ENDF-B-VIII.1`, bevorzugt vor PGAA. Resonanzintegrale
+   (`resonance_integral_b`) noch offen: bräuchten die Rekonstruktion über den ganzen Energiebereich
+   inkl. unaufgelöster Resonanzen.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
    - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
      `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,
