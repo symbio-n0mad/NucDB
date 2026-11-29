@@ -99,7 +99,7 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 | `chart_halflife` | Nuklidkarte N–Z nach Halbwertszeit (log. Farbskala) |
 | `halflife` | Halbwertszeit gegen A (nur radioaktive) |
 | `abundance` | natürliche Isotopenhäufigkeit gegen A |
-| `sigma` | thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten, siehe unten) |
+| `sigma` | thermischer Einfangquerschnitt gegen A (ENDF/B-VIII.1, 553 Nuklide, siehe unten) |
 
 **Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
 N − Z, N/Z, B/A, Massenexzess, T½, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
@@ -116,10 +116,11 @@ radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.
   „Im Editor öffnen“ springt zum Reiter „Nuklide“. **Mausrad** zoomt um den Mauszeiger
   (Umschalt: nur X, Strg: nur Y), **Ziehen** verschiebt, „Home“ in der Werkzeugleiste stellt die
   Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.
-- **Leere Plots:** Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot. Der
-  thermische Einfangquerschnitt (`sigma_capture_b`) stammt bisher nur aus der PGAA-Quelle (IAEA
-  2007, nicht weitergebbar) und fehlt deshalb in der verteilten Datenbank; mit
-  `nucdb editor db-local` (Abschnitt 7) oder eigenen Werten ist der Plot gefüllt.
+- **Leere Plots:** Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot;
+  eigene Werte lassen sich im Datenfeld eintragen.
+- **Einfangquerschnitt** (`sigma_capture_b`): σ(n,γ) bei 0,0253 eV (2200 m/s) aus ENDF/B-VIII.1,
+  von NucDB aus den Resonanzparametern berechnet (0 K, Abschnitt 7). In der lokalen Datenbank
+  stehen zusätzlich die PGAA-Werte („alle Quellen“); bevorzugt ist ENDF.
 - **Export:** Bild (PNG, PDF, SVG) oder Daten. `.csv` hat eine Kopfzeile mit den Spaltennamen,
   `.dat` ist für gnuplot gedacht (Leerraum getrennt, Kopf mit `#`, fehlende Werte `NaN`):
 
@@ -168,6 +169,7 @@ Nur für die Pflege im Repository (Rohdaten in `db-source/`, nicht im Repository
 ```
 nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
 nucdb build db-local --src db-source --local                # zusätzlich PGAA (nie weitergeben)
+nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 ```
@@ -175,6 +177,14 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 - `build` wendet nach den Importern den Kurationsordner `curation/` an (Korrekturen aus dem Editor).
 - Quellen mit `redistributable: false` gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler.
+- **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`
+  lädt es und prüft die SHA-1): Der Importer `nucdb.importers.endf` berechnet σ(n,γ) bei 0,0253 eV
+  aus Datei 3 (MT=102) plus Resonanzbeitrag (MLBW, Reich-Moore, R-Matrix Limited), nur mit der
+  Standardbibliothek. Abgleich mit der veröffentlichten ENDF/B-VIII.1-Tabelle (Pritychenko,
+  ADNDT 163 (2025) 101708, bei 293 K): 498 von 528 Nukliden auf 0,1 %, 524 auf 1 % genau.
+  Abweichungen über 1 %: Pm-144 (−12 %), Pb-207 (+7 %), Mo-95 (−4 %; der eigene Wert 13,39 b
+  trifft den Atlas-Wert 13,4 b). Sr-88 fehlt (R-Matrix mit Untergrund, nicht umgesetzt).
+  Direkt nachschlagen: `python -m nucdb.importers.endf <archiv> Co-59 Au-197`.
 
 ## 8. Release
 
@@ -189,4 +199,5 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 
 Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:
 
-> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020 und AME2020.
+> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
+> und ENDF/B-VIII.1 (NNDC).

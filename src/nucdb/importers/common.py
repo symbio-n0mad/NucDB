@@ -23,6 +23,9 @@ QUANTITY_PRIORITY = {
     "q_beta_minus_kev": ["AME2020"],
     "q_alpha_kev": ["AME2020"],
     "q_ec_kev": ["AME2020"],
+    # ENDF/B-VIII.1 vor den PGAA-Listen: einheitlich evaluiert, weitergebbar; die PGAA-Liste hat
+    # einzelne auffällige Werte (z. B. In-115 283 b statt 202 b, Hg-200 60 b statt 1,4 b)
+    "sigma_capture_b": ["ENDF-B-VIII.1"],
 }
 
 

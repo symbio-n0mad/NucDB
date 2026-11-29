@@ -176,7 +176,7 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 </tr>
 <tr>
 <td><code>sigma</code></td>
-<td>thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten, siehe unten)</td>
+<td>thermischer Einfangquerschnitt gegen A (ENDF/B-VIII.1, 553 Nuklide, siehe unten)</td>
 </tr>
 </tbody>
 </table>
@@ -195,10 +195,11 @@ radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.</p>
   „Im Editor öffnen“ springt zum Reiter „Nuklide“. <strong>Mausrad</strong> zoomt um den Mauszeiger
   (Umschalt: nur X, Strg: nur Y), <strong>Ziehen</strong> verschiebt, „Home“ in der Werkzeugleiste stellt die
   Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.</li>
-<li><strong>Leere Plots:</strong> Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot. Der
-  thermische Einfangquerschnitt (<code>sigma_capture_b</code>) stammt bisher nur aus der PGAA-Quelle (IAEA
-  2007, nicht weitergebbar) und fehlt deshalb in der verteilten Datenbank; mit
-  <code>nucdb editor db-local</code> (Abschnitt 7) oder eigenen Werten ist der Plot gefüllt.</li>
+<li><strong>Leere Plots:</strong> Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot;
+  eigene Werte lassen sich im Datenfeld eintragen.</li>
+<li><strong>Einfangquerschnitt</strong> (<code>sigma_capture_b</code>): σ(n,γ) bei 0,0253 eV (2200 m/s) aus ENDF/B-VIII.1,
+  von NucDB aus den Resonanzparametern berechnet (0 K, Abschnitt 7). In der lokalen Datenbank
+  stehen zusätzlich die PGAA-Werte („alle Quellen“); bevorzugt ist ENDF.</li>
 <li><strong>Export:</strong> Bild (PNG, PDF, SVG) oder Daten. <code>.csv</code> hat eine Kopfzeile mit den Spaltennamen,
   <code>.dat</code> ist für gnuplot gedacht (Leerraum getrennt, Kopf mit <code>#</code>, fehlende Werte <code>NaN</code>):</li>
 </ul>
@@ -233,6 +234,7 @@ units.parse_quantity(&quot;5,27(1) a&quot;, kind=&quot;half_life&quot;)
 <p>Nur für die Pflege im Repository (Rohdaten in <code>db-source/</code>, nicht im Repository):</p>
 <pre><code>nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
 nucdb build db-local --src db-source --local                # zusätzlich PGAA (nie weitergeben)
+nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 </code></pre>
@@ -240,6 +242,14 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 <li><code>build</code> wendet nach den Importern den Kurationsordner <code>curation/</code> an (Korrekturen aus dem Editor).</li>
 <li>Quellen mit <code>redistributable: false</code> gelangen nie in die verteilte Datenbank;
   <code>validate --distributable</code> meldet sie als Fehler.</li>
+<li><strong>ENDF/B-VIII.1</strong> (<code>db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz</code>, 344 MB, NNDC; <code>--download</code>
+  lädt es und prüft die SHA-1): Der Importer <code>nucdb.importers.endf</code> berechnet σ(n,γ) bei 0,0253 eV
+  aus Datei 3 (MT=102) plus Resonanzbeitrag (MLBW, Reich-Moore, R-Matrix Limited), nur mit der
+  Standardbibliothek. Abgleich mit der veröffentlichten ENDF/B-VIII.1-Tabelle (Pritychenko,
+  ADNDT 163 (2025) 101708, bei 293 K): 498 von 528 Nukliden auf 0,1 %, 524 auf 1 % genau.
+  Abweichungen über 1 %: Pm-144 (−12 %), Pb-207 (+7 %), Mo-95 (−4 %; der eigene Wert 13,39 b
+  trifft den Atlas-Wert 13,4 b). Sr-88 fehlt (R-Matrix mit Untergrund, nicht umgesetzt).
+  Direkt nachschlagen: <code>python -m nucdb.importers.endf &lt;archiv&gt; Co-59 Au-197</code>.</li>
 </ul>
 <h2 id="8-release">8. Release</h2>
 <ol>
@@ -253,6 +263,7 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 <h2 id="9-lizenz-und-quellen">9. Lizenz und Quellen</h2>
 <p>Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:</p>
 <blockquote>
-<p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020 und AME2020.</p>
+<p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
+und ENDF/B-VIII.1 (NNDC).</p>
 </blockquote><footer>Erzeugt aus <code>docs/HANDBUCH.md</code> mit <code>tools/build_docs.py</code>.</footer></main>
 </div></body></html>

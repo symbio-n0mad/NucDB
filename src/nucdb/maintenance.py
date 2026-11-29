@@ -161,6 +161,7 @@ BUILD_STEPS = [
     ("amdc2020", "nucdb.importers.amdc2020", "amdc2020"),
     ("ddep", "nucdb.importers.ddep", "ddep"),
     ("livechart", "nucdb.importers.livechart", "livechart"),
+    ("endf", "nucdb.importers.endf", "endf-b8.1"),
 ]
 
 

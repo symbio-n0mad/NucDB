@@ -17,6 +17,11 @@ Spezifikation 1.2 (unverändert).
 - **Werte bearbeiten** im Reiter „Nuklide“ (Doppelklick/„Bearbeiten …“) und im Datenfeld;
   `UserDB.add_value(..., replace=True)` ersetzt eigene Werte einer Größe.
 - T½-Filter im Reiter „Nuklide“ frei wählbar (Vorschläge oder Eingabe wie `10 min`) statt fest ≥ 1 s.
+- **Thermische Einfangquerschnitte aus ENDF/B-VIII.1** für 553 Nuklide (Datenstand 2026.11.4),
+  frei weitergebbar: neuer Importer `nucdb.importers.endf` (`nucdb import endf`, Teil von
+  `nucdb build`), wertet die Resonanzparameter selbst aus (MLBW, Reich-Moore, R-Matrix Limited).
+  Der Plot „Einfangquerschnitt σ gegen A“ ist damit auch in der verteilten Datenbank gefüllt.
+  Quellennennung ergänzt um ENDF/B-VIII.1.
 
 ## 1.3.0 – 2026-11-29
 
