@@ -3,6 +3,21 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+Spezifikation 1.2 (unverändert).
+
+- **Plots im Editor:** Klick auf einen Punkt zeigt alle Daten des Nuklids in einem Datenfeld neben
+  dem Plot (Werte mit Quelle, Zerfall, stärkste γ-Linien); von dort bearbeiten, hinzufügen oder
+  „Im Editor öffnen“. Bisher war der Klick nur mit Doppelklick verbunden und im Lupen-/
+  Verschiebemodus der Werkzeugleiste wirkungslos. Markiertes Nuklid mit Namen beschriftet.
+- Mausrad-Zoom um den Mauszeiger (Umschalt: nur X, Strg: nur Y), Verschieben durch Ziehen.
+- Hinweis unter leeren Plots, wenn eine Größe in der Datenbank gar keine Werte hat (z. B. σ in der
+  verteilten Datenbank).
+- **Werte bearbeiten** im Reiter „Nuklide“ (Doppelklick/„Bearbeiten …“) und im Datenfeld;
+  `UserDB.add_value(..., replace=True)` ersetzt eigene Werte einer Größe.
+- T½-Filter im Reiter „Nuklide“ frei wählbar (Vorschläge oder Eingabe wie `10 min`) statt fest ≥ 1 s.
+
 ## 1.3.0 – 2026-11-29
 
 Spezifikation 1.2 (unverändert), Datenstand 2026.11.3 (unverändert).

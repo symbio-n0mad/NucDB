@@ -1,0 +1,156 @@
+"""Datenfeld zu einem Nuklid (im Plot-Tab): alle Werte mit Quelle, Zerfall, stärkste Linien.
+
+Von hier aus lassen sich Werte bearbeiten oder hinzufügen und das Nuklid im Editor öffnen. Das Feld
+schreibt selbst nichts, sondern meldet Wünsche über Signale; das Hauptfenster öffnet die Dialoge
+(Ziel Overlay oder zentrale Datenbank wie im Editor).
+"""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+
+from .. import units
+from ..db import NucDB
+from ..models import Value
+from .table import Column, make_table, selected_row
+
+TOP_LINES = 6
+
+
+def format_value(db: NucDB, quantity: str, v: Value) -> str:
+    """Wert mit Einheit (Halbwertszeit in passender Zeiteinheit)."""
+    if quantity == "half_life_s" and isinstance(v.value, (int, float)):
+        return "stabil" if v.value == math.inf else units.format_time(v.value, "auto", v.unc)
+    unit = (db.quantities().get(quantity) or {}).get("unit") or ""
+    val = f"{v.value:.10g}" if isinstance(v.value, float) else str(v.value)
+    return f"{val} {unit}".strip()
+
+
+def _g(x: float | None) -> str:
+    return "" if x is None else f"{x:.6g}"
+
+
+class NuclidePanel(QWidget):
+    """Zeigt ein Nuklid. Signale: ``open_requested(name)``, ``edit_requested(name, quantity, value)``
+    (``value`` = vorhandener :class:`Value` zum Bearbeiten oder ``None`` für einen neuen Wert)."""
+
+    open_requested = Signal(str)
+    edit_requested = Signal(str, object, object)
+
+    def __init__(self, db: NucDB, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.current: str | None = None
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(4, 0, 0, 0)
+        self.header = QLabel()
+        self.header.setTextFormat(Qt.TextFormat.RichText)
+        self.header.setWordWrap(True)
+        self.header.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(self.header)
+        cols = [Column("Größe", lambda r: self._label(r[0]), tooltip=lambda r: r[0]),
+                Column("Wert", lambda r: format_value(self.db, r[0], r[1]),
+                       lambda r: r[1].value if isinstance(r[1].value, (int, float)) else str(r[1].value)),
+                Column("±", lambda r: "" if r[0] == "half_life_s" else _g(r[1].unc)),
+                Column("Quelle", lambda r: r[1].source),
+                Column("", lambda r: "✓" if r[1].preferred else "",
+                       tooltip=lambda r: "bevorzugter Wert" if r[1].preferred else None),
+                Column("Herkunft", lambda r: "eigen" if r[1].user else "zentral")]
+        self.view, self.model, _ = make_table(cols, self)
+        self.view.setToolTip("Doppelklick: Wert bearbeiten. Blau = eigene Einträge (Ergänzungsdatenbank)")
+        self.view.doubleClicked.connect(lambda _i: self.edit_selected())
+        lay.addWidget(self.view, 1)
+        self.extra = QLabel()
+        self.extra.setTextFormat(Qt.TextFormat.RichText)
+        self.extra.setWordWrap(True)
+        self.extra.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        lay.addWidget(self.extra)
+        row = QHBoxLayout()
+        self.btn_edit = QPushButton("Bearbeiten …")
+        self.btn_edit.setToolTip("Gewählten Wert ändern")
+        self.btn_edit.clicked.connect(self.edit_selected)
+        self.btn_add = QPushButton("Wert hinzufügen …")
+        self.btn_add.clicked.connect(lambda: self.current and self.edit_requested.emit(self.current, None, None))
+        self.btn_open = QPushButton("Im Editor öffnen")
+        self.btn_open.setToolTip("Zum Reiter „Nuklide“ mit Zerfallswegen und allen Linien")
+        self.btn_open.clicked.connect(lambda: self.current and self.open_requested.emit(self.current))
+        for b in (self.btn_edit, self.btn_add, self.btn_open):
+            row.addWidget(b)
+        lay.addLayout(row)
+        self.show_nuclide(None)
+
+    def _label(self, q: str) -> str:
+        return (self.db.quantities().get(q) or {}).get("description") or q
+
+    def selected(self) -> tuple[str, Value] | None:
+        return selected_row(self.view)
+
+    def edit_selected(self) -> None:
+        r = self.selected()
+        if self.current and r is not None:
+            self.edit_requested.emit(self.current, r[0], r[1])
+
+    def refresh(self) -> None:
+        self.show_nuclide(self.current)
+
+    def show_nuclide(self, name: str | None) -> None:
+        self.current = name if name and self.db.has_nuclide(name) else None
+        for b in (self.btn_edit, self.btn_add, self.btn_open):
+            b.setEnabled(self.current is not None)
+        if self.current is None:
+            self.header.setText("<i>Punkt im Plot anklicken, um alle Daten des Nuklids zu sehen.</i>")
+            self.model.set_rows([])
+            self.extra.setText("")
+            return
+        n = self.db.nuclide(self.current)
+        try:
+            el = self.db.element(n.z).name_de
+        except KeyError:
+            el = ""
+        self.header.setText(
+            f"<b style='font-size:14pt'>{n.name}</b> &nbsp;{el}<br>Z={n.z} N={n.n} A={n.a}"
+            + (f" · Isomer {n.isomer}" if n.isomer else "")
+            + f"<br>T½ = {n.format_half_life(decimal_comma=True)}"
+            + ("<br><span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>" if n.user else ""))
+        self.model.set_rows([(q, v) for q in n.quantities for v in n.values(q)])
+        self.view.resizeColumnsToContents()
+        self.extra.setText(self._extra_text(n.name))
+
+    def _extra_text(self, name: str) -> str:
+        parts = []
+        modes = [m for m in self.db.decay_modes(name) if not m.informational]
+        if modes:
+            parts.append("<b>Zerfall:</b> " + ", ".join(
+                f"{m.mode or '?'} → {m.daughter or '?'}"
+                + ("" if m.effective_branching is None else f" ({m.effective_branching * 100:.4g} %)")
+                for m in modes))
+        counts = []
+        for kind, title in (("gamma", "γ/X"), ("alpha", "α"), ("beta", "β"), ("electron", "e⁻")):
+            k = len(self.db.emissions(kind, name))
+            if k:
+                counts.append(f"{k} {title}")
+        if counts:
+            parts.append("<b>Linien:</b> " + ", ".join(counts))
+        gam = sorted((g for g in self.db.emissions("gamma", name) if g.intensity), key=lambda g: -g.intensity)
+        if gam:
+            parts.append("<b>Stärkste γ:</b> " + ", ".join(
+                f"{g.energy_kev:.6g} keV ({g.intensity * 100:.3g} %)" for g in gam[:TOP_LINES]))
+        return "<br>".join(parts)
+
+
+def edit_text(db: NucDB, quantity: str, v: Value) -> tuple[str, str]:
+    """Vorbelegung für den Bearbeiten-Dialog: (Wert, Unsicherheit) als Eingabetext."""
+    if v.text:
+        unc = "" if "(" in v.text or v.unc is None else _input(quantity, v.unc)
+        return v.text, unc
+    return _input(quantity, v.value), "" if v.unc is None else _input(quantity, v.unc)
+
+
+def _input(quantity: str, x: Any) -> str:
+    if not isinstance(x, (int, float)) or isinstance(x, bool):
+        return str(x)
+    return f"{x:.10g} s" if quantity == "half_life_s" else f"{x:.10g}"

@@ -1,4 +1,9 @@
-"""Tab „Plots“ im Editor: Presets, freie X/Y-Wahl, Hervorheben des gewählten Nuklids, Export."""
+"""Tab „Plots“ im Editor: Presets, freie X/Y-Wahl, Hervorheben des gewählten Nuklids, Export.
+
+Maus: Klick auf einen Punkt zeigt alle Daten des Nuklids im Datenfeld rechts, Mausrad zoomt
+(Umschalt: nur X, Strg: nur Y), Ziehen verschiebt. „Home“ in der Werkzeugleiste stellt die
+Ausgangsansicht wieder her.
+"""
 
 from __future__ import annotations
 
@@ -8,19 +13,23 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolb
 from matplotlib.figure import Figure
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
-                               QVBoxLayout, QWidget)
+                               QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
 from ..plotting import PRESETS, STATES, PlotData, PlotSpec, collect, fields, write_table
 from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
+from .nuclide_panel import NuclidePanel
 
 CUSTOM = "__custom__"
 STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", False)]
+ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
+DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
+HINT = "Klick: Daten des Nuklids · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
 
 
 class PlotTab(QWidget):
-    """Plot-Ansicht. Ein Klick auf einen Punkt meldet das Nuklid (``nuclide_clicked``), ein Doppelklick
-    öffnet es im Editor (``nuclide_activated``)."""
+    """Plot-Ansicht. Ein Klick auf einen Punkt zeigt das Nuklid im Datenfeld (``panel``) und meldet es
+    (``nuclide_clicked``); ``nuclide_activated`` kommt aus dem Datenfeld („Im Editor öffnen“)."""
 
     nuclide_clicked = Signal(str)
     nuclide_activated = Signal(str)
@@ -75,7 +84,17 @@ class PlotTab(QWidget):
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
         lay.addWidget(self.toolbar)
-        lay.addWidget(self.canvas, 1)
+        self.panel = NuclidePanel(db)
+        self.panel.open_requested.connect(self.nuclide_activated)
+        split = QSplitter()
+        split.addWidget(self.canvas)
+        split.addWidget(self.panel)
+        split.setStretchFactor(0, 3)
+        split.setStretchFactor(1, 1)
+        split.setSizes([900, 380])
+        lay.addWidget(split, 1)
+        self._press: tuple | None = None        # (x, y, Transformation, xlim, ylim) beim Drücken
+        self._dragged = False
 
         row3 = QHBoxLayout()
         lay.addLayout(row3)
@@ -97,8 +116,10 @@ class PlotTab(QWidget):
             w.currentIndexChanged.connect(self._control_changed)
         for w in (self.logx, self.logy, self.logc, self.magic):
             w.toggled.connect(self._control_changed)
-        self.canvas.mpl_connect("button_press_event", self._on_click)
+        self.canvas.mpl_connect("button_press_event", self._on_press)
+        self.canvas.mpl_connect("button_release_event", self._on_release)
         self.canvas.mpl_connect("motion_notify_event", self._on_move)
+        self.canvas.mpl_connect("scroll_event", self._on_scroll)
         self._apply_spec(PRESETS[self.preset.currentData()].spec)
 
     # ---------------------------------------------------------------------------------------
@@ -182,6 +203,7 @@ class PlotTab(QWidget):
     def reload(self) -> None:
         """Nach Datenänderungen (Größen können neu hinzugekommen sein)."""
         self._fill_fields()
+        self.panel.refresh()
         self.invalidate()
 
     def showEvent(self, event) -> None:  # noqa: N802 (Qt)
@@ -202,6 +224,7 @@ class PlotTab(QWidget):
             return
         self.drawn = draw(self.figure, self.data, highlight=self.current)
         self.canvas.draw_idle()
+        self.toolbar.update()                  # Ansichtenstapel (Home/Zurück) gilt für den neuen Plot
         self._show_summary()
         ok = bool(len(self.data))
         self.btn_image.setEnabled(ok)
@@ -211,12 +234,21 @@ class PlotTab(QWidget):
         d = self.data
         if d is None:
             return
+        if not len(d):
+            empty = [f.label for f in (d.x_field, d.y_field) if f.quantity and not self._has_values(f.quantity)]
+            if empty:
+                self.info.setText(f"Diese Datenbank enthält keine Werte für {' und '.join(empty)}. Eigene Werte "
+                                  "lassen sich im Datenfeld oder unter „Nuklide → Werte → Hinzufügen“ eintragen.")
+                return
         txt = f"{len(d)} Nuklide"
         if d.skipped:
             txt += f", {d.skipped} ohne Wert ausgelassen"
         if d.sources:
             txt += f" · Quellen: {', '.join(d.sources)}"
-        self.info.setText(txt + " · Klick: Nuklid markieren, Doppelklick: im Editor öffnen")
+        self.info.setText(txt + " · " + HINT)
+
+    def _has_values(self, quantity: str) -> bool:
+        return any(n.value(quantity) is not None for n in self.db.nuclides())
 
     def set_current(self, name: str | None) -> None:
         """Nuklid hervorheben (gewähltes Nuklid im Editor)."""
@@ -235,24 +267,90 @@ class PlotTab(QWidget):
         return " · ".join(parts)
 
     def _hit(self, event) -> int | None:
-        if self.drawn is None or event.inaxes is not self.drawn.ax or self.toolbar.mode:
+        if self.drawn is None or event.inaxes is not self.drawn.ax:
             return None
         return nearest(self.drawn, event.x, event.y)
 
+    def show_point(self, name: str) -> None:
+        """Nuklid markieren und im Datenfeld zeigen (wie ein Klick auf seinen Punkt)."""
+        self.set_current(name)
+        self.panel.show_nuclide(name)
+        self.nuclide_clicked.emit(name)
+
+    # Maus: Klick wählt, Ziehen verschiebt, Mausrad zoomt. Die Modi der Werkzeugleiste (Lupe,
+    # Verschieben) bleiben nutzbar; ein Klick ohne Bewegung wählt auch dort ein Nuklid.
+    def _on_press(self, event) -> None:
+        self._dragged = False
+        self._press = None
+        if self.drawn is None or event.inaxes is not self.drawn.ax or event.button != 1:
+            return
+        ax = self.drawn.ax
+        self._press = (event.x, event.y, ax.transData.frozen().inverted(), ax.get_xlim(), ax.get_ylim())
+
+    def _on_release(self, event) -> None:
+        press, self._press = self._press, None
+        if press is None or event.button != 1:
+            return
+        if self._dragged:
+            self._dragged = False
+            return
+        i = self._hit(event)
+        if i is not None:
+            self.show_point(self.data.names[i])
+
     def _on_move(self, event) -> None:
+        if self._press is not None:
+            x0, y0, inv, _xl, _yl = self._press
+            if self._dragged or abs(event.x - x0) > DRAG_PX or abs(event.y - y0) > DRAG_PX:
+                if self.toolbar.mode:                # Lupe/Verschieben der Werkzeugleiste arbeitet selbst
+                    self._dragged = True
+                else:
+                    self._pan(event.x - x0, event.y - y0, inv)
+                return
         i = self._hit(event)
         if i is None:
             self._show_summary()
         else:
             self.info.setText(self._point_text(i))
 
-    def _on_click(self, event) -> None:
-        i = self._hit(event)
-        if i is None:
+    def _remember_home(self) -> None:
+        """Vor dem ersten eigenen Zoomen die Ausgangsansicht für „Home“/„Zurück“ merken."""
+        stack = getattr(self.toolbar, "_nav_stack", None)
+        if stack is None or stack() is None:
+            self.toolbar.push_current()
+
+    def _pan(self, dx: float, dy: float, inv) -> None:
+        if not self._dragged:
+            self._remember_home()
+            self._dragged = True
+        ax = self.drawn.ax
+        b = ax.bbox
+        (x0, y0), (x1, y1) = inv.transform([(b.x0 - dx, b.y0 - dy), (b.x1 - dx, b.y1 - dy)])
+        ax.set_xlim(x0, x1)
+        ax.set_ylim(y0, y1)
+        self.canvas.draw_idle()
+
+    def _on_scroll(self, event) -> None:
+        if self.drawn is None or event.inaxes is not self.drawn.ax or not len(self.data):
             return
-        name = self.data.names[i]
-        self.set_current(name)
-        (self.nuclide_activated if event.dblclick else self.nuclide_clicked).emit(name)
+        mods = set(getattr(event, "modifiers", None) or ())
+        if event.key:
+            mods |= set(str(event.key).split("+"))
+        zoom_x = "ctrl" not in mods and "control" not in mods
+        zoom_y = "shift" not in mods
+        f = ZOOM_STEP ** (-event.step)              # hoch = hineinzoomen
+        self._remember_home()
+        ax = self.drawn.ax
+        b = ax.bbox
+        inv = ax.transData.inverted()
+        px, py = event.x, event.y
+        (x0, y0), (x1, y1) = inv.transform([(px + (b.x0 - px) * f, py + (b.y0 - py) * f),
+                                            (px + (b.x1 - px) * f, py + (b.y1 - py) * f)])
+        if zoom_x:
+            ax.set_xlim(x0, x1)
+        if zoom_y:
+            ax.set_ylim(y0, y1)
+        self.canvas.draw_idle()
 
     # ---------------------------------------------------------------------------------------
     def _default_name(self) -> str:

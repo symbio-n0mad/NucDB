@@ -143,19 +143,36 @@ class _CentralMixin:
 
 
 class ValueDialog(FormDialog, _CentralMixin):
+    """Neuer Wert – oder Bearbeiten, wenn ``current`` (vorhandener Wert) gegeben ist."""
+
     def __init__(self, nuclide: str, quantities: dict[str, dict], submit: Submit, *, central: bool,
-                 sources=None, new_source=None, quantity: str | None = None, parent=None):
+                 sources=None, new_source=None, quantity: str | None = None, parent=None,
+                 current: Any = None, value_text: str = "", unc_text: str = ""):
         target = "zentrale Datenbank" if central else "Ergänzungsdatenbank (eigener Eintrag)"
-        super().__init__(f"Wert für {nuclide}", submit, parent, intro=f"Ziel: {target}")
+        intro = f"Ziel: {target}"
+        if current is not None:
+            if central:
+                intro += ". Ersetzt den Wert derselben Quelle; die Änderung steht im Protokoll."
+            elif current.user:
+                intro += ". Ersetzt deinen eigenen Wert."
+            else:
+                intro += (f". Der zentrale Wert (Quelle {current.source}) bleibt erhalten; dein eigener Wert "
+                          "übersteuert ihn in allen Tools, solange „bevorzugt“ gesetzt ist.")
+        super().__init__(f"Wert für {nuclide} {'bearbeiten' if current is not None else 'hinzufügen'}", submit,
+                         parent, intro=intro)
         items = [(f"{q} – {d.get('description') or ''} [{d.get('unit') or '–'}]", q)
                  for q, d in sorted(quantities.items())]
         self.quantity = self.combo("Größe", items)
         if quantity:
             self.quantity.setCurrentIndex(max(0, self.quantity.findData(quantity)))
-        self.value = self.line("Wert *", "z. B. 5,2714(5) a  ·  2.92e-6 1/s  ·  59.9338")
-        self.unc = self.line("Unsicherheit", "leer = aus der Eingabe (Klammer) bzw. unbekannt")
+        self.value = self.line("Wert *", "z. B. 5,2714(5) a  ·  2.92e-6 1/s  ·  59.9338", value_text)
+        self.unc = self.line("Unsicherheit", "leer = aus der Eingabe (Klammer) bzw. unbekannt", unc_text)
         self.preferred = self.check("bevorzugter Wert (übersteuert die anderen)", True)
         self.add_source_and_comment(central, sources, new_source)
+        if current is not None:
+            self.quantity.setEnabled(False)
+            if central and self.source is not None and not current.user:
+                self.source.set_key(current.source)
 
     def values(self) -> dict:
         if not self.value.text().strip():
