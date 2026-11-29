@@ -83,8 +83,10 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: b
     ax.set_xlabel(data.x_field.title)
     ax.set_ylabel(data.y_field.title)
     if not len(data):
-        ax.text(0.5, 0.5, "Keine Daten für diese Auswahl", transform=ax.transAxes, ha="center", va="center",
-                color="#777777")
+        msg = "Keine Daten für diese Auswahl"
+        if data.skipped:
+            msg += f"\n({data.skipped} passende Nuklide ohne Wert für {data.x_field.label} bzw. {data.y_field.label})"
+        ax.text(0.5, 0.5, msg, transform=ax.transAxes, ha="center", va="center", color="#777777")
         ax.set_xticks([])
         ax.set_yticks([])
         return drawn
@@ -184,15 +186,25 @@ def _magic_lines(ax, data: PlotData) -> None:
 
 
 def set_highlight(drawn: Drawn, name: str | None) -> bool:
-    """Ein Nuklid hervorheben (roter Ring); gibt zurück, ob es im Plot vorkommt."""
+    """Ein Nuklid hervorheben (roter Ring mit Namen); gibt zurück, ob es im Plot vorkommt."""
     if drawn.highlight is not None:
         drawn.highlight.remove()
         drawn.highlight = None
+    label = drawn.extra.pop("label", None)
+    if label is not None:
+        label.remove()
     i = drawn.data.index(name) if name else None
     if i is None:
         return False
-    (drawn.highlight,) = drawn.ax.plot([drawn.data.x[i]], [drawn.data.y[i]], "o", ms=11, mfc="none", mec="#d62728",
-                                       mew=2, zorder=5)
+    x, y = drawn.data.x[i], drawn.data.y[i]
+    ax = drawn.ax
+    xl, yl = ax.get_xlim(), ax.get_ylim()                # Markieren soll die Ansicht nicht verändern
+    (drawn.highlight,) = ax.plot([x], [y], "o", ms=13, mfc="none", mec="#d62728", mew=2.2, zorder=5)
+    drawn.extra["label"] = ax.annotate(name, (x, y), xytext=(9, 9), textcoords="offset points", fontsize=9,
+                                       color="#d62728", fontweight="bold", zorder=6,
+                                       bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.8})
+    ax.set_xlim(xl)
+    ax.set_ylim(yl)
     return True
 
 

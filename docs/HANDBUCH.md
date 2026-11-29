@@ -62,8 +62,11 @@ Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: `Co-60`, `60Co`, `Co
 
 Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`).
 
-- **Nuklide:** Suche nach Name, Element, `Z=27`, `A=60`. Rechts Werte, Zerfallswege und alle
-  Strahlungsarten mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte.
+- **Nuklide:** Suche nach Name, Element, `Z=27`, `A=60`. Filter „T½“: Vorschlag wählen (≥ 1 s,
+  ≥ 1 h, ≥ 1 a …) oder eintippen (`10 min`, `2,5 h`, `1e6 a`); stabile Nuklide bleiben immer
+  sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
+  mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte. Werte lassen sich mit Doppelklick
+  oder „Bearbeiten …“ ändern (siehe unten).
 - **Peak-Suche:** Linien bei einer Energie mit Bewertung, auch Escape-Peaks, 511/1022 keV und
   Pb-Röntgenfluoreszenz.
 - **Plots:** siehe Abschnitt 5.
@@ -75,6 +78,11 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`).
 - *Eigene Ergänzungen (Overlay):* für alle Nutzer erlaubt, ohne Quellenpflicht.
 - *Zentrale Datenbank:* nur mit Kurationsordner und **Quellenpflicht**. Änderungen landen in
   `curation/` und überstehen jeden Neuaufbau (Abschnitt 7). Entfernen braucht eine Begründung.
+
+**Werte bearbeiten:** Der Dialog ist mit dem vorhandenen Wert vorbelegt. Mit Ziel *zentrale
+Datenbank* ersetzt er den Wert derselben Quelle (im Änderungsprotokoll alt → neu). Mit Ziel
+*Overlay* ersetzt er einen eigenen Wert; ein zentraler Wert bleibt dagegen stehen und wird von
+deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.
 
 **Nuklidkarte (Strg+K):** NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
@@ -91,7 +99,7 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 | `chart_halflife` | Nuklidkarte N–Z nach Halbwertszeit (log. Farbskala) |
 | `halflife` | Halbwertszeit gegen A (nur radioaktive) |
 | `abundance` | natürliche Isotopenhäufigkeit gegen A |
-| `sigma` | thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten) |
+| `sigma` | thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten, siehe unten) |
 
 **Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
 N − Z, N/Z, B/A, Massenexzess, T½, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
@@ -102,8 +110,16 @@ radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.
   zur Mutterart (β⁻n → β⁻, β⁺p → β⁺/EC).
 - **Logarithmische Farbskala:** auf das 2.–98. Perzentil begrenzt, damit Ausreißer (T½ bis 10³¹ s)
   nicht alles in eine Farbe drücken; Pfeile an der Farbleiste zeigen Werte außerhalb.
-- **Im Editor:** das gewählte Nuklid ist rot markiert, die Maus zeigt die Werte des Punkts, ein
-  Doppelklick öffnet das Nuklid. Die Werkzeugleiste zoomt und verschiebt.
+- **Im Editor:** Die Maus zeigt die Werte des Punkts. **Klick** auf einen Punkt markiert das Nuklid
+  rot und zeigt im **Datenfeld** rechts alle Werte mit Quelle, Zerfallswege und die stärksten
+  γ-Linien. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
+  „Im Editor öffnen“ springt zum Reiter „Nuklide“. **Mausrad** zoomt um den Mauszeiger
+  (Umschalt: nur X, Strg: nur Y), **Ziehen** verschiebt, „Home“ in der Werkzeugleiste stellt die
+  Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.
+- **Leere Plots:** Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot. Der
+  thermische Einfangquerschnitt (`sigma_capture_b`) stammt bisher nur aus der PGAA-Quelle (IAEA
+  2007, nicht weitergebbar) und fehlt deshalb in der verteilten Datenbank; mit
+  `nucdb editor db-local` (Abschnitt 7) oder eigenen Werten ist der Plot gefüllt.
 - **Export:** Bild (PNG, PDF, SVG) oder Daten. `.csv` hat eine Kopfzeile mit den Spaltennamen,
   `.dat` ist für gnuplot gedacht (Leerraum getrennt, Kopf mit `#`, fehlende Werte `NaN`):
 

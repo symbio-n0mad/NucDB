@@ -116,8 +116,11 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 <h2 id="4-editor">4. Editor</h2>
 <p>Start mit <code>nucdb editor</code> (oder <code>nucdb-editor</code>, im Repository <code>./start.sh</code>).</p>
 <ul>
-<li><strong>Nuklide:</strong> Suche nach Name, Element, <code>Z=27</code>, <code>A=60</code>. Rechts Werte, Zerfallswege und alle
-  Strahlungsarten mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte.</li>
+<li><strong>Nuklide:</strong> Suche nach Name, Element, <code>Z=27</code>, <code>A=60</code>. Filter „T½“: Vorschlag wählen (≥ 1 s,
+  ≥ 1 h, ≥ 1 a …) oder eintippen (<code>10 min</code>, <code>2,5 h</code>, <code>1e6 a</code>); stabile Nuklide bleiben immer
+  sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
+  mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte. Werte lassen sich mit Doppelklick
+  oder „Bearbeiten …“ ändern (siehe unten).</li>
 <li><strong>Peak-Suche:</strong> Linien bei einer Energie mit Bewertung, auch Escape-Peaks, 511/1022 keV und
   Pb-Röntgenfluoreszenz.</li>
 <li><strong>Plots:</strong> siehe Abschnitt 5.</li>
@@ -130,6 +133,10 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 <li><em>Zentrale Datenbank:</em> nur mit Kurationsordner und <strong>Quellenpflicht</strong>. Änderungen landen in
   <code>curation/</code> und überstehen jeden Neuaufbau (Abschnitt 7). Entfernen braucht eine Begründung.</li>
 </ul>
+<p><strong>Werte bearbeiten:</strong> Der Dialog ist mit dem vorhandenen Wert vorbelegt. Mit Ziel <em>zentrale
+Datenbank</em> ersetzt er den Wert derselben Quelle (im Änderungsprotokoll alt → neu). Mit Ziel
+<em>Overlay</em> ersetzt er einen eigenen Wert; ein zentraler Wert bleibt dagegen stehen und wird von
+deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.</p>
 <p><strong>Nuklidkarte (Strg+K):</strong> NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
 <code>~/.cache/nucdb/charts/</code>). Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
@@ -169,7 +176,7 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 </tr>
 <tr>
 <td><code>sigma</code></td>
-<td>thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten)</td>
+<td>thermischer Einfangquerschnitt gegen A (nur lokale Datenbank mit PGAA-Daten, siehe unten)</td>
 </tr>
 </tbody>
 </table>
@@ -182,8 +189,16 @@ radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.</p>
   zur Mutterart (β⁻n → β⁻, β⁺p → β⁺/EC).</li>
 <li><strong>Logarithmische Farbskala:</strong> auf das 2.–98. Perzentil begrenzt, damit Ausreißer (T½ bis 10³¹ s)
   nicht alles in eine Farbe drücken; Pfeile an der Farbleiste zeigen Werte außerhalb.</li>
-<li><strong>Im Editor:</strong> das gewählte Nuklid ist rot markiert, die Maus zeigt die Werte des Punkts, ein
-  Doppelklick öffnet das Nuklid. Die Werkzeugleiste zoomt und verschiebt.</li>
+<li><strong>Im Editor:</strong> Die Maus zeigt die Werte des Punkts. <strong>Klick</strong> auf einen Punkt markiert das Nuklid
+  rot und zeigt im <strong>Datenfeld</strong> rechts alle Werte mit Quelle, Zerfallswege und die stärksten
+  γ-Linien. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
+  „Im Editor öffnen“ springt zum Reiter „Nuklide“. <strong>Mausrad</strong> zoomt um den Mauszeiger
+  (Umschalt: nur X, Strg: nur Y), <strong>Ziehen</strong> verschiebt, „Home“ in der Werkzeugleiste stellt die
+  Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.</li>
+<li><strong>Leere Plots:</strong> Hat eine Größe in der Datenbank gar keine Werte, steht das unter dem Plot. Der
+  thermische Einfangquerschnitt (<code>sigma_capture_b</code>) stammt bisher nur aus der PGAA-Quelle (IAEA
+  2007, nicht weitergebbar) und fehlt deshalb in der verteilten Datenbank; mit
+  <code>nucdb editor db-local</code> (Abschnitt 7) oder eigenen Werten ist der Plot gefüllt.</li>
 <li><strong>Export:</strong> Bild (PNG, PDF, SVG) oder Daten. <code>.csv</code> hat eine Kopfzeile mit den Spaltennamen,
   <code>.dat</code> ist für gnuplot gedacht (Leerraum getrennt, Kopf mit <code>#</code>, fehlende Werte <code>NaN</code>):</li>
 </ul>

@@ -222,10 +222,11 @@ class UserDB:
 
     @_writes
     def add_value(self, name: str, quantity: str, value: Any, *, unc: Any = None, preferred: bool = True,
-                  source: str = USER_SOURCE, comment: str | None = None) -> None:
+                  source: str = USER_SOURCE, comment: str | None = None, replace: bool = False) -> None:
         """Eigenen Wert einer Größe zu einem (zentralen oder eigenen) Nuklid hinzufügen.
 
-        Mit ``preferred=True`` übersteuert er den zentralen Wert in allen Tools.
+        Mit ``preferred=True`` übersteuert er den zentralen Wert in allen Tools. ``replace=True``
+        ersetzt die bisherigen eigenen Werte dieser Größe (Bearbeiten statt Hinzufügen).
         """
         canon = names.normalize(name)
         if not self._db.has_nuclide(canon):
@@ -241,13 +242,17 @@ class UserDB:
             rec = {"name": canon, "z": nid.z, "a": nid.a, "isomer": nid.isomer, "values": {}}
             nucs.append(rec)
         vals = rec.setdefault("values", {}).setdefault(quantity, [])
+        old = None
+        if replace:
+            old = next((x.get("value") for x in vals if x.get("value") is not None), None)
+            vals.clear()
         if preferred:
             for x in vals:
                 x.pop("preferred", None)
         vals.append({"value": v, "unc": u, "text": text, "source": source, "preferred": preferred or None})
         self._save("nuclides", nucs)
         self._log([{"changed_at": _now(), "file": "nuclides", "record": canon, "field": quantity,
-                    "old": None, "new": v, "comment": comment}])
+                    "old": old, "new": v, "comment": comment}])
 
     @_writes
     def set_decays(self, name: str, decays: Sequence[tuple], *, comment: str | None = None) -> list[dict]:

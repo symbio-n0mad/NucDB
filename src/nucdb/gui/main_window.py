@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any, Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer
@@ -16,8 +15,11 @@ from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
 from . import dialogs
+from .nuclide_panel import edit_text, format_value
 from .table import ROW_ROLE, Column, make_table, selected_row
 
+HALF_LIFE_FILTERS = ["alle", "≥ 1 ms", "≥ 1 s", "≥ 1 min", "≥ 10 min", "≥ 1 h", "≥ 1 d", "≥ 30 d", "≥ 1 a",
+                    "≥ 1000 a", "≥ 1e9 a"]
 EMISSION_TABS = [("gamma", "Gamma/Röntgen"), ("alpha", "Alpha"), ("beta", "Beta"), ("electron", "Elektronen")]
 
 
@@ -105,10 +107,18 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         self.only_user = QCheckBox("nur mit eigenen Einträgen")
         self.only_user.toggled.connect(self._apply_filter)
-        self.hide_short = QCheckBox("T½ ≥ 1 s")
-        self.hide_short.toggled.connect(self._apply_filter)
+        self.min_half_life = QComboBox()
+        self.min_half_life.setEditable(True)
+        self.min_half_life.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.min_half_life.addItems(HALF_LIFE_FILTERS)
+        self.min_half_life.lineEdit().setPlaceholderText("T½ ≥ …")
+        self.min_half_life.setToolTip("Nur Nuklide mit mindestens dieser Halbwertszeit (stabile immer). Vorschlag "
+                                      "wählen oder eintippen, z. B. „≥ 10 min“, „2,5 h“, „1e6 a“.")
+        self.min_half_life.setMinimumContentsLength(10)
+        self.min_half_life.currentTextChanged.connect(self._apply_filter)
         row.addWidget(self.only_user)
-        row.addWidget(self.hide_short)
+        row.addWidget(QLabel("T½:"))
+        row.addWidget(self.min_half_life)
         row.addStretch()
         ll.addLayout(row)
         cols = [Column("Nuklid", lambda n: n.name, lambda n: (n.z, n.a, n.isomer)),
@@ -155,8 +165,10 @@ class MainWindow(QMainWindow):
                  Column("Herkunft", lambda r: _origin(r[1])),
                  Column("Originaltext", lambda r: r[1].text or "")]
         self.val_view, self.val_model, _ = make_table(vcols, self)
-        self.detail.addTab(self._with_buttons(self.val_view, self.add_value, self.remove_selected_value),
-                           "Werte")
+        self.val_view.doubleClicked.connect(lambda _i: self.edit_selected_value())
+        self.val_view.setToolTip("Doppelklick: Wert bearbeiten")
+        self.detail.addTab(self._with_buttons(self.val_view, self.add_value, self.remove_selected_value,
+                                              self.edit_selected_value), "Werte")
         dcols = [Column("Art", lambda m: m.mode or "?"),
                  Column("Tochter", lambda m: m.daughter or ""),
                  Column("Anteil %", lambda m: _pct(m.branching), lambda m: m.branching, align_right=True),
@@ -190,7 +202,7 @@ class MainWindow(QMainWindow):
         split.setSizes([430, 850])
         return split
 
-    def _with_buttons(self, view, add: Callable, remove: Callable) -> QWidget:
+    def _with_buttons(self, view, add: Callable, remove: Callable, edit: Callable | None = None) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -201,6 +213,10 @@ class MainWindow(QMainWindow):
         b2 = QPushButton("Entfernen …")
         b2.clicked.connect(remove)
         row.addWidget(b1)
+        if edit is not None:
+            b3 = QPushButton("Bearbeiten …")
+            b3.clicked.connect(edit)
+            row.addWidget(b3)
         row.addWidget(b2)
         row.addStretch()
         lay.addLayout(row)
@@ -253,7 +269,8 @@ class MainWindow(QMainWindow):
             self.plot_tab = None
             return QLabel(f"Plots brauchen matplotlib (pip install 'nucdb[gui]'): {e}")
         self.plot_tab = PlotTab(self.db)
-        self.plot_tab.nuclide_activated.connect(self.select_nuclide)
+        self.plot_tab.nuclide_activated.connect(self.select_nuclide)       # „Im Editor öffnen“
+        self.plot_tab.panel.edit_requested.connect(self.edit_value)
         return self.plot_tab
 
     def _build_overlay_tab(self) -> QWidget:
@@ -319,11 +336,7 @@ class MainWindow(QMainWindow):
         return v if isinstance(v, (int, float)) else str(v)
 
     def _fmt_value(self, q: str, v: Value) -> str:
-        if q == "half_life_s" and isinstance(v.value, (int, float)):
-            return "stabil" if v.value == math.inf else units.format_time(v.value, "auto", v.unc)
-        unit = (self.db.quantities().get(q) or {}).get("unit") or ""
-        val = _g(v.value, 10) if isinstance(v.value, float) else str(v.value)
-        return f"{val} {unit}".strip()
+        return format_value(self.db, q, v)
 
     def refresh_all(self) -> None:
         self._central_nuclides = None
@@ -365,7 +378,7 @@ class MainWindow(QMainWindow):
     def _apply_filter(self) -> None:
         text = self.search.text().strip()
         only_user = self.only_user.isChecked()
-        min1s = self.hide_short.isChecked()
+        min_hl = self._min_half_life()
         user_set = self._user_nuclides() if only_user else set()
         canon = None
         if text:
@@ -390,7 +403,7 @@ class MainWindow(QMainWindow):
         def pred(n: Nuclide) -> bool:
             if only_user and n.name not in user_set:
                 return False
-            if min1s and (n.half_life_s is None or n.half_life_s < 1):
+            if min_hl is not None and (n.half_life_s is None or n.half_life_s < min_hl):
                 return False
             if not text:
                 return True
@@ -407,6 +420,18 @@ class MainWindow(QMainWindow):
             if self.nuc_proxy.rowCount() == 1 or (canon is not None and n.name == canon):
                 self.nuc_view.selectRow(r)
                 break
+
+    def _min_half_life(self) -> float | None:
+        """Untergrenze des T½-Filters in s (``None`` = alle); ungültige Eingabe wird rot markiert."""
+        text = self.min_half_life.currentText().strip().lstrip("≥>=").strip()
+        ok, val = True, None
+        if text and text.lower() not in ("alle", "-", "–"):
+            try:
+                val = units.parse_quantity(text, "half_life", default_unit="s").value
+            except ValueError:
+                ok = False
+        self.min_half_life.setStyleSheet("" if ok else "QComboBox { color: #b00020 }")
+        return val
 
     def _nuclide_selected(self, *_a) -> None:
         n = selected_row(self.nuc_view)
@@ -549,20 +574,42 @@ class MainWindow(QMainWindow):
     def _new_source_cb(self):
         return (lambda parent: self.new_source_dialog(parent)) if self.curation else None
 
-    def make_value_dialog(self, quantity: str | None = None) -> dialogs.ValueDialog:
-        name = self.current
+    def make_value_dialog(self, quantity: str | None = None, current: Value | None = None,
+                          nuclide: str | None = None) -> dialogs.ValueDialog:
+        """Dialog für einen neuen Wert oder – mit ``current`` – zum Bearbeiten eines vorhandenen.
+
+        Bearbeiten ersetzt: zentral den Wert derselben Quelle, im Overlay den eigenen Wert der Größe.
+        Ein zentraler Wert mit Ziel Overlay bleibt stehen; der eigene Wert übersteuert ihn.
+        """
+        name = nuclide or self.current
+        replace = current is not None and current.user and not self.central
 
         def submit(v: dict) -> Any:
             if self.central:
                 return self.curation.add_value(name, v.pop("quantity"), v.pop("value"), **v)
             v.pop("source", None)
-            return self.db.user.add_value(name, v.pop("quantity"), v.pop("value"), **v)
+            return self.db.user.add_value(name, v.pop("quantity"), v.pop("value"), replace=replace, **v)
+        value_text = unc_text = ""
+        if current is not None:
+            value_text, unc_text = edit_text(self.db, quantity, current)
         return dialogs.ValueDialog(name, self.db.quantities(), submit, central=self.central, sources=self._sources,
-                                   new_source=self._new_source_cb(), quantity=quantity, parent=self)
+                                   new_source=self._new_source_cb(), quantity=quantity, parent=self,
+                                   current=current, value_text=value_text, unc_text=unc_text)
 
     def add_value(self) -> None:
         if self.current and self._require_target():
             self._run(self.make_value_dialog(), f"Wert für {self.current} gespeichert")
+
+    def edit_selected_value(self) -> None:
+        r = selected_row(self.val_view)
+        if self.current and r is not None:
+            self.edit_value(self.current, r[0], r[1])
+
+    def edit_value(self, nuclide: str, quantity: str | None, current: Value | None) -> None:
+        """Wert bearbeiten (``current``) oder neu anlegen – auch aus dem Datenfeld der Plots."""
+        if not self._require_target():
+            return
+        self._run(self.make_value_dialog(quantity, current, nuclide), f"Wert für {nuclide} gespeichert")
 
     def make_emission_dialog(self, kind: str, energy: str = "") -> dialogs.EmissionDialog:
         name = self.current

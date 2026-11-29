@@ -169,8 +169,102 @@ def test_main_window_has_plot_tab(qtbot_free_window):
     assert "Plots" in titles
     win.select_nuclide("Co-60")
     assert win.plot_tab.current == "Co-60"
-    win.plot_tab.nuclide_activated.emit("Na-22")                 # Doppelklick im Plot
+    win.plot_tab.nuclide_activated.emit("Na-22")                 # „Im Editor öffnen“ im Datenfeld
     assert win.current == "Na-22" and win.tabs.currentIndex() == 0
+
+
+def _scatter_tab(tab):
+    tab.x.setCurrentIndex(tab.x.findData("a"))
+    tab.y.setCurrentIndex(tab.y.findData("half_life_s"))
+    tab.kind.setCurrentIndex(tab.kind.findData("scatter"))
+    tab.canvas.draw()
+    assert len(tab.data) > 2
+    return tab.data
+
+
+def _pixel(tab, i):
+    px, py = tab.drawn.ax.transData.transform((tab.data.x[i], tab.data.y[i]))
+    return px, py
+
+
+def test_click_shows_nuclide_in_panel(tab):
+    from matplotlib.backend_bases import MouseButton, MouseEvent
+    d = _scatter_tab(tab)
+    i = d.index("Co-60")
+    px, py = _pixel(tab, i)
+    got = []
+    tab.nuclide_clicked.connect(got.append)
+    for name in ("button_press_event", "button_release_event"):
+        tab.canvas.callbacks.process(name, MouseEvent(name, tab.canvas, px, py, MouseButton.LEFT))
+    assert got == ["Co-60"] and tab.current == "Co-60" and tab.panel.current == "Co-60"
+    assert tab.drawn.extra["label"].get_text() == "Co-60"
+    assert any(q == "half_life_s" for q, _v in tab.panel.model.rows)
+    assert tab.panel.btn_edit.isEnabled()
+
+
+def test_scroll_zooms_and_drag_pans(tab):
+    from matplotlib.backend_bases import MouseButton, MouseEvent
+    _scatter_tab(tab)
+    ax = tab.drawn.ax
+    b = ax.bbox
+    cx, cy = (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2
+    x0 = ax.get_xlim()
+    y0 = ax.get_ylim()
+    tab.canvas.callbacks.process("scroll_event", MouseEvent("scroll_event", tab.canvas, cx, cy, step=1))
+    assert ax.get_xlim()[1] - ax.get_xlim()[0] < x0[1] - x0[0]
+    assert ax.get_ylim()[1] / ax.get_ylim()[0] < y0[1] / y0[0]        # log. Achse: Verhältnis schrumpft
+    xz = ax.get_xlim()
+    tab.canvas.callbacks.process("scroll_event", MouseEvent("scroll_event", tab.canvas, cx, cy, step=1,
+                                                            modifiers={"ctrl"}))
+    assert ax.get_xlim() == pytest.approx(xz)                         # Strg: nur Y
+    got = []
+    tab.nuclide_clicked.connect(got.append)
+    for name, x in (("button_press_event", cx), ("motion_notify_event", cx + 40),
+                    ("button_release_event", cx + 40)):
+        kw = {"buttons": {MouseButton.LEFT}} if name == "motion_notify_event" else {}
+        tab.canvas.callbacks.process(name, MouseEvent(name, tab.canvas, x, cy, MouseButton.LEFT, **kw))
+    assert ax.get_xlim()[0] < xz[0] and not got                       # verschoben, kein Klick
+    tab.toolbar.home()
+    assert ax.get_xlim() == pytest.approx(x0)
+
+
+def test_empty_quantity_hint(tab):
+    tab.select_preset("sigma")
+    assert len(tab.data) == 0 and "keine Werte" in tab.info.text()
+
+
+def test_edit_value_from_panel(qtbot_free_window, db):
+    win = qtbot_free_window
+    win.plot_tab.panel.show_nuclide("Co-60")
+    q, v = next(r for r in win.plot_tab.panel.model.rows if r[0] == "half_life_s")
+    d = win.make_value_dialog(q, v, "Co-60")                       # zentraler Wert, Ziel Overlay
+    assert d.value.text() and not d.quantity.isEnabled() and "übersteuert" in d.findChild(type(d.error)).text()
+    d.value.setText("1925.3 d")
+    assert d.try_accept()
+    win._after_write("ok")
+    own = next(v for v in db.nuclide("Co-60").values("half_life_s") if v.user)
+    d = win.make_value_dialog("half_life_s", own, "Co-60")         # eigener Wert → ersetzen
+    assert d.value.text() == "1925.3 d"
+    d.value.setText("1925.4 d")
+    assert d.try_accept()
+    win._after_write("ok")
+    mine = [v for v in db.nuclide("Co-60").values("half_life_s") if v.user]
+    assert len(mine) == 1 and mine[0].text == "1925.4 d"
+    assert win.plot_tab.panel.current == "Co-60"
+
+
+def test_half_life_filter(qtbot_free_window):
+    win = qtbot_free_window
+    total = win.nuc_proxy.rowCount()
+    win.min_half_life.setCurrentText("≥ 1 a")
+    n_year = win.nuc_proxy.rowCount()
+    assert 0 < n_year < total
+    win.min_half_life.setEditText("10 min")
+    assert n_year <= win.nuc_proxy.rowCount() <= total
+    win.min_half_life.setEditText("quatsch")
+    assert "b00020" in win.min_half_life.styleSheet() and win.nuc_proxy.rowCount() == total
+    win.min_half_life.setCurrentText("alle")
+    assert win.nuc_proxy.rowCount() == total
 
 
 @pytest.fixture()
