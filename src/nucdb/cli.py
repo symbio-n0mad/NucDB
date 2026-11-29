@@ -7,6 +7,8 @@ Beispiele::
     nucdb find 609.3 --tol 1.5
     nucdb find 2223.2 --prompt
     nucdb chain Rn-222
+    nucdb plot ba -o ba.png          # Plots: Vorlage oder --x/--y, Bild (nucdb[plot]) oder Daten (.csv/.dat)
+    nucdb plot --x a --y mass_excess_mev --color decay -o me.dat
     nucdb convert "5,27 a" d
     nucdb validate [ORDNER]
     nucdb build-base ORDNER          # Pflege: Grundgerüst erzeugen/auffrischen
@@ -107,6 +109,64 @@ def cmd_chain(args) -> int:
         print(f"FEHLER: Tochter {u} fehlt in der Datenbank")
     for o in ch.open_ends:
         print(f"Hinweis: {o} ist instabil, Zerfall unbekannt")
+    return 0
+
+
+def cmd_plot(args) -> int:
+    from .plotting import PRESETS, STATES, PlotSpec, collect, fields, write_table
+    db = _open(args)
+    if args.list:
+        print("Vorlagen:")
+        for p in PRESETS.values():
+            print(f"  {p.key:16s} {p.label}")
+        print("Größen (--x, --y, --color):")
+        for f in fields(db).values():
+            print(f"  {f.key:32s} {f.title}" + ("  [Kategorie, nur --color]" if f.categorical else ""))
+        print("Zustände (--states): " + ", ".join(STATES))
+        return 0
+    if not args.output:
+        print("Fehler: Zieldatei fehlt (-o bild.png oder -o daten.csv)", file=sys.stderr)
+        return 2
+    if args.preset:
+        if args.preset not in PRESETS:
+            print(f"Fehler: unbekannte Vorlage {args.preset} (nucdb plot --list)", file=sys.stderr)
+            return 2
+        spec = PRESETS[args.preset].spec
+    elif args.x and args.y:
+        spec = PlotSpec(args.x, args.y)
+    else:
+        print("Fehler: Vorlage oder --x und --y angeben (nucdb plot --list)", file=sys.stderr)
+        return 2
+    kw = {k: getattr(args, k) for k in ("x", "y", "kind", "states") if getattr(args, k)}
+    if args.color is not None:
+        kw["color"] = None if args.color in ("", "-", "none") else args.color
+    for k in ("logx", "logy", "logc", "magic"):
+        if getattr(args, k):
+            kw[k] = True
+    if args.stable is not None:
+        kw["stable"] = {"ja": True, "yes": True, "nein": False, "no": False}[args.stable]
+    if args.title is not None:
+        kw["title"] = args.title
+    elif kw:
+        kw["title"] = ""
+    try:
+        data = collect(db, spec.with_(**kw))
+    except KeyError as e:
+        print(f"Fehler: {e.args[0]}", file=sys.stderr)
+        return 2
+    out = args.output
+    fmt = out.rsplit(".", 1)[-1].lower() if "." in out else ""
+    if fmt in ("csv", "dat", "txt"):
+        write_table(data, out)
+    else:
+        try:
+            from .plotting.render import save_figure
+        except ImportError:
+            print("Fehler: Bilder brauchen matplotlib (pip install 'nucdb[plot]'); "
+                  "Daten gehen ohne: -o datei.csv oder .dat", file=sys.stderr)
+            return 2
+        save_figure(data, out, size=(args.width, args.height), dpi=args.dpi)
+    print(f"{out}: {len(data)} Nuklide" + (f" ({data.skipped} ohne Wert ausgelassen)" if data.skipped else ""))
     return 0
 
 
@@ -217,6 +277,26 @@ def build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("chain", help="Zerfallskette anzeigen")
     s.add_argument("nuclide")
     s.set_defaults(func=cmd_chain)
+
+    s = sub.add_parser("plot", help="Plot (B/A, Massenexzess, Nuklidkarte …) als Bild oder Daten speichern")
+    s.add_argument("preset", nargs="?", help="Vorlage, z. B. ba, mass_excess, chart_decay (--list)")
+    s.add_argument("-o", "--output", help="Zieldatei: .png/.pdf/.svg (Bild) oder .csv/.dat (Daten, gnuplot)")
+    s.add_argument("--list", action="store_true", help="Vorlagen und Größen auflisten")
+    s.add_argument("--x", help="Größe auf der X-Achse")
+    s.add_argument("--y", help="Größe auf der Y-Achse")
+    s.add_argument("--color", help="Größe für die Farbe ('none' = keine)")
+    s.add_argument("--kind", choices=("scatter", "grid"), help="Punkte oder Raster (Nuklidkarte)")
+    s.add_argument("--states", choices=("ground", "all", "isomers"), help="Standard: ground (nur Grundzustände)")
+    s.add_argument("--stable", choices=("ja", "nein", "yes", "no"), help="nur stabile bzw. nur radioaktive")
+    s.add_argument("--logx", action="store_true")
+    s.add_argument("--logy", action="store_true")
+    s.add_argument("--logc", action="store_true", help="logarithmische Farbskala")
+    s.add_argument("--magic", action="store_true", help="magische Zahlen einzeichnen")
+    s.add_argument("--title")
+    s.add_argument("--width", type=float, default=11, help="Bildbreite in Zoll")
+    s.add_argument("--height", type=float, default=7, help="Bildhöhe in Zoll")
+    s.add_argument("--dpi", type=int, default=150)
+    s.set_defaults(func=cmd_plot)
 
     s = sub.add_parser("convert", help='Einheiten umrechnen, z. B. convert "5,27 a" d')
     s.add_argument("value", help='Wert mit Einheit, z. B. "3.8235 d" oder "2.1e-6 1/s"')

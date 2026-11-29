@@ -276,7 +276,20 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      je **Abschnitt**, weil große Karten aus versetzten Streifen bestehen (Karlsruhe: z. B. Streifen
      ab La, Z = 57); danach springt die Karte zum gewählten Nuklid, und ein Klick wählt das Nuklid
      im Editor. Mitgeliefert wird keine Karte (Abschnitt 2, Nuklidkarte).
-6. **Etappe 6 – Plots:** B/A, Massenexzess, Nuklidkarte (N–Z), freie X/Y-Wahl; Export.
+6. **Etappe 6 – Plots (erledigt, 2026-11-29):** Paket `nucdb.plotting`.
+   - `plotting.data` (nur Standardbibliothek): plotbare Größen (Z, N, A, N − Z, N/Z, B/A und Massenexzess
+     in MeV, T½, Hauptzerfallsart als Kategorie, dazu automatisch jede Zahlengröße aus
+     `quantities.json`), Auswahl Grundzustände/alle/Isomere und stabil/radioaktiv, Export CSV bzw.
+     `.dat` für gnuplot (Kopf mit Spalten, Datenstand und Quellen).
+   - `plotting.render` (matplotlib, ohne pyplot): Punkte oder Raster (Nuklidkarte N–Z), magische
+     Zahlen, log. Achsen/Farbskala (log. Farbskala auf 2.–98. Perzentil begrenzt), Quellenvermerk im Bild
+     (Daten CC BY 4.0).
+   - Vorlagen: B/A gegen A, Massenexzess gegen A, Nuklidkarte nach Zerfallsart bzw. T½, T½ gegen A,
+     Häufigkeit gegen A, σ gegen A (σ nur in lokalen Datenbanken mit PGAA-Daten).
+   - Editor-Tab „Plots“ (gewähltes Nuklid markiert, Doppelklick öffnet es), `nucdb plot`
+     (`--list`, Vorlage oder `--x/--y/--color`, `-o` Bild oder Daten), Extra `plot`.
+   - Hauptzerfallsart = Zweig mit dem größten Verzweigungsverhältnis (z. B. B-n → β⁻, B+p → β⁺/EC).
+   - Spezifikation unverändert (1.2): Plots lesen nur über die Lese-API.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
 
 ## 9. Spezifikation 1.0 (2026-11-24)

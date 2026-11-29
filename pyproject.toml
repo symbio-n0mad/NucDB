@@ -16,6 +16,8 @@ dependencies = []
 
 [project.optional-dependencies]
 gui = ["PySide6>=6.6", "matplotlib>=3.8"]
+# Plots ohne Editor (nucdb plot … -o bild.png); Datenexport (.csv/.dat) geht auch ohne
+plot = ["matplotlib>=3.8"]
 # eigene Nuklidkarte (große Bild-PDF) einmalig in Kacheln zerlegen; Anzeigen braucht nur gui
 chart = ["PySide6>=6.6", "pymupdf>=1.24", "pyvips[binary]>=2.2"]
 dev = ["pytest>=8"]

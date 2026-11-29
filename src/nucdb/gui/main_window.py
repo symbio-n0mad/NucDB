@@ -49,6 +49,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.tabs)
         self.tabs.addTab(self._build_nuclide_tab(), "Nuklide")
         self.tabs.addTab(self._build_peak_tab(), "Peak-Suche")
+        self.tabs.addTab(self._build_plot_tab(), "Plots")
         self.tabs.addTab(self._build_overlay_tab(), "Eigene Einträge")
         self.tabs.addTab(self._build_sources_tab(), "Quellen")
         self.tabs.addTab(self._build_log_tab(), "Änderungsprotokoll")
@@ -244,6 +245,17 @@ class MainWindow(QMainWindow):
         lay.addWidget(hint)
         return w
 
+    def _build_plot_tab(self) -> QWidget:
+        """Plots (B/A, Massenexzess, Nuklidkarte N–Z, freie X/Y-Wahl); braucht matplotlib."""
+        try:
+            from .plot_tab import PlotTab
+        except ImportError as e:                       # matplotlib fehlt
+            self.plot_tab = None
+            return QLabel(f"Plots brauchen matplotlib (pip install 'nucdb[gui]'): {e}")
+        self.plot_tab = PlotTab(self.db)
+        self.plot_tab.nuclide_activated.connect(self.select_nuclide)
+        return self.plot_tab
+
     def _build_overlay_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -316,6 +328,8 @@ class MainWindow(QMainWindow):
     def refresh_all(self) -> None:
         self._central_nuclides = None
         self.nuc_model.set_rows(self.db.nuclides())
+        if self.plot_tab is not None:
+            self.plot_tab.reload()
         self._apply_filter()
         self.show_nuclide(self.current)
         self._refresh_aux()
@@ -405,6 +419,8 @@ class MainWindow(QMainWindow):
             self.header.setText("Kein Nuklid gewählt")
             for m in (self.val_model, self.dec_model, *[m for _v, m in self.em_views.values()]):
                 m.set_rows([])
+            if self.plot_tab is not None:
+                self.plot_tab.set_current(None)
             return
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -433,6 +449,8 @@ class MainWindow(QMainWindow):
                 view.resizeColumnsToContents()
         finally:
             QGuiApplication.restoreOverrideCursor()
+        if self.plot_tab is not None:
+            self.plot_tab.set_current(self.current)
         if self.chart is not None and self.chart.isVisible() and self.chart_follow.isChecked():
             self.chart.show_nuclide(self.current)
 
