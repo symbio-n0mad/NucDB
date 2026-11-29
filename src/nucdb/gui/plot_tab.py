@@ -1,0 +1,295 @@
+"""Tab „Plots“ im Editor: Presets, freie X/Y-Wahl, Hervorheben des gewählten Nuklids, Export."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+from matplotlib.figure import Figure
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+                               QVBoxLayout, QWidget)
+
+from ..db import NucDB
+from ..plotting import PRESETS, STATES, PlotData, PlotSpec, collect, fields, write_table
+from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
+
+CUSTOM = "__custom__"
+STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", False)]
+
+
+class PlotTab(QWidget):
+    """Plot-Ansicht. Ein Klick auf einen Punkt meldet das Nuklid (``nuclide_clicked``), ein Doppelklick
+    öffnet es im Editor (``nuclide_activated``)."""
+
+    nuclide_clicked = Signal(str)
+    nuclide_activated = Signal(str)
+
+    def __init__(self, db: NucDB, parent=None):
+        super().__init__(parent)
+        self.db = db
+        self.data: PlotData | None = None
+        self.drawn: Drawn | None = None
+        self.current: str | None = None
+        self._dirty = True
+        self._updating = False
+
+        lay = QVBoxLayout(self)
+        row1 = QHBoxLayout()
+        lay.addLayout(row1)
+        row1.addWidget(QLabel("Vorlage:"))
+        self.preset = QComboBox()
+        for p in PRESETS.values():
+            self.preset.addItem(p.label, p.key)
+        self.preset.addItem("Eigene Auswahl", CUSTOM)
+        row1.addWidget(self.preset, 1)
+        self.kind = QComboBox()
+        self.kind.addItem("Punkte", "scatter")
+        self.kind.addItem("Raster (Nuklidkarte)", "grid")
+        self.kind.setToolTip("Raster: ein Kästchen je ganzzahliger Koordinate, z. B. N–Z")
+        row1.addWidget(self.kind)
+        self.states = QComboBox()
+        for k, label in STATES.items():
+            self.states.addItem(label, k)
+        row1.addWidget(self.states)
+        self.stable = QComboBox()
+        for label, val in STABILITY:
+            self.stable.addItem(label, val)
+        row1.addWidget(self.stable)
+
+        row2 = QHBoxLayout()
+        lay.addLayout(row2)
+        self.x, self.y, self.color = QComboBox(), QComboBox(), QComboBox()
+        self.logx, self.logy, self.logc = QCheckBox("log"), QCheckBox("log"), QCheckBox("log")
+        for label, combo, log in (("X:", self.x, self.logx), ("Y:", self.y, self.logy),
+                                  ("Farbe:", self.color, self.logc)):
+            row2.addWidget(QLabel(label))
+            row2.addWidget(combo, 1)
+            row2.addWidget(log)
+        self.magic = QCheckBox("Magische Zahlen")
+        self.magic.setToolTip("Hilfslinien bei 2, 8, 20, 28, 50, 82, 126 (nur für Achsen N oder Z)")
+        row2.addWidget(self.magic)
+        self._fill_fields()
+
+        self.figure = Figure(figsize=(9, 6))
+        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.toolbar = NavigationToolbar2QT(self.canvas, self)
+        lay.addWidget(self.toolbar)
+        lay.addWidget(self.canvas, 1)
+
+        row3 = QHBoxLayout()
+        lay.addLayout(row3)
+        self.info = QLabel()
+        self.info.setWordWrap(True)
+        row3.addWidget(self.info, 1)
+        self.btn_image = QPushButton("Bild exportieren …")
+        self.btn_image.clicked.connect(self.export_image)
+        self.btn_data = QPushButton("Daten exportieren …")
+        self.btn_data.setToolTip("CSV oder gnuplot-Datei (.dat) mit Nuklid, Z, N, A und den geplotteten Größen")
+        self.btn_data.clicked.connect(self.export_data)
+        row3.addWidget(self.btn_image)
+        row3.addWidget(self.btn_data)
+
+        self.preset.currentIndexChanged.connect(self._preset_changed)
+        for combo, log in ((self.x, self.logx), (self.y, self.logy), (self.color, self.logc)):
+            combo.currentIndexChanged.connect(lambda _i, c=combo, lg=log: self._field_changed(c, lg))
+        for w in (self.kind, self.states, self.stable, self.x, self.y, self.color):
+            w.currentIndexChanged.connect(self._control_changed)
+        for w in (self.logx, self.logy, self.logc, self.magic):
+            w.toggled.connect(self._control_changed)
+        self.canvas.mpl_connect("button_press_event", self._on_click)
+        self.canvas.mpl_connect("motion_notify_event", self._on_move)
+        self._apply_spec(PRESETS[self.preset.currentData()].spec)
+
+    # ---------------------------------------------------------------------------------------
+    def _fill_fields(self) -> None:
+        self._fields = fields(self.db)
+        for combo in (self.x, self.y, self.color):
+            keep = combo.currentData()
+            combo.blockSignals(True)
+            combo.clear()
+            if combo is self.color:
+                combo.addItem("(keine)", None)
+            for f in self._fields.values():
+                if f.categorical and combo is not self.color:
+                    continue
+                combo.addItem(f.title, f.key)
+            i = combo.findData(keep)
+            combo.setCurrentIndex(max(i, 0))
+            combo.blockSignals(False)
+
+    def _apply_spec(self, spec: PlotSpec) -> None:
+        self._updating = True
+        try:
+            for combo, val in ((self.x, spec.x), (self.y, spec.y), (self.color, spec.color), (self.kind, spec.kind),
+                               (self.states, spec.states), (self.stable, spec.stable)):
+                i = combo.findData(val)
+                if i >= 0:
+                    combo.setCurrentIndex(i)
+            self.logx.setChecked(spec.logx)
+            self.logy.setChecked(spec.logy)
+            self.logc.setChecked(spec.logc)
+            self.magic.setChecked(spec.magic)
+        finally:
+            self._updating = False
+        self._title = spec.title
+        self.invalidate()
+
+    def spec(self) -> PlotSpec:
+        return PlotSpec(x=self.x.currentData(), y=self.y.currentData(), color=self.color.currentData(),
+                        kind=self.kind.currentData(), logx=self.logx.isChecked(), logy=self.logy.isChecked(),
+                        logc=self.logc.isChecked(), states=self.states.currentData(),
+                        stable=self.stable.currentData(), magic=self.magic.isChecked(), title=self._title)
+
+    def select_preset(self, key: str) -> None:
+        i = self.preset.findData(key)
+        if i < 0:
+            raise KeyError(key)
+        self.preset.setCurrentIndex(i)
+
+    def _preset_changed(self, _i: int) -> None:
+        key = self.preset.currentData()
+        if key != CUSTOM:
+            self._apply_spec(PRESETS[key].spec)
+
+    def _field_changed(self, combo: QComboBox, log: QCheckBox) -> None:
+        """Bei Größen über viele Größenordnungen (T½, σ) die log. Achse vorschlagen."""
+        if self._updating:
+            return
+        f = self._fields.get(combo.currentData())
+        if f is not None and not f.categorical:
+            log.blockSignals(True)
+            log.setChecked(f.log)
+            log.blockSignals(False)
+
+    def _control_changed(self, *_a) -> None:
+        if self._updating:
+            return
+        self._title = ""
+        if self.preset.currentData() != CUSTOM:
+            self.preset.blockSignals(True)
+            self.preset.setCurrentIndex(self.preset.findData(CUSTOM))
+            self.preset.blockSignals(False)
+        self.invalidate()
+
+    # ---------------------------------------------------------------------------------------
+    def invalidate(self) -> None:
+        """Neu zeichnen – sofort, wenn sichtbar, sonst beim nächsten Anzeigen."""
+        self._dirty = True
+        if self.isVisible():
+            self.refresh()
+
+    def reload(self) -> None:
+        """Nach Datenänderungen (Größen können neu hinzugekommen sein)."""
+        self._fill_fields()
+        self.invalidate()
+
+    def showEvent(self, event) -> None:  # noqa: N802 (Qt)
+        super().showEvent(event)
+        if self._dirty:
+            self.refresh()
+
+    def refresh(self) -> None:
+        self._dirty = False
+        spec = self.spec()
+        try:
+            self.data = collect(self.db, spec)
+        except (KeyError, ValueError) as e:
+            self.data, self.drawn = None, None
+            self.figure.clear()
+            self.canvas.draw_idle()
+            self.info.setText(f"<span style='color:#b00'>{e}</span>")
+            return
+        self.drawn = draw(self.figure, self.data, highlight=self.current)
+        self.canvas.draw_idle()
+        self._show_summary()
+        ok = bool(len(self.data))
+        self.btn_image.setEnabled(ok)
+        self.btn_data.setEnabled(ok)
+
+    def _show_summary(self) -> None:
+        d = self.data
+        if d is None:
+            return
+        txt = f"{len(d)} Nuklide"
+        if d.skipped:
+            txt += f", {d.skipped} ohne Wert ausgelassen"
+        if d.sources:
+            txt += f" · Quellen: {', '.join(d.sources)}"
+        self.info.setText(txt + " · Klick: Nuklid markieren, Doppelklick: im Editor öffnen")
+
+    def set_current(self, name: str | None) -> None:
+        """Nuklid hervorheben (gewähltes Nuklid im Editor)."""
+        self.current = name
+        if self.drawn is not None and not self._dirty:
+            set_highlight(self.drawn, name)
+            self.canvas.draw_idle()
+
+    # ---------------------------------------------------------------------------------------
+    def _point_text(self, i: int) -> str:
+        d = self.data
+        parts = [f"<b>{d.names[i]}</b>", f"{d.x_field.label} = {d.x[i]:g}", f"{d.y_field.label} = {d.y[i]:g}"]
+        if d.c_field is not None:
+            c = d.c[i]
+            parts.append(f"{d.c_field.label} = " + ("–" if c is None else f"{c:g}" if isinstance(c, float) else str(c)))
+        return " · ".join(parts)
+
+    def _hit(self, event) -> int | None:
+        if self.drawn is None or event.inaxes is not self.drawn.ax or self.toolbar.mode:
+            return None
+        return nearest(self.drawn, event.x, event.y)
+
+    def _on_move(self, event) -> None:
+        i = self._hit(event)
+        if i is None:
+            self._show_summary()
+        else:
+            self.info.setText(self._point_text(i))
+
+    def _on_click(self, event) -> None:
+        i = self._hit(event)
+        if i is None:
+            return
+        name = self.data.names[i]
+        self.set_current(name)
+        (self.nuclide_activated if event.dblclick else self.nuclide_clicked).emit(name)
+
+    # ---------------------------------------------------------------------------------------
+    def _default_name(self) -> str:
+        key = self.preset.currentData()
+        return key if key != CUSTOM else f"{self.y.currentData()}_gegen_{self.x.currentData()}"
+
+    def export_image(self, path: str | None = None) -> Path | None:
+        if self.data is None:
+            return None
+        if not path:
+            filt = ";;".join(f"{f.upper()} (*.{f})" for f in IMAGE_FORMATS)
+            path, _ = QFileDialog.getSaveFileName(self, "Bild exportieren", self._default_name() + ".png", filt)
+            if not path:
+                return None
+        p = Path(path)
+        if p.suffix.lstrip(".").lower() not in IMAGE_FORMATS:
+            p = p.with_suffix(".png")
+        try:
+            self.figure.savefig(p, dpi=150)
+        except OSError as e:
+            QMessageBox.warning(self, "Export", str(e))
+            return None
+        return p
+
+    def export_data(self, path: str | None = None) -> Path | None:
+        if self.data is None:
+            return None
+        if not path:
+            path, _ = QFileDialog.getSaveFileName(self, "Daten exportieren", self._default_name() + ".csv",
+                                                  "CSV (*.csv);;gnuplot (*.dat)")
+            if not path:
+                return None
+        p = Path(path)
+        if p.suffix.lower() not in (".csv", ".dat", ".txt"):
+            p = p.with_suffix(".csv")
+        try:
+            return write_table(self.data, p)
+        except OSError as e:
+            QMessageBox.warning(self, "Export", str(e))
+            return None

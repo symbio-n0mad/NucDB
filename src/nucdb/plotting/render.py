@@ -1,0 +1,230 @@
+"""Zeichnen mit matplotlib (Extra ``plot`` oder ``gui``). Arbeitet auf einer ``Figure``, ohne pyplot.
+
+    from matplotlib.figure import Figure
+    fig = Figure(figsize=(10, 6))
+    artists = draw(fig, collect(db, PRESETS["chart_decay"].spec))
+    fig.savefig("karte.png", dpi=150)
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from matplotlib.colors import ListedColormap, LogNorm, Normalize
+from matplotlib.figure import Figure
+from matplotlib.patches import Patch
+
+from .data import DECAY_CATEGORIES, MAGIC_NUMBERS, STATES, PlotData
+
+MISSING_COLOR = "#cfcfcf"
+STABLE_COLOR = "#000000"
+IMAGE_FORMATS = ("png", "pdf", "svg")
+
+
+@dataclass
+class Drawn:
+    """Was gezeichnet wurde (für Maus-Abfragen in der GUI)."""
+    ax: Any
+    data: PlotData
+    highlight: Any = None
+    extra: dict = field(default_factory=dict)
+
+
+def _title(data: PlotData) -> str:
+    return data.spec.title or f"{data.y_field.label} gegen {data.x_field.label}"
+
+
+def _categorical_colors(data: PlotData) -> tuple[list[str], list[tuple[str, int]]]:
+    """Farbe je Punkt und Legende (Kategorie, Anzahl) in fester Reihenfolge."""
+    order = list(DECAY_CATEGORIES) if data.c_field.key == "decay" else sorted({str(c) for c in data.c if c is not None})
+    palette = dict(DECAY_CATEGORIES)
+    if data.c_field.key != "decay":
+        import matplotlib
+        cmap = matplotlib.colormaps["tab10"]
+        palette = {k: cmap(i % 10) for i, k in enumerate(order)}
+    colors = [MISSING_COLOR if c is None else palette.get(str(c), MISSING_COLOR) for c in data.c]
+    counts = {k: 0 for k in order}
+    for c in data.c:
+        counts[str(c) if c is not None else "unbekannt"] = counts.get(str(c) if c is not None else "unbekannt", 0) + 1
+    return colors, [(k, counts[k]) for k in counts if counts[k]], palette
+
+
+def _norm(values: list[float], log: bool):
+    """Farbskala; logarithmisch bei vielen Werten auf das 2.–98. Perzentil begrenzt (Ausreißer wie
+    T½ = 10³¹ s würden sonst alles in eine Farbe drücken). Die Farbleiste zeigt dann Pfeile an den Enden."""
+    vals = sorted(v for v in values if v is not None and (v > 0 or not log))
+    if not vals:
+        return Normalize(0, 1)
+    lo, hi = vals[0], vals[-1]
+    if log and len(vals) >= 50:
+        lo, hi = vals[int(0.02 * (len(vals) - 1))], vals[int(0.98 * (len(vals) - 1))]
+    if lo == hi:
+        lo, hi = (lo / 10, hi * 10) if log else (lo - 1, hi + 1)
+    return LogNorm(lo, hi) if log else Normalize(lo, hi)
+
+
+def _extend(norm, values) -> str:
+    vals = [v for v in values if v is not None]
+    low = any(v < norm.vmin for v in vals)
+    high = any(v > norm.vmax for v in vals)
+    return "both" if low and high else "min" if low else "max" if high else "neither"
+
+
+def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: bool = True) -> Drawn:
+    """Plot in ``fig`` zeichnen (vorherigen Inhalt löschen)."""
+    fig.clear()
+    ax = fig.add_subplot(111)
+    spec = data.spec
+    drawn = Drawn(ax, data)
+    ax.set_title(_title(data))
+    ax.set_xlabel(data.x_field.title)
+    ax.set_ylabel(data.y_field.title)
+    if not len(data):
+        ax.text(0.5, 0.5, "Keine Daten für diese Auswahl", transform=ax.transAxes, ha="center", va="center",
+                color="#777777")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        return drawn
+    if spec.kind == "grid":
+        _draw_grid(fig, ax, data)
+    else:
+        _draw_scatter(fig, ax, data)
+    if spec.logx:
+        ax.set_xscale("log")
+    if spec.logy:
+        ax.set_yscale("log")
+    if spec.magic:
+        _magic_lines(ax, data)
+    if credit:
+        sel = STATES[spec.states] + ("" if spec.stable is None else ", nur stabile" if spec.stable else
+                                     ", nur radioaktive")
+        fig.text(0.99, 0.005, f"{data.credit} · {sel}, {len(data)} Nuklide", ha="right", va="bottom",
+                 fontsize=7, color="#666666")
+    set_highlight(drawn, highlight)
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    return drawn
+
+
+def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
+    size = 10 if len(data) > 1500 else 18
+    f = data.c_field
+    if f is None:
+        ax.scatter(data.x, data.y, s=size, color="#3b7dd8", linewidths=0)
+    elif f.categorical:
+        colors, legend, palette = _categorical_colors(data)
+        ax.scatter(data.x, data.y, s=size, c=colors, linewidths=0)
+        ax.legend(handles=[Patch(color=palette.get(k, MISSING_COLOR), label=f"{k} ({n})") for k, n in legend],
+                  fontsize=8, loc="best", title=f.label, title_fontsize=8)
+    else:
+        known = [i for i, c in enumerate(data.c) if c is not None]
+        missing = [i for i, c in enumerate(data.c) if c is None]
+        if missing:
+            ax.scatter([data.x[i] for i in missing], [data.y[i] for i in missing], s=size, color=MISSING_COLOR,
+                       linewidths=0, label="ohne Farbwert")
+        if known:
+            sc = ax.scatter([data.x[i] for i in known], [data.y[i] for i in known], s=size,
+                            c=[data.c[i] for i in known], cmap="viridis",
+                            norm=_norm([data.c[i] for i in known], data.spec.logc), linewidths=0)
+            fig.colorbar(sc, ax=ax, label=f.title, extend=_extend(sc.norm, [data.c[i] for i in known]))
+    ax.grid(True, alpha=0.3)
+
+
+def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
+    import numpy as np
+    xs = [int(v) for v in data.x]
+    ys = [int(v) for v in data.y]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    shape = (y1 - y0 + 1, x1 - x0 + 1)
+    extent = (x0 - 0.5, x1 + 0.5, y0 - 0.5, y1 + 0.5)
+    f = data.c_field
+    rgba = np.zeros(shape + (4,))
+    import matplotlib.colors as mcolors
+    if f is None or f.categorical:
+        if f is None:
+            colors = ["#3b7dd8"] * len(data)
+            legend, palette = [], {}
+        else:
+            colors, legend, palette = _categorical_colors(data)
+        for x, y, col in zip(xs, ys, colors):
+            rgba[y - y0, x - x0] = mcolors.to_rgba(col)
+        if legend:
+            ax.legend(handles=[Patch(color=palette.get(k, MISSING_COLOR), label=f"{k} ({n})") for k, n in legend],
+                      fontsize=8, loc="upper left", title=f.label, title_fontsize=8)
+    else:
+        import matplotlib
+        cmap = matplotlib.colormaps["viridis"]
+        norm = _norm([c for c in data.c], data.spec.logc)
+        for x, y, c, n in zip(xs, ys, data.c, data.nuclides):
+            if c is not None:
+                rgba[y - y0, x - x0] = cmap(norm(c))
+            else:
+                rgba[y - y0, x - x0] = mcolors.to_rgba(STABLE_COLOR if n.stable else MISSING_COLOR)
+        from matplotlib.cm import ScalarMappable
+        fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax, label=f.title, extend=_extend(norm, data.c))
+        if any(n.stable for n in data.nuclides):
+            ax.legend(handles=[Patch(color=STABLE_COLOR, label="stabil")], fontsize=8, loc="upper left")
+    ax.imshow(rgba, origin="lower", extent=extent, interpolation="nearest", aspect="equal")
+    ax.set_xlim(extent[0], extent[1])
+    ax.set_ylim(extent[2], extent[3])
+
+
+def _magic_lines(ax, data: PlotData) -> None:
+    keys = (data.x_field.key, data.y_field.key)
+    for axis, key in (("x", keys[0]), ("y", keys[1])):
+        if key not in ("z", "n"):
+            continue
+        vals = data.x if axis == "x" else data.y
+        lo, hi = min(vals), max(vals)
+        for m in MAGIC_NUMBERS:
+            if lo <= m <= hi:
+                (ax.axvline if axis == "x" else ax.axhline)(m, color="#555555", lw=0.6, ls="--", alpha=0.6)
+
+
+def set_highlight(drawn: Drawn, name: str | None) -> bool:
+    """Ein Nuklid hervorheben (roter Ring); gibt zurück, ob es im Plot vorkommt."""
+    if drawn.highlight is not None:
+        drawn.highlight.remove()
+        drawn.highlight = None
+    i = drawn.data.index(name) if name else None
+    if i is None:
+        return False
+    (drawn.highlight,) = drawn.ax.plot([drawn.data.x[i]], [drawn.data.y[i]], "o", ms=11, mfc="none", mec="#d62728",
+                                       mew=2, zorder=5)
+    return True
+
+
+def nearest(drawn: Drawn, px: float, py: float, max_px: float = 8.0) -> int | None:
+    """Index des Punkts nahe der Bildschirmposition (Pixel); im Raster das Kästchen unter der Maus."""
+    data = drawn.data
+    if not len(data):
+        return None
+    if data.spec.kind == "grid":
+        try:
+            x, y = drawn.ax.transData.inverted().transform((px, py))
+        except Exception:  # noqa: BLE001
+            return None
+        ix, iy = round(x), round(y)
+        for i, (a, b) in enumerate(zip(data.x, data.y)):
+            if int(a) == ix and int(b) == iy:
+                return i
+        return None
+    import numpy as np
+    pts = drawn.ax.transData.transform(np.column_stack([data.x, data.y]))
+    d = np.hypot(pts[:, 0] - px, pts[:, 1] - py)
+    i = int(np.argmin(d))
+    return i if math.isfinite(d[i]) and d[i] <= max_px else None
+
+
+def save_figure(data: PlotData, path: str | Path, *, size: tuple[float, float] = (11, 7), dpi: int = 150) -> Path:
+    """Plot als PNG/PDF/SVG speichern (Format aus der Endung)."""
+    path = Path(path)
+    fmt = path.suffix.lstrip(".").lower()
+    if fmt not in IMAGE_FORMATS:
+        raise ValueError(f"Bildformat {fmt or '?'} nicht unterstützt ({', '.join(IMAGE_FORMATS)})")
+    fig = Figure(figsize=size)
+    draw(fig, data)
+    fig.savefig(path, dpi=dpi)
+    return path

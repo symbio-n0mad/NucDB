@@ -11,7 +11,7 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 - **Ergänzungsdatenbank** für eigene Einträge, gemeinsam für alle Tools.
 - Prompt-Gammas getrennt von den Zerfallslinien.
 
-Status: Spezifikation 1.2; Etappen 1–5 von 7 erledigt (Plots und Release folgen, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
+Status: Spezifikation 1.2; Etappen 1–6 von 7 erledigt (Release und Umstellung der Tools folgen, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
 Datenbank enthält alle 4454 Nuklide aus NUBASE2020 mit Massen (AME2020), Halbwertszeiten,
 Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (DDEP, wo evaluiert,
 sonst ENSDF über die IAEA LiveChart-API).
@@ -41,8 +41,21 @@ nucdb show Co-60
 nucdb find 609.3 --tol 1.5
 nucdb convert "3.8235 d" 1/h
 nucdb validate
+nucdb plot ba -o ba.png      # Plot als Bild (pip install 'nucdb[plot]') …
+nucdb plot chart_decay -o karte.dat   # … oder als Daten (CSV/gnuplot, ohne matplotlib)
+nucdb plot --list            # Vorlagen und plotbare Größen
 nucdb editor                 # Oberfläche, braucht: pip install 'nucdb[gui]'
 ```
+
+## Plots
+
+Vorlagen: Bindungsenergie pro Nukleon B/A gegen A, Massenexzess gegen A, Nuklidkarte N–Z nach
+Hauptzerfallsart bzw. nach Halbwertszeit (mit magischen Zahlen), Halbwertszeit gegen A, natürliche
+Häufigkeit und Einfangquerschnitt gegen A. Daneben jede Zahlengröße der Datenbank frei auf X, Y oder
+als Farbe (auch Werte aus der Ergänzungsdatenbank). Export als PNG/PDF/SVG oder als Daten (CSV bzw.
+`.dat` für gnuplot, mit Quellenvermerk). Im Editor: Tab „Plots“; das gewählte Nuklid wird markiert,
+ein Doppelklick auf einen Punkt öffnet es. Für Skripte: `nucdb.plotting` (`collect`, `write_table`,
+`draw`).
 
 ## Editor und Pflege
 
