@@ -4,14 +4,15 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 
 - **Daten** als lesbarer Ordner mit JSON-Dateien, jede Angabe mit Quelle
   (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.2; Einbindung in die Tools:
-  [`docs/NUCDB-INTEGRATION.md`](docs/NUCDB-INTEGRATION.md); HTML-Fassung in `docs/html/`).
+  [`docs/NUCDB-INTEGRATION.md`](docs/NUCDB-INTEGRATION.md); Bedienung: [`docs/HANDBUCH.md`](docs/HANDBUCH.md);
+  HTML-Fassung in `docs/html/`; Änderungen: [`CHANGELOG.md`](CHANGELOG.md)).
 - **Lese-API** `nucdb` ohne Abhängigkeiten außer der Python-Standardbibliothek (Python ≥ 3.11).
 - **Einheiten** zentral in `nucdb.units`: Halbwertszeiten und Zerfallskonstanten in jeder gängigen
   Einheit eingeben und anzeigen.
 - **Ergänzungsdatenbank** für eigene Einträge, gemeinsam für alle Tools.
 - Prompt-Gammas getrennt von den Zerfallslinien.
 
-Status: Spezifikation 1.2; Etappen 1–6 von 7 erledigt (Release und Umstellung der Tools folgen, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
+Status: Paket 1.3.0, Spezifikation 1.2; Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release); die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
 Datenbank enthält alle 4454 Nuklide aus NUBASE2020 mit Massen (AME2020), Halbwertszeiten,
 Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (DDEP, wo evaluiert,
 sonst ENSDF über die IAEA LiveChart-API).
