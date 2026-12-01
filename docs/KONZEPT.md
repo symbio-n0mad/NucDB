@@ -396,5 +396,5 @@ eigenen Systeme, kein Verteilungsziel, und werden **nicht signiert**.
   σ-Angabe in Spezifikation 4.3 korrigiert.
 - Daten: Datenstand 2026.12.0, Neuaufbau mit altem Code reproduzierte vorher die Daten exakt; Änderung
   nur Elemente (Atomgewichte), Isomer-Massen, Quelle `CIAAW2021`, Beschreibung von `mass_u`.
-- Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Offen: Tag `v1.4.0` setzen, danach im
+- Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
