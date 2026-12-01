@@ -60,6 +60,9 @@ die Nuklidkarte nur zum stichprobenartigen Gegenprüfen nutzen.
 
 ### gnuplot-Vorlage `plotmass.gp`
 
+(Seit 2026-12-01 mit `nuclide_masses.csv` nicht mehr im Repository, nur noch lokal; ersetzt durch
+`nucdb plot ba` bzw. `nucdb plot mass_excess`.)
+
 - Rechnet `Z·m_p + N·m_n − M_atom` mit **Atom**masse aber **Proton**masse → die Elektronenmassen
   (Z·0.000549 u) fehlen; korrekt wäre `Z·m(¹H) + N·m_n − M_atom`.
 - Üblicher und aussagekräftiger: **Bindungsenergie pro Nukleon B/A in MeV gegen A** (Fe/Ni-Maximum),
