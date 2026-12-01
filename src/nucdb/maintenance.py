@@ -48,7 +48,7 @@ BASE_SOURCES = [
 
 #: Anfangsbestand der skalaren Größen (Spezifikation 4.3)
 BASE_QUANTITIES = [
-    ("mass_u", "u", "real", "Atommasse (inkl. Elektronen)"),
+    ("mass_u", "u", "real", "Atommasse (inkl. Elektronen); Zahlenwert = Molmasse in g/mol"),
     ("mass_excess_kev", "keV", "real", "Massenexzess (M − A·u)·c²"),
     ("binding_energy_per_nucleon_kev", "keV", "real", "Bindungsenergie pro Nukleon"),
     ("half_life_s", "s", "real", "Halbwertszeit"),
@@ -158,6 +158,7 @@ def update_manifest(root: str | Path, *, data_version: str | None = None, **extr
 
 #: Reihenfolge der Importer beim vollständigen Aufbau: (Name, Modul, Unterordner der Rohdaten)
 BUILD_STEPS = [
+    ("ciaaw", "nucdb.importers.ciaaw", "ciaaw"),
     ("amdc2020", "nucdb.importers.amdc2020", "amdc2020"),
     ("ddep", "nucdb.importers.ddep", "ddep"),
     ("livechart", "nucdb.importers.livechart", "livechart"),

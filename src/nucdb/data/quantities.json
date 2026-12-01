@@ -1,11 +1,11 @@
-{"format": "nucdb/quantities", "schema_version": "1.1.0",
+{"format": "nucdb/quantities", "schema_version": "1.3.0",
  "records": [
 {"description": "Natürliche Isotopenhäufigkeit (Atomprozent)", "dtype": "real", "quantity": "abundance_percent", "unit": "%"},
 {"description": "Bindungsenergie pro Nukleon", "dtype": "real", "quantity": "binding_energy_per_nucleon_kev", "unit": "keV"},
 {"description": "Halbwertszeit", "dtype": "real", "quantity": "half_life_s", "unit": "s"},
 {"description": "Anregungsenergie (Isomere)", "dtype": "real", "quantity": "level_energy_kev", "unit": "keV"},
 {"description": "Massenexzess (M − A·u)·c²", "dtype": "real", "quantity": "mass_excess_kev", "unit": "keV"},
-{"description": "Atommasse (inkl. Elektronen)", "dtype": "real", "quantity": "mass_u", "unit": "u"},
+{"description": "Atommasse (inkl. Elektronen); Zahlenwert = Molmasse in g/mol", "dtype": "real", "quantity": "mass_u", "unit": "u"},
 {"description": "Q-Wert des α-Zerfalls", "dtype": "real", "quantity": "q_alpha_kev", "unit": "keV"},
 {"description": "Q-Wert des β⁻-Zerfalls", "dtype": "real", "quantity": "q_beta_minus_kev", "unit": "keV"},
 {"description": "Q-Wert des Elektroneneinfangs", "dtype": "real", "quantity": "q_ec_kev", "unit": "keV"},

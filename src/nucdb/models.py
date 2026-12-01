@@ -7,6 +7,7 @@ from typing import Any
 
 from . import units
 from .names import NuclideId
+from .physics import ATOMIC_MASS_UNIT_KEV, AVOGADRO, MOLAR_MASS_CONSTANT_G
 
 #: Empfohlene Grenze für „praktisch stabil“ (10¹⁵ a in s), z. B. für ``db.chain(stable_above_s=…)``
 PRACTICALLY_STABLE_S = 1e15 * units.YEAR_S
@@ -64,6 +65,33 @@ class Element(_Extra):
     name_en: str
     name_de: str
     fields: dict = field(default_factory=dict, repr=False)
+
+    # --- Atomgewicht und Molmasse (seit 1.3) -------------------------------------------------
+    @property
+    def atomic_weight(self) -> float | None:
+        """Standardatomgewicht A_r (relative Atommasse, Zahl ohne Einheit), ``None`` ohne Wert.
+
+        Elemente ohne stabile Isotope (Tc, Pm, Po … Ra, Np …) haben kein Standardatomgewicht;
+        für sie gilt die Molmasse des jeweiligen Nuklids (:meth:`Nuclide.molar_mass`).
+        """
+        v = self.fields.get("atomic_weight_u")
+        return float(v) if isinstance(v, (int, float)) else None
+
+    @property
+    def atomic_weight_unc(self) -> float | None:
+        v = self.fields.get("atomic_weight_u_unc")
+        return float(v) if isinstance(v, (int, float)) else None
+
+    @property
+    def atomic_weight_interval(self) -> tuple[float, float] | None:
+        """Intervall [von, bis] bei Elementen mit natürlicher Schwankung (H, C, O …), sonst ``None``."""
+        v = self.fields.get("atomic_weight_interval_u")
+        return (float(v[0]), float(v[1])) if isinstance(v, (list, tuple)) and len(v) == 2 else None
+
+    def molar_mass(self, unit: str = "g/mol") -> float | None:
+        """Molmasse des Elements in natürlicher Isotopenzusammensetzung, M = A_r · M_u."""
+        aw = self.atomic_weight
+        return None if aw is None else units.from_base(aw * MOLAR_MASS_CONSTANT_G, unit, "molar_mass")
 
 
 @dataclass(frozen=True)
@@ -158,6 +186,57 @@ class Nuclide:
         if t == float("inf"):
             return "stabil"
         return units.format_time(t, unit, self.half_life_unc_s, digits=digits, decimal_comma=decimal_comma)
+
+    # --- Masse, Molmasse, spezifische Aktivität (seit 1.3) -----------------------------------
+    def _mass_u(self) -> tuple[float, float | None] | None:
+        """Atommasse in u mit Unsicherheit: ``mass_u``, sonst aus ``mass_excess_kev`` (M = A + Δ/u)."""
+        v = self.preferred("mass_u")
+        if v is not None and isinstance(v.value, (int, float)):
+            return float(v.value), v.unc
+        d = self.preferred("mass_excess_kev")
+        if d is not None and isinstance(d.value, (int, float)):
+            unc = None if d.unc is None else d.unc / ATOMIC_MASS_UNIT_KEV
+            return self.a + d.value / ATOMIC_MASS_UNIT_KEV, unc
+        return None
+
+    def molar_mass(self, unit: str = "g/mol", *, mass_number_fallback: bool = False) -> float | None:
+        """Molmasse M = m_a · M_u (Atommasse inkl. Elektronen), Standard in g/mol.
+
+        Quelle ist ``mass_u`` (AME2020, bei Isomeren NUBASE2020), sonst der Massenexzess. Fehlt
+        beides (z. B. bei eigenen Nukliden im Overlay), ist das Ergebnis ``None``, mit
+        ``mass_number_fallback=True`` die Massenzahl A als Näherung (Fehler meist unter 0,1 %).
+        """
+        m = self._mass_u()
+        if m is None:
+            if not mass_number_fallback:
+                return None
+            m = (float(self.a), None)
+        return units.from_base(m[0] * MOLAR_MASS_CONSTANT_G, unit, "molar_mass")
+
+    def molar_mass_unc(self, unit: str = "g/mol") -> float | None:
+        m = self._mass_u()
+        if m is None or m[1] is None:
+            return None
+        return units.from_base(m[1] * MOLAR_MASS_CONSTANT_G, unit, "molar_mass")
+
+    def molar_activity(self, unit: str = "Bq/mol") -> float | None:
+        """Aktivität je Stoffmenge des reinen (trägerfreien) Nuklids, A/n = λ · N_A.
+
+        0 bei stabilen Nukliden, ``None`` bei unbekannter Halbwertszeit.
+        """
+        lam = self.decay_constant("1/s")
+        return None if lam is None else units.from_base(lam * AVOGADRO, unit, "molar_activity")
+
+    def specific_activity(self, unit: str = "Bq/g", *, mass_number_fallback: bool = False) -> float | None:
+        """Spezifische Aktivität des reinen Nuklids, A/m = λ · N_A / M (Standard Bq/g).
+
+        ``None``, wenn Halbwertszeit oder Molmasse fehlen (siehe :meth:`molar_mass`).
+        """
+        lam = self.decay_constant("1/s")
+        mm = self.molar_mass(mass_number_fallback=mass_number_fallback)
+        if lam is None or mm is None:
+            return None
+        return units.from_base(lam * AVOGADRO / mm, unit, "specific_activity")
 
 
 @dataclass(frozen=True)

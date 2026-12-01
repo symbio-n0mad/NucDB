@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 
-from .. import elements, units
+from .. import elements, physics, units
 from . import common
 
 SOURCE_AME = "AME2020"
@@ -114,6 +114,19 @@ def _num(s: str, unc: str = "") -> Num | None:
 def _scale(x: float, scale: float | str) -> float:
     """Dezimal skalieren, damit kein Rundungsrauschen entsteht (222.017576017, nicht …6999998)."""
     return float(Decimal(repr(x)) * Decimal(str(scale)))
+
+
+def _mass_from_excess(a: int, me: Num) -> dict:
+    """Atommasse in u aus dem Massenexzess: M = A + Δ / (u·c²) – für Isomere, die AME2020 nicht führt.
+
+    Gerundet auf 10⁻¹⁰ u (Δ steht in NUBASE auf 1 eV genau, das sind ≈ 10⁻⁹ u).
+    """
+    u_kev = Decimal(repr(physics.ATOMIC_MASS_UNIT_KEV))
+    m = (Decimal(a) + Decimal(repr(me.value)) / u_kev).quantize(Decimal("1e-10"))
+    d = {"value": float(m), "unc": None if me.unc is None else float(f"{me.unc / physics.ATOMIC_MASS_UNIT_KEV:.6g}")}
+    if me.flag:
+        d["flag"] = me.flag
+    return d
 
 
 def _val(n: Num, scale: float = 1.0) -> dict:
@@ -423,6 +436,7 @@ def run(root: Path, src_dir: Path) -> dict:
                 v["level_energy_kev"] = [_val(e.excitation)]
             if e.mass_excess:
                 v["mass_excess_kev"] = [_val(e.mass_excess)]
+                v["mass_u"] = [_mass_from_excess(e.a, e.mass_excess)]
         elif e.mass_excess and (e.z, e.a) not in ame:
             v["mass_excess_kev"] = [_val(e.mass_excess)]
         if v:

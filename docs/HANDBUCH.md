@@ -1,6 +1,6 @@
 # NucDB – Handbuch
 
-**Paket 1.3.0 · Spezifikation 1.2** · Stand 2026-11-29
+**Paket 1.4.0 · Spezifikation 1.3** · Stand 2026-12-01
 
 NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
@@ -43,11 +43,13 @@ Eintrag“ gekennzeichnet. `--no-overlay` blendet sie aus.
 
 ```
 nucdb info                         # Datenbank, Version, Quellen
-nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Zerfällen, Linien
+nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Molmasse, spez. Aktivität, Zerfällen, Linien
+nucdb element U                    # Atomgewicht (CIAAW), Molmasse, natürliche Isotope
 nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
 nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
 nucdb chain Rn-222                 # Zerfallskette
 nucdb convert "5,27 a" d           # Einheiten, auch T½ → λ: convert "3.8235 d" 1/h
+nucdb convert "1 Ci/mmol" GBq/µmol # auch Masse (g, mg …), Molmasse, spez./molare Aktivität
 nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
 nucdb plot ba -o ba.png            # Plot als Bild (PNG, PDF, SVG)
 nucdb plot chart_decay -o k.dat    # … oder als Daten (CSV, gnuplot)
@@ -102,7 +104,7 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 | `sigma` | thermischer Einfangquerschnitt gegen A (ENDF/B-VIII.1, 553 Nuklide, siehe unten) |
 
 **Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
-N − Z, N/Z, B/A, Massenexzess, T½, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
+N − Z, N/Z, B/A, Massenexzess, T½, spezifische Aktivität, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
 Farbe. Auswahl: Grundzustände, alle Zustände oder nur Isomere; alle, nur stabile oder nur
 radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.
 
@@ -158,7 +160,15 @@ db.gammas("Co-60", min_intensity=0.01)
 db.find_gammas(1332.5, tol_kev=1.0)
 db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)
 units.parse_quantity("5,27(1) a", kind="half_life")
+u = db.nuclide("U-238")
+u.molar_mass(), u.specific_activity("Bq/g")     # 238.0507870 g/mol, ≈ 12 445 Bq/g (reines Nuklid)
+db.element("U").molar_mass()                    # 238.02891 g/mol (Standardatomgewicht, CIAAW)
 ```
+
+Molmasse M = Atommasse · M_u (M_u = 0,999 999 999 65 g/mol), spezifische Aktivität A/m = λ · N_A / M.
+Alle Nuklide der zentralen Datenbank haben eine Atommasse, Isomere aus dem NUBASE-Massenexzess.
+84 Elemente haben ein Standardatomgewicht; Elemente ohne stabile Isotope (Tc, Pm, Po … Ac, ab Np)
+haben keines.
 
 Vollständig und verbindlich: `NUCDB-SPEC.md`, Abschnitt 9.
 
@@ -175,6 +185,10 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 ```
 
 - `build` wendet nach den Importern den Kurationsordner `curation/` an (Korrekturen aus dem Editor).
+- **CIAAW** (`db-source/ciaaw/atomic-weights.htm` und `abridged-atomic-weights.htm`, von ciaaw.org;
+  `--download` lädt sie): Standardatomgewichte für `elements.json`, bei Intervall-Elementen der
+  gekürzte Wert. `validate` vergleicht sie mit Häufigkeit × Atommasse der Isotope und prüft, ob die
+  Häufigkeiten je Element 100 % ergeben.
 - Quellen mit `redistributable: false` gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler.
 - **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`
@@ -201,3 +215,5 @@ Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzei
 
 > Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
 > und ENDF/B-VIII.1 (NNDC).
+
+Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.

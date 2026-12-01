@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.2** · Stand 2026-11-26 · umgesetzt in `nucdb` 1.2
+**Version der Spezifikation: 1.3** · Stand 2026-12-01 · umgesetzt ab `nucdb` 1.4.0
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: CC BY 4.0 · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -23,7 +23,7 @@ Dateien auch ohne das Paket `nucdb` lesen kann.
 - Jeder Wert und jede Linie nennt seine **Quelle**.
 - Eine **umfangreiche Offline-Datenbank wird mitgeliefert**: alle 4454 Nuklide aus NUBASE2020 mit
   Massen (AME2020), Halbwertszeiten und Zerfallsarten sowie Zerfallsstrahlung (DDEP, wo evaluiert,
-  vollständig; sonst ENSDF ab 0,1 % Intensität).
+  vollständig; sonst ENSDF ab 0,1 % Intensität), dazu die Standardatomgewichte der Elemente (CIAAW).
 - Eigene Einträge der Nutzer liegen in einer **Ergänzungsdatenbank** (Overlay, Abschnitt 8).
   Sie gilt für alle Tools gemeinsam. Die zentrale Datenbank bleibt dabei unverändert.
 
@@ -98,7 +98,7 @@ In flachen Datensätzen (Linien, Zerfallsarten) heißen die Begleitfelder `<feld
 Jede Datei hat diesen Aufbau:
 
 ```json
-{"format": "nucdb/<dateiname>", "schema_version": "1.2.0",
+{"format": "nucdb/<dateiname>", "schema_version": "1.3.0",
  "records": [
 {"...": "ein Datensatz pro Zeile"},
 {"...": "..."}
@@ -133,7 +133,7 @@ Jede Datei hat diesen Aufbau:
 ### 4.1 `manifest.json`
 
 ```json
-{"format": "nucdb/manifest", "schema_version": "1.2.0", "data_version": "2026.11.0",
+{"format": "nucdb/manifest", "schema_version": "1.3.0", "data_version": "2026.12.0",
  "created_at": "2026-11-20T12:00:00Z", "license": "CC-BY-4.0",
  "import": {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"], "min_half_life_s": 1},
  "source_priority": ["DDEP", "ENSDF-LiveChart", "NUBASE2020", "AME2020"],
@@ -167,14 +167,14 @@ Anfängliche Größen:
 
 | quantity | Einheit | Herkunft |
 |---|---|---|
-| `mass_u` | u | AME2020 |
+| `mass_u` | u | AME2020; Isomere: NUBASE2020 (aus dem Massenexzess, seit 1.3). Zahlenwert = Molmasse in g/mol (6) |
 | `mass_excess_kev` | keV | AME2020 / NUBASE2020 |
 | `binding_energy_per_nucleon_kev` | keV | AME2020 |
 | `half_life_s` | s | DDEP, sonst NUBASE2020 |
 | `level_energy_kev` | keV | NUBASE2020 (Isomere) |
 | `spin_parity` | text | NUBASE2020 |
 | `abundance_percent` | % | NUBASE2020 / IUPAC |
-| `sigma_capture_b` | b | derzeit nur in lokalen Datenbanken (PGAA-Excel, 4.12) |
+| `sigma_capture_b` | b | ENDF/B-VIII.1 (553 Nuklide, bei 0,0253 eV); in lokalen Datenbanken zusätzlich PGAA-Excel (4.12) |
 | `g_factor_westcott` | 1 | derzeit nur in lokalen Datenbanken (PGAA-Excel) |
 | `resonance_integral_b` | b | vorgesehen, noch ohne Daten |
 | `q_beta_minus_kev`, `q_alpha_kev`, `q_ec_kev` | keV | AME2020 |
@@ -187,6 +187,23 @@ Felder: `z`, `symbol`, `name_en`, `name_de`, `source` (Quelle der Namen), option
 `atomic_weight_u_unc`, `atomic_weight_text`, `sigma_capture_b`, `sigma_capture_b_unc`,
 `sigma_capture_text`. Weil die Messwerte aus anderen Quellen stammen können als die Namen, hat jede
 Wertgruppe ihr eigenes Quellenfeld: `atomic_weight_source`, `sigma_capture_source`.
+
+**Atomgewicht** (seit 1.3 in der verteilten Datenbank, Quelle `CIAAW2021`: Standardatomgewichte der
+IUPAC-Kommission CIAAW, „Atomic Weights 2021“ mit den Revisionen 2024 für Gd, Lu, Zr):
+
+- `atomic_weight_u`: Standardatomgewicht A_r (relative Atommasse, Zahlenwert = Molmasse in g/mol des
+  Elements in natürlicher Zusammensetzung). Bei den Elementen mit **Intervall** (H, Li, B, C, N, O,
+  Mg, Si, S, Cl, Ar, Br, Tl, Pb) steht hier der gekürzte Wert der CIAAW (H: 1,0080).
+- `atomic_weight_u_unc`: Unsicherheit **laut CIAAW**. Ausnahme von 3.2: keine 1σ-Unsicherheit,
+  sondern die Grenze, innerhalb derer normale Materialien liegen.
+- `atomic_weight_text`: Originalangabe, z. B. `"4.002 602(2)"` oder `"[1.007 84, 1.008 11]"`.
+- `atomic_weight_interval_u` (neu in 1.3): `[von, bis]` bei Intervall-Elementen.
+- `atomic_weight_notes` (neu in 1.3): Fußnoten der CIAAW, z. B. `"g m"` (`g` geologische Ausreißer,
+  `m` isotopisch verändertes Handelsmaterial möglich, `r` Schwankung natürlichen Materials).
+
+Elemente ohne stabile Isotope (Tc, Pm, Po bis Ac, ab Np) haben **kein** Standardatomgewicht; die
+Felder fehlen dort. Für sie gilt die Molmasse des einzelnen Nuklids (6). Lokale Datenbanken
+ergänzen fehlende Werte aus den PGAA-Listen; die CIAAW-Werte haben Vorrang.
 
 ### 4.5 `nuclides.json`
 
@@ -386,6 +403,15 @@ Sie werden **nicht gespeichert**, die API berechnet sie:
 
 - `n = a − z`
 - λ = ln 2 / T½
+- **Molmasse** eines Nuklids (seit 1.3): M = m_a · M_u mit der Atommasse m_a (`mass_u`, inkl.
+  Elektronen) und der molaren Massenkonstante M_u = m_u · N_A = 0,999 999 999 65 g/mol (CODATA 2018).
+  Der Zahlenwert in g/mol weicht also nur um 3,5 · 10⁻¹⁰ (relativ) von der Atommasse in u ab.
+  Fehlt `mass_u`, rechnet die API aus dem Massenexzess: m_a = A + Δ/(u·c²).
+- **Molmasse** eines Elements: M = A_r · M_u (Standardatomgewicht, 4.4).
+- **Spezifische Aktivität** des reinen (trägerfreien) Nuklids: A/m = λ · N_A / M, **molare
+  Aktivität** A/n = λ · N_A (N_A = 6,022 140 76 · 10²³ /mol, exakt). Beispiele: U-238 ≈ 12,4 kBq/g,
+  Ra-226 ≈ 0,99 Ci/g. Bei geträgertem Material (Isotopengemisch) rechnet das Tool selbst mit dem
+  Anteil des Nuklids.
 - B = Z·m(¹H) + N·m_n − M_Atom (mit der **Atommasse von ¹H**, nicht der Protonenmasse)
 - Kettenrechnungen (Bateman, Gleichgewichte)
 
@@ -413,7 +439,10 @@ Originalschreibweise bleibt in `_text` erhalten.
 | Zeit, Halbwertszeit | `fs ps ns µs (us) ms s min h d a` (Synonyme: `y`, `yr`, `Jahr`, `Jahre`, `Tag`, `Tage`, `Std`) |
 | Zerfallskonstante | `1/s 1/min 1/h 1/d 1/a` (auch `s^-1`, `s⁻¹`, `/s`) |
 | Energie | `eV keV MeV` |
-| Masse | `u`, `MeV/c²`, `kg` |
+| Masse | `u`, `keV/c²`, `MeV/c²`, `kg`, seit 1.3 auch `g mg µg ng pg` (für Stoffportionen, z. B. „1 g U-238“) |
+| Molmasse (seit 1.3) | `g/mol`, `kg/mol`, `mg/mol` |
+| Spezifische Aktivität (seit 1.3) | `Bq kBq MBq GBq TBq µCi mCi Ci` je `g kg mg µg`, z. B. `Bq/g`, `Ci/g`, `MBq/mg` |
+| Molare Aktivität (seit 1.3) | dieselben Aktivitätseinheiten je `mol mmol µmol nmol`, z. B. `GBq/mmol`, `Ci/mmol` |
 | Wirkungsquerschnitt | `µb mb b`, `cm²` |
 | Intensität, Häufigkeit | Bruchteil, `%` |
 
@@ -520,6 +549,13 @@ db.chain("Rn-222")                             # Kette mit Verzweigungen bis zu 
 db.chain("Th-232", min_branching=1e-6, include_unknown=False)   # ohne extrem seltene/unbekannte Zweige
 db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)  # endet an Bi-209 (T½ ≥ 10¹⁵ a), seit 1.2
 db.nuclide("Bi-209").practically_stable()       # True: stabil oder T½ ≥ PRACTICALLY_STABLE_S (seit 1.2)
+u = db.nuclide("U-238")                         # seit 1.3:
+u.molar_mass(), u.molar_mass("kg/mol"), u.molar_mass_unc()   # 238.0507870 g/mol (aus mass_u)
+u.specific_activity("Bq/g"), u.molar_activity("GBq/mmol")    # 12 445 Bq/g; A = λ·N_A/M bzw. λ·N_A
+db.nuclide("Mo-99").molar_mass(mass_number_fallback=True)    # ohne Massendaten (eigene Nuklide): A
+db.element("U").atomic_weight, db.element("U").molar_mass()  # 238.02891, Standardatomgewicht CIAAW
+db.element("C").atomic_weight_interval                        # (12.0096, 12.0116); None ohne Intervall
+units.convert(1, "g", "u"); units.convert(1, "Ci/mmol", "GBq/µmol")   # neue Einheiten (6a)
 [m.effective_branching for m in db.decay_modes("Bi-212")]
 db.decay_modes("Mo-99")                        # B- → Tc-99m 0.878 und B- → Tc-99 0.122 (Isomer-Fütterung)
 db.isomer_feedings("Mo-99")                    # Rohdaten der Fütterung
@@ -541,7 +577,9 @@ db.location, db.data_version, db.schema_version      # welche Datenbank geladen 
 Weitere Funktionen: `db.nuclides(z=, a=, stable=)`, `db.has_nuclide()`, `db.element()`,
 `db.elements()`, `db.sources()`, `db.quantities()`, `db.special_lines(kind)`, `db.emissions(kind, name)`,
 `db.reload()`; seit 1.2 `Chain.practically_stable` (Endpunkte wegen `stable_above_s`, diese stehen
-nicht in `open_ends`) und `db.user.has_own_decays(name)`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
+nicht in `open_ends`) und `db.user.has_own_decays(name)`; seit 1.3 `Nuclide.molar_mass(unit, mass_number_fallback=)`,
+`molar_mass_unc`, `specific_activity`, `molar_activity`, `Element.atomic_weight`, `atomic_weight_unc`,
+`atomic_weight_interval`, `molar_mass`, Konstanten `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
 (`compton_edge`, `backscatter`, `single_escape`, `double_escape`, Konstanten).
 Fehlerklassen: `UnknownNuclideError` (Unterklasse von `KeyError`), `NuclideNameError` (`ValueError`),
 `units.UnitError` (`ValueError`), `IncompatibleSchemaError`, `OverlayLockedError` (Overlay gerade
@@ -582,3 +620,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.0 | 2026-11-24 | Festgeschrieben. Neu: `isomer_feeding.json` (4.6a) mit automatischer Aufteilung der Zweige. Aufgeräumt: NAA-Felder nur in `activation_gamma.json`, Begleitfelder (`_unc`/`unc`) erklärt, Zusagen (Abschnitt 10), Verweis auf `NUCDB-INTEGRATION.md` |
 | 1.1 | 2026-11-24 | Eigene Linien im Overlay schreiben (`add_gamma`, `add_emission`, `remove_*`, `emissions`), Sperre gegen gleichzeitiges Schreiben (`OverlayLockedError`), `overlay_changed()`/`reload_if_changed()`. Format unverändert, voll kompatibel zu 1.0 |
 | 1.2 | 2026-11-26 | Nach Rückmeldung eines Konsumenten: eigene Zerfallswege auch für zentrale Nuklide (`db.user.set_decays`/`remove_decays`/`decays`/`has_own_decays`), sie ersetzen alle zentralen Zweige des Nuklids (8). Ketten an „praktisch stabilen“ Nukliden beenden: `chain(stable_above_s=…)`, `Chain.practically_stable`, `Nuclide.practically_stable()`, Konstante `PRACTICALLY_STABLE_S` (10¹⁵ a). Th-234-Beispiel in 4.6a. Format unverändert, voll kompatibel zu 1.1 |
+| 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |

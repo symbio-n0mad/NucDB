@@ -20,7 +20,7 @@ from .names import NuclideId, NuclideNameError
 from .overlay import OverlayLockedError
 from .schema import SCHEMA_VERSION
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 
 __all__ = [
     "NucDB", "open_database", "IncompatibleSchemaError", "UnknownNuclideError", "OverlayLockedError",

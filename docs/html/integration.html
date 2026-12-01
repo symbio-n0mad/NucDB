@@ -61,7 +61,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-einbinden-anleitung-fur-die-tools">NucDB einbinden – Anleitung für die Tools</h1>
-<p><strong>Zu NucDB-Spezifikation 1.2</strong> (Paket ab 1.2.0, aktuell 1.3.0) · Stand 2026-11-29</p>
+<p><strong>Zu NucDB-Spezifikation 1.3</strong> (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-01</p>
 <p>Diese Datei sagt jedem Tool, <strong>was es ändern muss</strong>, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt <a href="spezifikation.html"><code>NUCDB-SPEC.md</code></a>; beide Dateien gehören zusammen.</p>
 <blockquote>
@@ -101,7 +101,9 @@ ohne weitere Einrichtung.</p>
 <p>Immer auf ein <strong>Release-Tag</strong> festlegen (<code>@v1.3.0</code>), nicht auf <code>main</code>. Ein Update auf <code>v1.x</code> ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
-Spezifikation 1.2; was sich ändert, steht in <code>CHANGELOG.md</code>.</p>
+Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
+Atomgewichten. Was sich ändert, steht in <code>CHANGELOG.md</code>. Wer Molmassen braucht, bindet <code>@v1.4.0</code>
+ein, sobald das Tag gesetzt ist.</p>
 <h3 id="12-pyinstaller-builds">1.2 PyInstaller-Builds</h3>
 <p>Die Datenbank liegt als Paketdaten in <code>nucdb/data/*.json</code>. PyInstaller nimmt sie nur mit, wenn
 man es ausdrücklich sagt:</p>
@@ -134,6 +136,7 @@ oder exportiert, nennt in „Über …“ oder der Hilfe:</p>
 <p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
 und ENDF/B-VIII.1 (NNDC).</p>
 </blockquote>
+<p>Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.</p>
 <p>Die genauen Zitate liefert <code>db.source(key).citation</code>, die Quelle eines Wertes
 <code>nuclid.preferred("half_life_s").source</code> bzw. <code>linie.source</code>. Wo es passt (Tooltip, Export-Kopf),
 die Quelle des einzelnen Wertes mit ausgeben.</p>
@@ -148,6 +151,12 @@ die Quelle des einzelnen Wertes mit ausgeben.</p>
 <li>Jahr = 365,2422 d, festgelegt in NucDB. Eigene Jahreskonstanten entfernen.</li>
 <li>Zeitspannen zwischen zwei Daten (Referenzdatum → Messung) als Differenz von <code>datetime</code> in
   Sekunden rechnen, nie über „Anzahl Jahre“.</li>
+<li><strong>Massen und Molmassen</strong> (ab Spezifikation 1.3): <code>n.molar_mass()</code> (g/mol, aus der Atommasse),
+  <code>n.specific_activity("Bq/g")</code>, <code>n.molar_activity("Bq/mol")</code> für das reine Nuklid,
+  <code>db.element("U").molar_mass()</code> für natürliche Zusammensetzung (CIAAW). Massenangaben wie
+  <code>"2,5 mg"</code> liest <code>units.parse_quantity(text, "mass")</code> (Ergebnis in u, also
+  <code>value / units.convert(1, "g", "u")</code> für Gramm). Avogadro-Konstante aus <code>nucdb.physics.AVOGADRO</code>
+  statt einer eigenen Konstante.</li>
 </ul>
 <h3 id="16-erganzungsdatenbank-overlay-richtig-nutzen">1.6 Ergänzungsdatenbank (Overlay) richtig nutzen</h3>
 <ul>
@@ -318,7 +327,15 @@ gemeinsame Ergänzungsdatenbank. Die Rechenlogik (<code>core.py</code>, <code>ch
 4. **Migration:** Beim ersten Start einmalig die bisherige Nutzerdatei (</code>user_db_path()<code>bzw.</code>ACTPART_DB<code>) lesen und jedes Nuklid, das **nicht** in NucDB steht, mit</code>db.user.add_nuclide<code>übernehmen. Danach</code>ACTPART_DB<code>,</code>--db<code>,</code>user_db_path()<code>und</code>data/nuclides.json<code>entfernen.
 5. **Einheiten:** Zeiteinheiten und das Lesen von Halbwertszeiten über</code>nucdb.units<code>(</code>TIME_UNITS<code>/</code>_lookup<code>für Zeiten ersetzen). Die Dezimaltrennzeichen-Logik der GUI (</code>i18n<code>)
    kann bleiben;</code>units.parse_quantity<code>versteht Komma und Punkt.
-6.</code>build.py<code>: PyInstaller-Aufruf um</code>"--collect-data", "nucdb"` ergänzen.</p>
+6.</code>build.py<code>: PyInstaller-Aufruf um</code>"--collect-data", "nucdb"<code>ergänzen.
+7. **Mengen als Masse eingeben** (ab Spezifikation 1.3, ROADMAP „1 g U-238“): Stoffmenge
+   n = m / M mit</code>M = db.nuclide(name).molar_mass()<code>(g/mol). Alle Nuklide der zentralen Datenbank
+   haben eine Molmasse, auch Isomere (Tc-99m 98,906 g/mol). Eigene Nuklide aus dem Overlay haben
+   meist keine Massendaten: dann</code>molar_mass()<code>→</code>None<code>; entweder nachfragen oder ausdrücklich</code>molar_mass(mass_number_fallback=True)<code>(Massenzahl A, Fehler meist &lt; 0,1 %) und das anzeigen.
+   Die bisherige Berechnung der spezifischen Aktivität trägerfreien Materials (λ·N_A in Bq/mol)
+   entspricht</code>n.molar_activity()<code>; in Bq/g:</code>n.specific_activity()<code>. Bei geträgertem Material mit
+   natürlichem Element (z. B. Träger KI) liefert</code>db.element("I").molar_mass()` die Molmasse des
+   Trägers.</p>
 <h3 id="33-hinweise">3.3 Hinweise</h3>
 <ul>
 <li>In NucDB stehen 4454 Nuklide; die Auswahl in der GUI braucht eine Suche/Filter
@@ -378,6 +395,7 @@ NucOffice <em>kann</em> zusätzlich zentral aktualisieren:</p>
 <li>[ ] Keine eigene Nukliddaten-Datei und keine fest eingetragenen Halbwertszeiten mehr.</li>
 <li>[ ] Ketten und Aktivitäten verwenden <code>effective_branching</code>.</li>
 <li>[ ] Halbwertszeiten intern in Sekunden; Ein-/Ausgabe über <code>nucdb.units</code>.</li>
+<li>[ ] Molmassen, Avogadro-Konstante und Massen-/Aktivitätseinheiten aus NucDB, nicht im Tool (1.5).</li>
 <li>[ ] Einstellung für einen eigenen Datenbankpfad; „Über …“ zeigt <code>db.location</code>, <code>db.data_version</code>
       und die Quellennennung (1.4).</li>
 <li>[ ] Prompt-Gammas nur im ausdrücklichen Prompt-Modus, leere Liste wird verständlich behandelt.</li>

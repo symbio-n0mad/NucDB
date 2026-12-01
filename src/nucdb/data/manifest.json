@@ -1,62 +1,62 @@
 {
- "created_at": "2026-11-29T21:51:12Z",
- "data_version": "2026.11.4",
+ "created_at": "2026-12-01T10:37:31Z",
+ "data_version": "2026.12.0",
  "files": {
   "activation_gamma.json": {
    "records": 0,
-   "sha256": "54aa879e83ec7dfda24d0b271e9cfe0226825e6e6aafd078738ca28b670e3558"
+   "sha256": "c1271fb9c83abf912f1e6f4d024b149eddc23b6218ff5d4d13e4e98528dc6c24"
   },
   "changelog.json": {
-   "records": 4,
-   "sha256": "45ae3d88e403e02075463c73db2a1caad3d0cbb16e5fe1ce14b12a1347755265"
+   "records": 0,
+   "sha256": "d21fa831cfc09c4ce1035b10b738a2930a996c19bb377b0e4b2412bc74d1bc5e"
   },
   "decay_alpha.json": {
    "records": 1724,
-   "sha256": "1c079d1bfe66b9880ed0c3a7dff2c02a3ad5f5e547f3453f712517acaab9c20a"
+   "sha256": "683905b2224588a83095f99e90865d30a67a979eeb360cb7e1e1fcbea95187ca"
   },
   "decay_beta.json": {
    "records": 17999,
-   "sha256": "1a536a4cd31d095eae5ebe548e51138f49308f20254e6c84053dc55a24c2a0a8"
+   "sha256": "ab9a16ee8e81c62d33031886d98ddb3bbeebfad7360482c7475734200325a16f"
   },
   "decay_electron.json": {
    "records": 23910,
-   "sha256": "5f7b063608da768da5f756856e80257b49f7fc40706d7c19e2ea19be850a6961"
+   "sha256": "f3c6b8201de002de026141d4a05e7922ade8d6b42d3cbfe9a25c7e46fcc8b859"
   },
   "decay_gamma.json": {
    "records": 95976,
-   "sha256": "33a3ff1249ecfab467297ff063d858f622c037e0e54d4d5342d31768752de596"
+   "sha256": "554e8a265b46553461abde60d4ce340a74df764050292066cdf157b8c29cc60b"
   },
   "decay_modes.json": {
    "records": 7653,
-   "sha256": "189adfc07f388b034ae7150931566ffea857e76c1b4f95497fe970c0303c83ff"
+   "sha256": "6da5dce8127c192b3e33ef955d64e9fc2ea3878ef53545af60840986ff4ab789"
   },
   "elements.json": {
    "records": 118,
-   "sha256": "7d00c8cbcecc711c8f399dbe076c5011888bc3db84a7ea6ae92b12e0566359d2"
+   "sha256": "f83bc5a7582ab4d12add8f41c0dfc2d035fd4b96051d8e58c93a517b4bd21782"
   },
   "isomer_feeding.json": {
    "records": 297,
-   "sha256": "870123e278c6f161e6cba638d815b3d474be976f42e6de6b499c73a19b75084d"
+   "sha256": "dd379717df39cc18b5c9fc8fd7acc695d37d8158bc22ac6b110d9669a4676bd7"
   },
   "nuclides.json": {
    "records": 4454,
-   "sha256": "9771091c784d9b659e455269a6d4d1c65668dd76eb91f50039daef21e03606d0"
+   "sha256": "54297da5c0e9083f893decfc14d75a7b7bb932d232770593e561601a468467ce"
   },
   "prompt_gamma.json": {
    "records": 0,
-   "sha256": "fe79c22f50274a69125033ded7764889f3f3a060cb4c57e950022b62285cd02b"
+   "sha256": "aa924b4b045abc1a6e94b9f62a010dc000e83ab752452ada710a00495261d901"
   },
   "quantities.json": {
    "records": 12,
-   "sha256": "5d01a891fd96db67f88f7c233e6eddffad0c3eb1f3300620e9839a6b38a998cb"
+   "sha256": "609b6fc19c2ed330a40a999828142c801c8b58cecd11e740070035e29a098161"
   },
   "sources.json": {
-   "records": 8,
-   "sha256": "4f98367fd0510acef0e2220d3c54d48eb5c0e815474aa45f1f03761394543934"
+   "records": 9,
+   "sha256": "d4afad67f940862b86de30e3a67a25d69f50f158c54f77f98b01f4239d254953"
   },
   "special_lines.json": {
    "records": 9,
-   "sha256": "f2b405c944213b80f9be853ff28d1a0197de8614fe2a0775850e7ca4da30b38c"
+   "sha256": "9fd7a2e535bd3f3de9ef2a6e5e6c119e13b4d3012de84d2b83843b38c612f406"
   }
  },
  "format": "nucdb/manifest",
@@ -68,7 +68,7 @@
   ]
  },
  "license": "CC-BY-4.0",
- "schema_version": "1.2.0",
+ "schema_version": "1.3.0",
  "source_priority": [
   "DDEP",
   "ENSDF-LiveChart",

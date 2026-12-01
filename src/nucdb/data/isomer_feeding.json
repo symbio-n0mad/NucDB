@@ -1,4 +1,4 @@
-{"format": "nucdb/isomer_feeding", "schema_version": "1.1.0",
+{"format": "nucdb/isomer_feeding", "schema_version": "1.3.0",
  "records": [
 {"fraction": 1.0, "isomer": "Na-24m", "method": "ENSDF-Niveaubilanz", "mode": "B-", "parent": "Ne-24", "source": "ENSDF-LiveChart"},
 {"fraction": 0.99881652, "isomer": "Al-26m", "method": "ENSDF-Niveaubilanz", "mode": "EC+B+", "parent": "Si-26", "source": "ENSDF-LiveChart"},
