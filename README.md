@@ -61,6 +61,8 @@ ein Doppelklick auf einen Punkt öffnet es. Für Skripte: `nucdb.plotting` (`col
 
 ## Editor und Pflege
 
+![NucDB-Editor: Nuklidliste, Kopfzeile mit Molmasse und spezifischer Aktivität, Werte mit Quellen](docs/bilder/nucdb-screenshot-ger.png)
+
 Der Editor (`nucdb editor`) zeigt Nuklide, Werte, Zerfallswege und Linien mit ihren Quellen, sucht
 Peaks und schreibt wahlweise in die eigene Ergänzungsdatenbank oder – mit Quellenpflicht – in die
 zentrale Datenbank. Zentrale Änderungen landen im Ordner `curation/` und werden bei
