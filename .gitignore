@@ -22,6 +22,5 @@ nebenprojekte/
 # Lokale Datenbank mit nicht weitergebbaren Quellen (z. B. PGAA-Excel)
 db-local/
 
-# Alte gnuplot-Vorlage und ungeprüfte Massen-CSV (nur lokal, siehe docs/KONZEPT.md Abschnitt 2)
-nuclide_masses.csv
-plotmass.gp
+# Lokales Archiv (z. B. alte gnuplot-Vorlage plotmass.gp und nuclide_masses.csv), nicht im Repository
+archive/
