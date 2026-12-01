@@ -8,7 +8,10 @@ Größenart (kind)   Basis
 time               s
 decay_constant     1/s
 energy             keV
-mass               u
+mass               u (auch g, mg … für Stoffportionen)
+molar_mass         g/mol
+specific_activity  Bq/g
+molar_activity     Bq/mol
 cross_section      b
 fraction           Bruchteil (1)
 =================  =========
@@ -22,7 +25,7 @@ import math
 import re
 from dataclasses import dataclass
 
-from .physics import ATOMIC_MASS_UNIT_KEV, ATOMIC_MASS_UNIT_KG
+from .physics import ATOMIC_MASS_UNIT_KEV, ATOMIC_MASS_UNIT_KG, AVOGADRO
 
 # ---------------------------------------------------------------------------------------------
 # Festgelegte Definitionen
@@ -65,9 +68,35 @@ _MASS = {
     "keV/c²": 1.0 / ATOMIC_MASS_UNIT_KEV,
     "MeV/c²": 1e3 / ATOMIC_MASS_UNIT_KEV,
     "kg": 1.0 / ATOMIC_MASS_UNIT_KG,
+    "g": 1e-3 / ATOMIC_MASS_UNIT_KG,
+    "mg": 1e-6 / ATOMIC_MASS_UNIT_KG,
+    "µg": 1e-9 / ATOMIC_MASS_UNIT_KG,
+    "ng": 1e-12 / ATOMIC_MASS_UNIT_KG,
+    "pg": 1e-15 / ATOMIC_MASS_UNIT_KG,
 }
 _MASS_ALIASES = {"Da": "u", "amu": "u", "keV/c2": "keV/c²", "keV/c^2": "keV/c²",
-                 "MeV/c2": "MeV/c²", "MeV/c^2": "MeV/c²"}
+                 "MeV/c2": "MeV/c²", "MeV/c^2": "MeV/c²", "ug": "µg", "μg": "µg"}
+#: Molmasse, Basis g/mol (Zahlenwert ≈ Atommasse in u, siehe physics.MOLAR_MASS_CONSTANT_G)
+_MOLAR_MASS = {"g/mol": 1.0, "kg/mol": 1e3, "mg/mol": 1e-3}
+_MOLAR_MASS_ALIASES = {"g mol^-1": "g/mol", "g·mol⁻¹": "g/mol", "kg mol^-1": "kg/mol"}
+
+_ACTIVITY = {"Bq": 1.0, "kBq": 1e3, "MBq": 1e6, "GBq": 1e9, "TBq": 1e12,
+             "µCi": 3.7e4, "mCi": 3.7e7, "Ci": 3.7e10}
+_PER_MASS = {"g": 1.0, "kg": 1e3, "mg": 1e-3, "µg": 1e-6}
+_PER_AMOUNT = {"mol": 1.0, "mmol": 1e-3, "µmol": 1e-6, "nmol": 1e-9}
+
+
+def _ratio_table(num: dict[str, float], den: dict[str, float]) -> tuple[dict[str, float], dict[str, str]]:
+    table = {f"{a}/{b}": fa / fb for a, fa in num.items() for b, fb in den.items()}
+    aliases = {k.replace("µ", "u"): k for k in table if "µ" in k}
+    aliases.update({k.replace("µ", "μ"): k for k in table if "µ" in k})
+    return table, aliases
+
+
+#: Spezifische Aktivität (Aktivität je Masse), Basis Bq/g
+_SPECIFIC_ACTIVITY, _SPECIFIC_ACTIVITY_ALIASES = _ratio_table(_ACTIVITY, _PER_MASS)
+#: Molare Aktivität (Aktivität je Stoffmenge), Basis Bq/mol
+_MOLAR_ACTIVITY, _MOLAR_ACTIVITY_ALIASES = _ratio_table(_ACTIVITY, _PER_AMOUNT)
 _XS = {"µb": 1e-6, "mb": 1e-3, "b": 1.0, "fm²": 1e-2, "cm²": 1e24}
 _XS_ALIASES = {"ub": "µb", "μb": "µb", "barn": "b", "fm2": "fm²", "fm^2": "fm²",
                "cm2": "cm²", "cm^2": "cm²"}
@@ -97,13 +126,17 @@ KINDS: dict[str, tuple[dict[str, float], dict[str, str], str]] = {
     "decay_constant": (_DC, _DC_ALIASES, "1/s"),
     "energy": (_ENERGY, {}, "keV"),
     "mass": (_MASS, _MASS_ALIASES, "u"),
+    "molar_mass": (_MOLAR_MASS, _MOLAR_MASS_ALIASES, "g/mol"),
+    "specific_activity": (_SPECIFIC_ACTIVITY, _SPECIFIC_ACTIVITY_ALIASES, "Bq/g"),
+    "molar_activity": (_MOLAR_ACTIVITY, _MOLAR_ACTIVITY_ALIASES, "Bq/mol"),
     "cross_section": (_XS, _XS_ALIASES, "b"),
     "fraction": (_FRACTION, _FRACTION_ALIASES, "1"),
 }
 
 #: Einheit in Feldnamen/quantities.json -> Größenart
 UNIT_KIND = {"s": "time", "1/s": "decay_constant", "keV": "energy", "u": "mass", "b": "cross_section",
-             "%": "fraction", "1": "fraction"}
+             "%": "fraction", "1": "fraction", "g/mol": "molar_mass", "Bq/g": "specific_activity",
+             "Bq/mol": "molar_activity"}
 
 
 def units_of(kind: str) -> list[str]:

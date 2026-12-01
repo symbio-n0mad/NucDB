@@ -4,6 +4,7 @@ Beispiele::
 
     nucdb info
     nucdb show 60Co --unit a
+    nucdb element U                  # Atomgewicht, Molmasse, natürliche Isotope
     nucdb find 609.3 --tol 1.5
     nucdb find 2223.2 --prompt
     nucdb chain Rn-222
@@ -55,6 +56,12 @@ def cmd_show(args) -> int:
     lam = n.decay_constant()
     if lam:
         print(f"  Zerfallskonst.: {units.format_quantity(lam, args.lambda_unit, kind='decay_constant')}")
+    mm = n.molar_mass()
+    if mm is not None:
+        print(f"  Molmasse:       {units.format_quantity(mm, 'g/mol', n.molar_mass_unc(), digits=10)}")
+        sa = n.specific_activity()
+        if sa:
+            print(f"  Spez. Aktivität: {units.format_quantity(sa, args.activity_unit)} (reines Nuklid)")
     for q in n.quantities:
         if q == "half_life_s":
             continue
@@ -74,6 +81,34 @@ def cmd_show(args) -> int:
                 it = "—" if x.intensity is None else f"{100 * x.intensity:.4g} %"
                 extra = x.fields.get("radiation") or x.fields.get("type") or ""
                 print(f"    {x.energy_kev:12.4f} keV  {it:>12s}  {extra}  [{x.source}]")
+    return 0
+
+
+def cmd_element(args) -> int:
+    db = _open(args)
+    key = args.element.strip()
+    el = db.element(int(key) if key.isdigit() else key)
+    print(f"{el.symbol}  {el.name_de} / {el.name_en}  Z={el.z}")
+    if el.atomic_weight is None:
+        print("  Atomgewicht:    — (kein Standardatomgewicht, keine stabilen Isotope; "
+              "Molmasse des einzelnen Nuklids verwenden)")
+    else:
+        text = f"  Angabe: {el.get('atomic_weight_text')}" if el.get("atomic_weight_text") else ""
+        unc = f" ± {el.atomic_weight_unc:g}" if el.atomic_weight_unc is not None else ""
+        print(f"  Atomgewicht:    {el.atomic_weight}{unc}  ({el.get('atomic_weight_source', '?')}){text}")
+        if el.atomic_weight_interval:
+            lo, hi = el.atomic_weight_interval
+            print(f"  Intervall:      {lo:g} … {hi:g} (natürliche Schwankung)")
+        if el.get("atomic_weight_notes"):
+            print(f"  Fußnoten CIAAW: {el.get('atomic_weight_notes')}")
+        print(f"  Molmasse:       {el.molar_mass():.8g} g/mol")
+    iso = [n for n in db.nuclides(z=el.z) if n.value("abundance_percent") is not None]
+    if iso:
+        print("  Natürliche Isotope:")
+        for n in iso:
+            mm = n.molar_mass()
+            print(f"    {n.name:10s} {n.value('abundance_percent'):>10g} %   "
+                  f"M = {'?' if mm is None else f'{mm:.9g}'} g/mol")
     return 0
 
 
@@ -207,7 +242,7 @@ def cmd_build_base(args) -> int:
 
 IMPORTERS = {"amdc2020": "nucdb.importers.amdc2020", "ddep": "nucdb.importers.ddep",
              "livechart": "nucdb.importers.livechart", "pgaa": "nucdb.importers.pgaa_xls",
-             "endf": "nucdb.importers.endf"}
+             "endf": "nucdb.importers.endf", "ciaaw": "nucdb.importers.ciaaw"}
 
 
 def cmd_import(args) -> int:
@@ -266,7 +301,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--unit", default="auto", help="Zeiteinheit der Halbwertszeit (Standard: auto)")
     s.add_argument("--lambda-unit", default="1/s", help="Einheit der Zerfallskonstante")
     s.add_argument("--min-intensity", type=float, default=None, help="Bruchteil, z. B. 0.01")
+    s.add_argument("--activity-unit", default="Bq/g", help="Einheit der spezifischen Aktivität, z. B. Ci/g")
     s.set_defaults(func=cmd_show)
+
+    s = sub.add_parser("element", help="Element anzeigen (Atomgewicht, Molmasse, natürliche Isotope)")
+    s.add_argument("element", help="Symbol oder Ordnungszahl, z. B. U oder 92")
+    s.set_defaults(func=cmd_element)
 
     s = sub.add_parser("find", help="Linien bei einer Energie suchen (Peak-Identifikation)")
     s.add_argument("energy", type=float, help="Energie in keV")
@@ -353,6 +393,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.func(args)
     except (UnknownNuclideError, NuclideNameError, units.UnitError, FileNotFoundError, ValueError) as e:
         print(f"Fehler: {e}", file=sys.stderr)
+        return 2
+    except KeyError as e:                       # z. B. unbekanntes Element
+        print(f"Fehler: {e.args[0] if e.args else e}", file=sys.stderr)
         return 2
 
 

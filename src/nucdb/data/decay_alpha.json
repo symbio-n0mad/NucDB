@@ -1,4 +1,4 @@
-{"format": "nucdb/decay_alpha", "schema_version": "1.1.0",
+{"format": "nucdb/decay_alpha", "schema_version": "1.3.0",
  "records": [
 {"daughter_level_kev": 0.0, "decay_mode": "A", "energy_kev": 3318.0, "energy_kev_unc": 4.0, "intensity": 0.49, "intensity_unc": 0.04, "nuclide": "Te-108", "source": "ENSDF-LiveChart"},
 {"daughter_level_kev": 0.0, "decay_mode": "A", "energy_kev": 3040.0, "energy_kev_unc": 30.0, "intensity": 0.039, "intensity_unc": 0.013, "nuclide": "Te-109", "source": "ENSDF-LiveChart"},

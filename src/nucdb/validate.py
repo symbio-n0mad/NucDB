@@ -238,12 +238,66 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
         for k in ("atomic_weight_source", "sigma_capture_source"):
             if r.get(k):
                 check_source("elements.json", str(r.get("symbol")), r.get(k))
+    if not overlay:
+        _check_elements(data, warn, err)
     if distributable:
         for fname, n in blocked_hits.items():
             err(fname, "", f"{n} Einträge aus nicht weitergebbaren Quellen ({', '.join(sorted(blocked))})")
         if blocked and not blocked_hits:
             warn("sources.json", "", f"nicht weitergebbare Quelle(n) aufgeführt, aber ungenutzt: {', '.join(sorted(blocked))}")
     return issues
+
+
+#: Spielraum für den Vergleich Atomgewicht ↔ Isotopenzusammensetzung (relativ). NUBASE nennt die
+#: Häufigkeiten gerundet; der Vergleich soll nur grobe Fehler (falsches Isotop, Faktor 100) finden.
+ATOMIC_WEIGHT_REL_TOL = 2e-4
+
+
+def _check_elements(data: dict[str, list[dict]], warn, err) -> None:
+    """Atomgewichte prüfen und mit der Isotopenzusammensetzung (Häufigkeit × Atommasse) vergleichen."""
+    iso: dict[int, list[tuple[str, float, float | None]]] = defaultdict(list)
+    for r in data.get("nuclides", []):
+        vals = r.get("values") or {}
+        ab, mu = _pref(vals.get("abundance_percent")), _pref(vals.get("mass_u"))
+        if isinstance(ab, (int, float)) and isinstance(r.get("z"), int):
+            iso[r["z"]].append((str(r.get("name")), float(ab), mu if isinstance(mu, (int, float)) else None))
+    for z, isotopes in iso.items():
+        total = sum(ab for _n, ab, _m in isotopes)
+        if abs(total - 100.0) > 0.1:
+            warn("nuclides.json", "/".join(n for n, _a, _m in isotopes),
+                 f"Summe der Isotopenhäufigkeiten = {total:.4g} %, erwartet 100 %")
+    for r in data.get("elements", []):
+        sym, aw = str(r.get("symbol")), r.get("atomic_weight_u")
+        if aw is None:
+            continue
+        if not isinstance(aw, (int, float)) or not aw > 0:
+            err("elements.json", sym, f"atomic_weight_u {aw!r} ungültig")
+            continue
+        iv = r.get("atomic_weight_interval_u")
+        if iv is not None:
+            if not (isinstance(iv, list) and len(iv) == 2 and all(isinstance(x, (int, float)) for x in iv)
+                    and iv[0] <= iv[1]):
+                err("elements.json", sym, f"atomic_weight_interval_u {iv!r} ungültig ([von, bis] erwartet)")
+                iv = None
+        isotopes = iso.get(r.get("z"), [])
+        if not isotopes or any(m is None for _n, _a, m in isotopes):
+            continue
+        total = sum(ab for _n, ab, _m in isotopes)
+        computed = sum(ab * m for _n, ab, m in isotopes) / total
+        unc = r.get("atomic_weight_u_unc") or 0.0
+        lo, hi = (iv[0], iv[1]) if iv else (aw - unc, aw + unc)
+        slack = ATOMIC_WEIGHT_REL_TOL * aw
+        if not lo - slack <= computed <= hi + slack:
+            warn("elements.json", sym, f"Atomgewicht {aw:g} passt nicht zur Isotopenzusammensetzung "
+                                       f"(Häufigkeit × Atommasse ergibt {computed:.6g})")
+
+
+def _pref(vals):
+    """Bevorzugter Wert einer Werteliste aus nuclides.json (oder der einzige)."""
+    if not isinstance(vals, list) or not vals:
+        return None
+    best = next((v for v in vals if isinstance(v, dict) and v.get("preferred")), vals[0])
+    return best.get("value") if isinstance(best, dict) else None
 
 
 def _canon(n) -> str:

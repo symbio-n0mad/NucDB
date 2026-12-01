@@ -17,7 +17,7 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
 - Datenbank neu bauen: `nucdb build src/nucdb/data --src db-source` (verteilt) bzw.
   `nucdb build db-local --src db-source --local` (mit nicht weitergebbaren PGAA-Daten, nie ins Repo).
   Vor jeder Veröffentlichung: `nucdb validate src/nucdb/data --distributable`.
-- Spezifikation ist 1.2 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
+- Spezifikation ist 1.3 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML in `docs/html/`).
 - Editor: `nucdb editor` (PySide6, `src/nucdb/gui/`). Zentrale Korrekturen nur über `curation/`
@@ -31,3 +31,6 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   `CHANGELOG.md`, dann `tools/make_release.py`; Tag `vX.Y.Z` pushen → `.github/workflows/release.yml`
   legt das GitHub-Release an. Bedienungsanleitung: `docs/HANDBUCH.md`.
 - Status und Etappenplan: `docs/KONZEPT.md` Abschnitte 8 und 9.
+- Gemeinsame Vorgaben der Tool-Familie (CLI, Oberfläche Englisch/Deutsch, Hell/Dunkel, Hilfe-Menü,
+  HTML-Doku mit Formeln, Programmpaket ohne Python): `~/Code/NucOffice/docs/TOOL-SPEC.md` 0.2;
+  offene Punkte in `docs/KONZEPT.md` Abschnitt 12.

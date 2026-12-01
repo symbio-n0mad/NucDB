@@ -3,9 +3,31 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## 1.4.0 – 2026-12-01
 
-Spezifikation 1.2 (unverändert).
+Spezifikation **1.3** (MINOR, voll kompatibel zu 1.2), Datenstand 2026.12.0.
+
+- **Molmassen** (Wunsch aus ActivityPartitioner: Mengen als Masse eingeben, „1 g U-238“):
+  `Nuclide.molar_mass()`, `molar_mass_unc()`, `specific_activity()` (Bq/g, reines Nuklid) und
+  `molar_activity()` (Bq/mol); Molmasse aus der Atommasse mit M_u nach CODATA 2018, sonst aus dem
+  Massenexzess, auf Wunsch die Massenzahl als Näherung (`mass_number_fallback=True`).
+- **Isomere haben eine Atommasse:** `mass_u` für alle 896 Isomere aus dem NUBASE2020-Massenexzess
+  (bisher nur Grundzustände aus AME2020).
+- **Standardatomgewichte der Elemente** in der verteilten Datenbank: neuer Importer
+  `nucdb.importers.ciaaw` (Quelle `CIAAW2021`, Atomic Weights 2021 mit den Revisionen 2024), 84
+  Elemente; Intervall-Elemente mit gekürztem Wert und `atomic_weight_interval_u`, Fußnoten in
+  `atomic_weight_notes`. API: `Element.atomic_weight`, `atomic_weight_unc`, `atomic_weight_interval`,
+  `molar_mass()`. Bisher gab es Atomgewichte nur in lokalen Datenbanken (PGAA-Excel); CIAAW hat Vorrang.
+- **Einheiten:** Masse auch in `g mg µg ng pg`, neue Größenarten Molmasse (`g/mol`), spezifische
+  Aktivität (`Bq/g`, `Ci/g` …) und molare Aktivität (`GBq/mmol`, `Ci/mmol` …); Konstanten
+  `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`.
+- Kommandozeile: `nucdb show` zeigt Molmasse und spezifische Aktivität (`--activity-unit`), neu
+  `nucdb element U` (Atomgewicht, Molmasse, natürliche Isotope). Editor und Datenfeld im Plot-Tab
+  zeigen Molmasse, spezifische Aktivität und Atomgewicht; neue Plot-Größe „Spezifische Aktivität“.
+- `nucdb validate` prüft die Atomgewichte gegen Häufigkeit × Atommasse der Isotope und die Summe der
+  Isotopenhäufigkeiten je Element (100 %).
+- Spezifikation: veraltete Angabe korrigiert, `sigma_capture_b` stammt seit Datenstand 2026.11.4 aus
+  ENDF/B-VIII.1 (nicht nur aus lokalen PGAA-Daten).
 
 - **Plots im Editor:** Klick auf einen Punkt zeigt alle Daten des Nuklids in einem Datenfeld neben
   dem Plot (Werte mit Quelle, Zerfall, stärkste γ-Linien); von dort bearbeiten, hinzufügen oder

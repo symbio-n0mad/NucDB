@@ -37,6 +37,14 @@ def test_masses_from_ame(db):
     assert db.nuclide("n").value("mass_u") == pytest.approx(1.00866491590)
 
 
+def test_isomer_mass_from_mass_excess(db):
+    ag = db.nuclide("Ag-110m")
+    me = ag.value("mass_excess_kev")
+    assert ag.preferred("mass_u").source == "NUBASE2020"
+    assert ag.value("mass_u") == pytest.approx(110 + me / 931494.10242, abs=1e-10)
+    assert ag.unc("mass_u") == pytest.approx(ag.unc("mass_excess_kev") / 931494.10242, rel=1e-5)
+
+
 def test_q_ec_from_neighbour(db):
     # Q(EC) von Ni-60 = −Q(β⁻) von Co-60
     assert db.nuclide("Ni-60").value("q_ec_kev") == pytest.approx(-2822.8058)

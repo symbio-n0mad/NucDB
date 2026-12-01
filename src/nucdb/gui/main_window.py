@@ -15,7 +15,7 @@ from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
 from . import dialogs
-from .nuclide_panel import edit_text, format_value
+from .nuclide_panel import edit_text, format_value, mass_text
 from .table import ROW_ROLE, Column, make_table, selected_row
 
 HALF_LIFE_FILTERS = ["alle", "≥ 1 ms", "≥ 1 s", "≥ 1 min", "≥ 10 min", "≥ 1 h", "≥ 1 d", "≥ 30 d", "≥ 1 a",
@@ -462,6 +462,7 @@ class MainWindow(QMainWindow):
                 + (f" · Isomer {n.isomer}" if n.isomer else "")
                 + f"<br>T½ = {n.format_half_life(decimal_comma=True)}"
                 + (f" · Zerfallsdaten: {n.decay_source}" if n.decay_source else "")
+                + (f"<br>{mt}" if (mt := mass_text(n, el)) else "")
                 + ("<br>" + " · ".join(flags) if flags else ""))
             vals = [(q, v) for q in n.quantities for v in (n.values(q) if allsrc else n.values(q)[:1])]
             self.val_model.set_rows(vals)

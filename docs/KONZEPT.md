@@ -303,6 +303,9 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Paketversion und Spezifikation sind getrennt nummeriert (1.3.0 implementiert Spezifikation 1.2).
    - **Offen: Umstellung der Konsumenten** in deren eigenen Projekten nach `NUCDB-INTEGRATION.md`
      (plotSPE über die Werkstatt, ActivityPartitioner, radonlab), jeweils mit `@v1.3.0`.
+8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30): siehe Abschnitt 12.
+9. **Spezifikation 1.3 – Molmassen und Atomgewichte** (2026-12-01, erledigt, Paket 1.4.0): siehe
+   Abschnitt 13.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -338,3 +341,57 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 - Nicht übernommen: Rechenrauschen bei U-238 war mit der aktuellen DB nicht nachstellbar;
   Hinweis auf `Value.text` in INTEGRATION 3.3.
 - Voll kompatibel zu 1.1 (MINOR); Tools binden künftig `@v1.2.0` ein.
+
+## 12. Vorgaben der Tool-Familie (TOOL-SPEC 0.2, 2026-11-30)
+
+Vorgabe: `~/Code/NucOffice/docs/TOOL-SPEC.md` 0.2, Abschnitte 7–12 (alle Tools eigenständig,
+NucOffice optional; GUI + CLI; Oberfläche Englisch, Deutsch umschaltbar; Hell/Dunkel; Hilfe im
+Programm; ausführliche HTML-Doku mit Formeln; Programmpaket für Linux und Windows).
+Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibliothek –
+Übersetzungen und Farbschema gehören nur in `nucdb.gui`.
+
+| Vorgabe | Stand | Zu tun |
+|---|---|---|
+| Eigenständig (7) | ✅ Grunddatenbank im Paket | – |
+| Kommandozeile (8) | ✅ `nucdb` | Meldungen Englisch als Standard, `--lang de` |
+| Sprache (9) | ❌ nur Deutsch | Texte von Editor, Plot-Tab, Dialogen und Nuklidkarte über einen Katalog EN/DE, Standard Englisch, Test auf Vollständigkeit |
+| Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
+| Hilfe (10) | ❌ keine Menüleiste (nur Werkzeugleiste) | Menüleiste mit Help/Hilfe: Kurzanleitung (F1), Dokumentation (HTML aus dem Paket), Über (Paketversion, Spezifikation, Datenstand, Quellen/CC BY 4.0) |
+| HTML-Doku (11) | 🟡 Handbuch, Spezifikation, Integration als HTML (`tools/build_docs.py`), keine Formeln | auf Sphinx + MyST umstellen (einheitlich mit den Tools, `autodoc` für die Lese-API) oder `build_docs.py` um MathJax erweitern; neues Kapitel „Physik und Rechenwege“ |
+| Programmpaket (12) | ❌ | Editor + CLI als AppImage/Windows-Zip mit Grunddatenbank (≈ 32 MB JSON); Nuklidkarten-Extra (pymupdf, pyvips) gesondert prüfen |
+
+Formel-Kapitel (Kandidaten), jeweils mit Umsetzung im Code und Beispiel: Einheiten und
+Jahresdefinitionen (`nucdb.units`), Zerfallskonstante und Halbwertszeit mit Unsicherheit,
+Verzweigungen und effektive Verzweigung, Isomer-Fütterung aus der ENSDF-Niveaubilanz, Ketten
+(`chain`, `min_branching`, „praktisch stabil“), Massenexzess, Bindungsenergie pro Nukleon und
+Q-Werte aus AME2020, Bewertung der Peak-Suche (Intensität × Abstand), σ(n,γ) bei 0,0253 eV aus
+ENDF/B-VIII.1 (Resonanzrekonstruktion), Plot-Größen (N/Z, logarithmische Farbskala,
+Perzentilgrenzen).
+
+Empfehlung: Sphinx + MyST – das Handbuch bleibt Markdown, Spezifikation und API-Referenz werden
+verlinkbar.
+
+Entscheidungen (2026-11-30): Die Doku bleibt **deutsch**. Programmpakete sind ein Komfort für die
+eigenen Systeme, kein Verteilungsziel, und werden **nicht signiert**.
+
+## 13. Spezifikation 1.3 (2026-12-01)
+
+- Anlass: ActivityPartitioner will Mengen als Masse annehmen („1 g U-238“, ROADMAP dort) und braucht
+  die Molmasse je Nuklid.
+- `mass_u` gab es schon für alle Grundzustände (AME2020); neu auch für die 896 Isomere, berechnet aus
+  dem NUBASE2020-Massenexzess (M = A + Δ/u; Gegenprobe an allen AME-Grundzuständen: Abweichung
+  ≤ 10⁻⁶ u, nur bei gerundeten Systematikwerten).
+- API: `Nuclide.molar_mass`/`molar_mass_unc`/`specific_activity`/`molar_activity`, `Element.atomic_weight`
+  …/`molar_mass`; M_u = m_u · N_A (CODATA 2018, 0,999 999 999 65 g/mol) statt „g/mol = u“.
+- Elemente: Standardatomgewichte aus CIAAW (Atomic Weights 2021, Revisionen 2024 für Gd, Lu, Zr) für 84
+  Elemente in der **verteilten** Datenbank; vorher nur lokal aus PGAA. Rohdaten `db-source/ciaaw/`
+  (zwei HTML-Tabellen, `--download`). Intervall-Elemente bekommen den gekürzten Wert der CIAAW plus
+  Intervall; Unsicherheiten sind CIAAW-Grenzen, keine 1σ (in der Spezifikation 4.4 vermerkt).
+- Gleich miterledigt: neue Einheiten (g/mg/µg, g/mol, Bq/g, GBq/mmol …), `nucdb element`,
+  Molmasse/spez. Aktivität im Editor, Plot-Größe spezifische Aktivität, Prüfungen in `validate`
+  (Atomgewicht ↔ Isotopenzusammensetzung, Häufigkeitssumme = 100 %; beide ohne Befund), veraltete
+  σ-Angabe in Spezifikation 4.3 korrigiert.
+- Daten: Datenstand 2026.12.0, Neuaufbau mit altem Code reproduzierte vorher die Daten exakt; Änderung
+  nur Elemente (Atomgewichte), Isomer-Massen, Quelle `CIAAW2021`, Beschreibung von `mass_u`.
+- Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Offen: Tag `v1.4.0` setzen, danach im
+  ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).

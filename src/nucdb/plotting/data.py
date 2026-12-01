@@ -119,6 +119,9 @@ _BUILTIN: list[Field] = [
           quantity="binding_energy_per_nucleon_kev"),
     Field("mass_excess_mev", "Massenexzess", _scaled("mass_excess_kev", 1000.0), "MeV", quantity="mass_excess_kev"),
     Field("half_life_s", "Halbwertszeit", _half_life, "s", quantity="half_life_s", log=True),
+    # stabile Nuklide (0 Bq/g) ohne Zahl, damit die logarithmische Achse funktioniert
+    Field("specific_activity", "Spezifische Aktivität (reines Nuklid)",
+          lambda _d, n: n.specific_activity() or None, "Bq/g", quantity="half_life_s", log=True),
     Field("decay", "Hauptzerfallsart", main_decay, categorical=True),
 ]
 

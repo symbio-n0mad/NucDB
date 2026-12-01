@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.2** (Paket ab 1.2.0, aktuell 1.3.0) · Stand 2026-11-29
+**Zu NucDB-Spezifikation 1.3** (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-01
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -29,7 +29,9 @@ ohne weitere Einrichtung.
 Immer auf ein **Release-Tag** festlegen (`@v1.3.0`), nicht auf `main`. Ein Update auf `v1.x` ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
-Spezifikation 1.2; was sich ändert, steht in `CHANGELOG.md`.
+Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
+Atomgewichten. Was sich ändert, steht in `CHANGELOG.md`. Wer Molmassen braucht, bindet `@v1.4.0`
+ein, sobald das Tag gesetzt ist.
 
 ### 1.2 PyInstaller-Builds
 
@@ -68,6 +70,8 @@ oder exportiert, nennt in „Über …“ oder der Hilfe:
 > Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
 > und ENDF/B-VIII.1 (NNDC).
 
+Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.
+
 Die genauen Zitate liefert `db.source(key).citation`, die Quelle eines Wertes
 `nuclid.preferred("half_life_s").source` bzw. `linie.source`. Wo es passt (Tooltip, Export-Kopf),
 die Quelle des einzelnen Wertes mit ausgeben.
@@ -83,6 +87,12 @@ die Quelle des einzelnen Wertes mit ausgeben.
 - Jahr = 365,2422 d, festgelegt in NucDB. Eigene Jahreskonstanten entfernen.
 - Zeitspannen zwischen zwei Daten (Referenzdatum → Messung) als Differenz von `datetime` in
   Sekunden rechnen, nie über „Anzahl Jahre“.
+- **Massen und Molmassen** (ab Spezifikation 1.3): `n.molar_mass()` (g/mol, aus der Atommasse),
+  `n.specific_activity("Bq/g")`, `n.molar_activity("Bq/mol")` für das reine Nuklid,
+  `db.element("U").molar_mass()` für natürliche Zusammensetzung (CIAAW). Massenangaben wie
+  `"2,5 mg"` liest `units.parse_quantity(text, "mass")` (Ergebnis in u, also
+  `value / units.convert(1, "g", "u")` für Gramm). Avogadro-Konstante aus `nucdb.physics.AVOGADRO`
+  statt einer eigenen Konstante.
 
 ### 1.6 Ergänzungsdatenbank (Overlay) richtig nutzen
 
@@ -257,6 +267,15 @@ gemeinsame Ergänzungsdatenbank. Die Rechenlogik (`core.py`, `chains.py`) bleibt
    (`TIME_UNITS`/`_lookup` für Zeiten ersetzen). Die Dezimaltrennzeichen-Logik der GUI (`i18n`)
    kann bleiben; `units.parse_quantity` versteht Komma und Punkt.
 6. `build.py`: PyInstaller-Aufruf um `"--collect-data", "nucdb"` ergänzen.
+7. **Mengen als Masse eingeben** (ab Spezifikation 1.3, ROADMAP „1 g U-238“): Stoffmenge
+   n = m / M mit `M = db.nuclide(name).molar_mass()` (g/mol). Alle Nuklide der zentralen Datenbank
+   haben eine Molmasse, auch Isomere (Tc-99m 98,906 g/mol). Eigene Nuklide aus dem Overlay haben
+   meist keine Massendaten: dann `molar_mass()` → `None`; entweder nachfragen oder ausdrücklich
+   `molar_mass(mass_number_fallback=True)` (Massenzahl A, Fehler meist < 0,1 %) und das anzeigen.
+   Die bisherige Berechnung der spezifischen Aktivität trägerfreien Materials (λ·N_A in Bq/mol)
+   entspricht `n.molar_activity()`; in Bq/g: `n.specific_activity()`. Bei geträgertem Material mit
+   natürlichem Element (z. B. Träger KI) liefert `db.element("I").molar_mass()` die Molmasse des
+   Trägers.
 
 ### 3.3 Hinweise
 
@@ -324,6 +343,7 @@ NucOffice *kann* zusätzlich zentral aktualisieren:
 - [ ] Keine eigene Nukliddaten-Datei und keine fest eingetragenen Halbwertszeiten mehr.
 - [ ] Ketten und Aktivitäten verwenden `effective_branching`.
 - [ ] Halbwertszeiten intern in Sekunden; Ein-/Ausgabe über `nucdb.units`.
+- [ ] Molmassen, Avogadro-Konstante und Massen-/Aktivitätseinheiten aus NucDB, nicht im Tool (1.5).
 - [ ] Einstellung für einen eigenen Datenbankpfad; „Über …“ zeigt `db.location`, `db.data_version`
       und die Quellennennung (1.4).
 - [ ] Prompt-Gammas nur im ausdrücklichen Prompt-Modus, leere Liste wird verständlich behandelt.

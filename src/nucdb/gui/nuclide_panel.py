@@ -30,6 +30,20 @@ def format_value(db: NucDB, quantity: str, v: Value) -> str:
     return f"{val} {unit}".strip()
 
 
+def mass_text(n, el=None) -> str:
+    """Kurzzeile Molmasse/spezifische Aktivität (und Atomgewicht des Elements) für Kopfzeilen."""
+    parts = []
+    mm = n.molar_mass()
+    if mm is not None:
+        parts.append(f"M = {mm:.9g} g/mol".replace(".", ","))
+        sa = n.specific_activity()
+        if sa:
+            parts.append("spez. Aktivität " + units.format_quantity(sa, "Bq/g", decimal_comma=True))
+    if el is not None and el.atomic_weight is not None:
+        parts.append(f"A<sub>r</sub>({el.symbol}) = {el.atomic_weight}".replace(".", ","))
+    return " · ".join(parts)
+
+
 def _g(x: float | None) -> str:
     return "" if x is None else f"{x:.6g}"
 
@@ -108,13 +122,16 @@ class NuclidePanel(QWidget):
             return
         n = self.db.nuclide(self.current)
         try:
-            el = self.db.element(n.z).name_de
+            element = self.db.element(n.z)
+            el = element.name_de
         except KeyError:
-            el = ""
+            element, el = None, ""
+        mt = mass_text(n, element)
         self.header.setText(
             f"<b style='font-size:14pt'>{n.name}</b> &nbsp;{el}<br>Z={n.z} N={n.n} A={n.a}"
             + (f" · Isomer {n.isomer}" if n.isomer else "")
             + f"<br>T½ = {n.format_half_life(decimal_comma=True)}"
+            + (f"<br>{mt}" if mt else "")
             + ("<br><span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>" if n.user else ""))
         self.model.set_rows([(q, v) for q in n.quantities for v in n.values(q)])
         self.view.resizeColumnsToContents()
