@@ -60,7 +60,7 @@ die Nuklidkarte nur zum stichprobenartigen Gegenprüfen nutzen.
 
 ### gnuplot-Vorlage `plotmass.gp`
 
-(Seit 2026-12-01 mit `nuclide_masses.csv` nicht mehr im Repository, nur noch lokal; ersetzt durch
+(Seit 2026-12-01 mit `nuclide_masses.csv` nicht mehr im Repository, nur noch lokal in `archive/`; ersetzt durch
 `nucdb plot ba` bzw. `nucdb plot mass_excess`.)
 
 - Rechnet `Z·m_p + N·m_n − M_atom` mit **Atom**masse aber **Proton**masse → die Elektronenmassen
