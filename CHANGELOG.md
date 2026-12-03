@@ -12,6 +12,13 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   Punkte oder je Gruppe (mit R²). Neue Vorlagen `geiger_nuttall`, `geiger_nuttall_z`, `q_alpha`,
   `halflife_nz`, `s2n`, `sigma_n`. CLI: `nucdb plot --decay --parity --z --n --a --connect --fit`.
   Spezifikation unverändert.
+- **Formeln in Plots:** Ausdrücke direkt als Achse oder Farbe (`log10(half_life_s) * n / sqrt(a)`),
+  Bedingung als Filter (`--where`), eigene benannte Größen (Editor „Eigene Größen …“,
+  `nucdb formula list|add|remove`) und eigene Vorlagen (Editor „Als Vorlage speichern …“, im CLI per
+  Name). Sicherer Ausdrucksparser (geprüfter Syntaxbaum, nur Standardbibliothek). Gespeichert in
+  `plots.json` im Einstellungsordner (`nucdb.locate.user_config_dir()`).
+- Größenauswahl im Plot-Tab nach Gruppen geordnet und durch Tippen durchsuchbar; neue Größe „Stabil“
+  (1/0).
 
 ## 1.4.0 – 2026-12-01
 

@@ -71,6 +71,16 @@ SOURCES = [{"key": "TEST-A", "title": "Testquelle A", "redistributable": True},
            {"key": "TEST-B", "title": "Testquelle B", "redistributable": True}]
 
 
+@pytest.fixture(autouse=True)
+def _user_config(tmp_path_factory, monkeypatch):
+    """Eigene Plot-Formeln/-Vorlagen nie aus der echten Benutzerkonfiguration lesen oder dorthin schreiben."""
+    cfg = tmp_path_factory.mktemp("config")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg))
+    monkeypatch.setenv("APPDATA", str(cfg))
+    monkeypatch.setattr("pathlib.Path.home", lambda: cfg)
+    return cfg
+
+
 @pytest.fixture()
 def dbdir(tmp_path: Path) -> Path:
     root = create_base(tmp_path / "db", data_version="2026.11.0")

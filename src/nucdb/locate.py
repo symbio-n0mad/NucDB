@@ -22,6 +22,15 @@ def _user_data_root() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
 
 
+def user_config_dir() -> Path:
+    """Ordner für Benutzereinstellungen von NucDB (z. B. eigene Plot-Formeln und -Vorlagen)."""
+    if sys.platform.startswith("win"):
+        return Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming") / "NucDB"
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / "NucDB"
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nucdb"
+
+
 def nucoffice_candidates() -> list[Path]:
     """Mögliche NucOffice-Datenordner: zuerst Benutzer-, dann systemweite Installation."""
     if sys.platform.startswith("win"):

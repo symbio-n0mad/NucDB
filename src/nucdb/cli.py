@@ -10,6 +10,8 @@ Beispiele::
     nucdb chain Rn-222
     nucdb plot ba -o ba.png          # Plots: Vorlage oder --x/--y, Bild (nucdb[plot]) oder Daten (.csv/.dat)
     nucdb plot --x a --y mass_excess_mev --color decay -o me.dat
+    nucdb plot --x 'z/sqrt(q_alpha_mev)' --y half_life_alpha_s --logy --where 'a % 2 == 0' -o gn.png
+    nucdb formula add gn 'z/sqrt(q_alpha_mev)' --unit 'MeV^-1/2'   # eigene Größe, danach --x gn
     nucdb convert "5,27 a" d
     nucdb validate [ORDNER]
     nucdb build-base ORDNER          # Pflege: Grundgerüst erzeugen/auffrischen
@@ -148,16 +150,25 @@ def cmd_chain(args) -> int:
 
 
 def cmd_plot(args) -> int:
-    from .plotting import CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, PRESETS, STATES, PlotSpec, collect, fields, \
-        parse_range, write_table
+    from .plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, FUNCTIONS, PRESETS, STATES, PlotSpec, PlotStore,
+                           collect, fields, formula_errors, parse_range, write_table)
     db = _open(args)
+    store = PlotStore()
+    if store.error:
+        print(f"Warnung: {store.error}", file=sys.stderr)
     if args.list:
         print("Vorlagen:")
         for p in PRESETS.values():
             print(f"  {p.key:16s} {p.label}")
-        print("Größen (--x, --y, --color):")
-        for f in fields(db).values():
-            print(f"  {f.key:32s} {f.title}" + ("  [Kategorie, nur --color]" if f.categorical else ""))
+        for p in store.presets.values():
+            print(f"  {p.key:16s} {p.label}  [eigene]")
+        print("Größen (--x, --y, --color; auch Ausdrücke wie 'z/sqrt(q_alpha_mev)'):")
+        for f in fields(db, store.formulas).values():
+            extra = "  [Kategorie, nur --color]" if f.categorical else f"  [= {f.formula}]" if f.formula else ""
+            print(f"  {f.key:32s} {f.title}{extra}")
+        for key, err in formula_errors(db, store.formulas).items():
+            print(f"  {key:32s} UNGÜLTIG: {err}")
+        print("Funktionen in Ausdrücken: " + ", ".join(FUNCTIONS))
         print("Zustände (--states): " + ", ".join(STATES))
         print("Zerfallsart (--decay): " + ", ".join(DECAY_FILTERS) + "  (auch alpha, b-, b+, ec, sf)")
         print("Gerade/ungerade (--parity): " + ", ".join(f"{k} = {v}" for k, v in EVEN_ODD.items()))
@@ -168,10 +179,11 @@ def cmd_plot(args) -> int:
         print("Fehler: Zieldatei fehlt (-o bild.png oder -o daten.csv)", file=sys.stderr)
         return 2
     if args.preset:
-        if args.preset not in PRESETS:
+        preset = PRESETS.get(args.preset) or store.presets.get(args.preset)
+        if preset is None:
             print(f"Fehler: unbekannte Vorlage {args.preset} (nucdb plot --list)", file=sys.stderr)
             return 2
-        spec = PRESETS[args.preset].spec
+        spec = preset.spec
     elif args.x and args.y:
         spec = PlotSpec(args.x, args.y)
     else:
@@ -188,6 +200,8 @@ def cmd_plot(args) -> int:
     try:
         if args.decay is not None:
             kw["decay"] = _DECAY_ALIASES.get(args.decay.lower(), args.decay) if args.decay not in ("", "none") else None
+        if args.where is not None:
+            kw["where"] = args.where or None
         for k in ("parity", "connect", "fit"):
             if getattr(args, k) is not None:
                 kw[k] = None if getattr(args, k) in ("", "none") else getattr(args, k)
@@ -202,7 +216,7 @@ def cmd_plot(args) -> int:
     elif kw:
         kw["title"] = ""
     try:
-        data = collect(db, spec.with_(**kw))
+        data = collect(db, spec.with_(**kw), store.formulas)
     except (KeyError, ValueError) as e:
         print(f"Fehler: {e.args[0]}", file=sys.stderr)
         return 2
@@ -226,6 +240,47 @@ def cmd_plot(args) -> int:
 
 _DECAY_ALIASES = {"a": "α", "alpha": "α", "b-": "β⁻", "beta-": "β⁻", "b+": "β⁺/EC", "beta+": "β⁺/EC",
                   "ec": "β⁺/EC", "b+/ec": "β⁺/EC", "sf": "SF", "it": "IT", "other": "andere"}
+
+
+def cmd_formula(args) -> int:
+    """Eigene Plot-Größen (Formeln) auflisten, anlegen, löschen."""
+    from .plotting import Formula, PlotStore, fields, formula_errors
+    store = PlotStore()
+    if store.error:
+        print(f"Fehler: {store.error}", file=sys.stderr)
+        return 2
+    if args.action == "list":
+        errors = formula_errors(_open(args), store.formulas) if store.formulas else {}
+        if not store.formulas:
+            print(f"Keine eigenen Größen ({store.path})")
+        for f in store.formulas:
+            unit = f" [{f.unit}]" if f.unit else ""
+            print(f"{f.key} = {f.expr}{unit}" + (f"  – {f.label}" if f.label else "")
+                  + (f"  UNGÜLTIG: {errors[f.key]}" if f.key in errors else ""))
+        return 0
+    if not args.key:
+        print("Fehler: Name fehlt", file=sys.stderr)
+        return 2
+    if args.action == "remove":
+        if not store.remove_formula(args.key):
+            print(f"Fehler: keine eigene Größe {args.key}", file=sys.stderr)
+            return 2
+        store.save()
+        print(f"{args.key} gelöscht")
+        return 0
+    if not args.expr:
+        print("Fehler: Ausdruck fehlt: nucdb formula add NAME 'AUSDRUCK'", file=sys.stderr)
+        return 2
+    new = Formula(args.key, args.expr, args.label or "", args.unit or "", args.log)
+    others = [f for f in store.formulas if f.key != args.key]
+    err = formula_errors(_open(args), [*others, new]).get(args.key)
+    if err:
+        print(f"Fehler: {err}", file=sys.stderr)
+        return 2
+    store.set_formula(new)
+    store.save()
+    print(f"{args.key} = {args.expr} gespeichert ({store.path})")
+    return 0
 
 
 def cmd_convert(args) -> int:
@@ -363,11 +418,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--a", dest="a_range", metavar="BEREICH", help="Bereich für A")
     s.add_argument("--connect", choices=("z", "n", "a", "none"), help="Linien: Isotope (z), Isotone (n), Isobare (a)")
     s.add_argument("--fit", choices=("all", "groups", "none"), help="Ausgleichsgerade über alle Punkte oder je Gruppe")
+    s.add_argument("--where", metavar="AUSDRUCK", help="Bedingung, z. B. 'q_alpha_kev > 0 and a % 4 == 0'")
     s.add_argument("--title")
     s.add_argument("--width", type=float, default=11, help="Bildbreite in Zoll")
     s.add_argument("--height", type=float, default=7, help="Bildhöhe in Zoll")
     s.add_argument("--dpi", type=int, default=150)
     s.set_defaults(func=cmd_plot)
+
+    s = sub.add_parser("formula", help="Eigene Plot-Größen (Formeln): list, add NAME AUSDRUCK, remove NAME")
+    s.add_argument("action", choices=("list", "add", "remove"))
+    s.add_argument("key", nargs="?", help="Name der Größe (Buchstaben, Ziffern, _)")
+    s.add_argument("expr", nargs="?", help="Ausdruck, z. B. 'z / sqrt(q_alpha_mev)'")
+    s.add_argument("--label", help="Beschriftung der Achse")
+    s.add_argument("--unit", help="Einheit")
+    s.add_argument("--log", action="store_true", help="logarithmische Achse vorschlagen")
+    s.set_defaults(func=cmd_formula)
 
     s = sub.add_parser("convert", help='Einheiten umrechnen, z. B. convert "5,27 a" d')
     s.add_argument("value", help='Wert mit Einheit, z. B. "3.8235 d" oder "2.1e-6 1/s"')
