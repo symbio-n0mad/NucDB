@@ -308,7 +308,10 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    float gegen Überlauf-Hänger) direkt als Achse/Farbe und als Bedingung, eigene benannte Größen und
    Vorlagen in `plots.json` im Einstellungsordner (`plotting.store`, auch für `nucdb plot` und
    `nucdb formula`), gruppierte und durchsuchbare Größenauswahl (`gui/field_combo.py`), Dialoge
-   `gui/formula_dialog.py`. Noch offen: **Teil C** Histogramm, Kategorien als Achse.
+   `gui/formula_dialog.py`. **Teil C (2026-12-04):** Histogramm (`plotting.data.histogram`, gestapelt
+   nach Kategorie, Export als Klassentabelle), Kategorien als Achse mit fester Streuung; dazu
+   Zielhilfe beim Kalibrieren der Nuklidkarte (`chartviewer.paint_reticle`, 128 px, im Fenster gezeichnet
+   mit Standard-Fadenkreuz darüber: Qubes OS leitet nur Standard-Cursor weiter, eigene Cursorbilder nicht).
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
    - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
      `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,

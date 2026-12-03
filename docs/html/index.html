@@ -141,7 +141,16 @@ Datenbank</em> ersetzt er den Wert derselben Quelle (im Änderungsprotokoll alt 
 deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.</p>
 <p><strong>Nuklidkarte (Strg+K):</strong> NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
-<code>~/.cache/nucdb/charts/</code>). Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
+<code>~/.cache/nucdb/charts/</code>). Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe: ein großes Quadrat
+aus haarfeinen Linien mit einem neongrünen Ring und schwarzem Punkt in der Mitte, darüber das
+Fadenkreuz; die Mitte ist die Klickstelle.</p>
+<p>Ein angesteuertes Nuklid wird mit neongrünen Eckwinkeln markiert (dazwischen nur eine feine
+gestrichelte Linie, der Inhalt des Kästchens bleibt frei), der Name steht gut lesbar auf dunklem
+Grund daneben. <strong>Liegt die Markierung daneben</strong>, Rechtsklick auf die richtige Stelle →
+„Hier ist … : Markierung korrigieren“: Die Stelle wird als weiterer Kalibrierpunkt im zuständigen
+Abschnitt übernommen, die Kalibrierung gleicht über alle Punkte aus und wird damit genauer.
+<strong>Einzelne Kalibrierpunkte löschen:</strong> Rechtsklick auf den Punkt oder „Kalibrierpunkte …“ (Liste mit
+Anzeigen und Löschen). „Kalibrierung löschen“ entfernt alle Punkte nach einer Rückfrage. Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
 folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuklid im Editor.</p>
 <h2 id="5-plots">5. Plots</h2>
 <table>
@@ -203,6 +212,18 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 <tr>
 <td><code>s2n</code></td>
 <td>Zwei-Neutronen-Separationsenergie S₂ₙ gegen N, Linien je Element (Schalenabschlüsse)</td>
+</tr>
+<tr>
+<td><code>halflife_hist</code></td>
+<td>Histogramm der Halbwertszeiten (log. Klassen), gestapelt nach Hauptzerfallsart</td>
+</tr>
+<tr>
+<td><code>decay_count</code></td>
+<td>Anzahl Nuklide je Hauptzerfallsart, gestapelt nach gerade/ungerade</td>
+</tr>
+<tr>
+<td><code>halflife_by_decay</code></td>
+<td>Halbwertszeit je Hauptzerfallsart als Streifen (Kategorie-Achse)</td>
 </tr>
 </tbody>
 </table>
@@ -287,6 +308,15 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
 </ul>
 <p><code>nucdb plot ba -o ba.dat
   gnuplot -e 'set xlabel "A"; set ylabel "B/A (MeV)"; plot "ba.dat" using 4:5 with points'</code></p>
+<p><strong>Histogramm:</strong> Darstellung „Histogramm“ zählt die Nuklide je Klasse von X (Y wird nicht gebraucht).
+Ganze Zahlen (A, Z, N − Z …) bekommen je Wert eine Klasse, sonst wird die Zahl der Klassen nach
+Freedman–Diaconis gewählt oder unter „Klassen“ fest eingestellt; mit log. X-Achse sind die Klassen
+logarithmisch gleich breit, log. Y zählt logarithmisch. Eine Kategorie als Farbe (Zerfallsart,
+gerade/ungerade) stapelt die Balken. Der Datenexport schreibt die Klassentabelle (von, bis, Anzahl,
+Anzahl je Kategorie). Das gewählte Nuklid erscheint als rote Linie.</p>
+<p><strong>Kategorien als Achse:</strong> Hauptzerfallsart und gerade/ungerade lassen sich auch auf X oder Y legen.
+Die Punkte werden je Kategorie leicht gestreut (immer gleich, damit Klicken und Markieren stabil
+bleiben), im Histogramm entsteht ein Balken je Kategorie.</p>
 <p><strong>Größe suchen:</strong> In die Auswahllisten für X, Y und Farbe lässt sich tippen. Gesucht wird in
 Beschriftung und Schlüssel (<code>Halbwert</code>, <code>s_2n</code>), die Liste ist nach Gruppen geordnet (Kern, Massen und
 Energien, Zerfall, Neutronen, Weitere, Eigene Formeln). Enter wählt den einzigen Treffer.</p>
@@ -316,6 +346,7 @@ nucdb formula add vs '(1.66175*z - 8.5166)/sqrt(q_alpha_mev) - 0.20228*z - 33.90
 nucdb plot --x vs --y 'lg(half_life_alpha_s)' --decay alpha --fit all -o vs.png
 nucdb formula list                  # bzw. remove vs
 nucdb plot meine_vorlage -o m.png   # eigene Vorlage aus dem Editor
+nucdb plot --kind hist --x half_life_s --logx --color decay -o t.png   # Histogramm (--bins N)
 </code></pre>
 <p>Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Die Daten stehen
 unter CC BY 4.0; der Vermerk sollte beim Weitergeben erhalten bleiben.</p>

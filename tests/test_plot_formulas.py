@@ -202,7 +202,7 @@ def test_field_combo_groups_search_and_expression(tab):
     x = tab.x
     headers = [x.itemText(i) for i in range(x.count()) if str(x.itemData(i)).startswith("__group__")]
     assert headers[0] == "── Kern ──" and "── Eigene Formeln ──" in headers
-    assert x.findData("decay") < 0 and tab.color.findData("decay") >= 0   # Kategorien nur als Farbe
+    assert x.findData("decay") >= 0 and tab.color.findData("decay") >= 0  # Kategorien auch als Achse
     _enter(x, "s_2n")                                                       # einziger Treffer
     assert x.currentData() == "s_2n_mev"
     _enter(x, "Halbwertszeit")                                              # mehrdeutig → als Ausdruck: Fehler

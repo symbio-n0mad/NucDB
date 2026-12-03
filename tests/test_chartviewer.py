@@ -152,3 +152,131 @@ def test_editor_follows_selection(qapp, db, tmp_path, monkeypatch):
     assert win.current == "Co-60"
     win.close()
     assert not chart.isVisible()
+
+
+def test_reticle_drawing(qapp):
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QImage, QPainter
+    from nucdb.gui.chartviewer import CALIBRATION_CURSOR_SIZE, paint_reticle
+    s = CALIBRATION_CURSOR_SIZE + 20
+    img = QImage(s, s, QImage.Format.Format_ARGB32)
+    img.fill(Qt.GlobalColor.transparent)
+    p = QPainter(img)
+    c = s // 2
+    paint_reticle(p, QPointF(c, c))
+    p.end()
+    assert img.pixelColor(c, c).red() < 40 and img.pixelColor(c, c).alpha() > 200          # schwarzer Punkt
+    ring = img.pixelColor(c + 5, c)
+    assert ring.green() > 200 and ring.red() < 120 and ring.blue() < 80                      # neongrün
+    assert img.pixelColor(c + 30, c).alpha() == 0                                            # sonst durchsichtig
+    edge = c - CALIBRATION_CURSOR_SIZE // 2
+    assert img.pixelColor(edge, c).alpha() > 200 and img.pixelColor(edge, c).lightness() < 40   # Rand schwarz
+    assert img.pixelColor(edge + 1, c).lightness() > 200                                     # innen weiß
+    assert img.pixelColor(edge - 2, c).alpha() == 0 and img.pixelColor(edge + 3, c).alpha() == 0  # haarfein
+
+
+def test_calibration_sets_cursor(qapp, tmp_path):
+    from PySide6.QtCore import Qt
+    if cv.missing_build_modules():
+        pytest.skip("pymupdf/pyvips fehlen")
+    pdf = tmp_path / "karte.pdf"
+    _make_pdf(pdf)
+    w = cv.ChartWindow(has_nuclide=lambda n: True)
+    w.show()
+    w.toggle_calibration(True)                 # schon vor dem Öffnen eingeschaltet
+    w.open_file(pdf)
+    assert w.wait_for_builder(60000)
+    for _ in range(50):
+        qapp.processEvents()
+        if w.viewer is not None:
+            break
+        time.sleep(0.05)
+    v = w.viewer
+    assert v is not None and v.reticle and v.cursor().shape() == Qt.CursorShape.CrossCursor
+    from PySide6.QtCore import QPointF
+    v._move_reticle(QPointF(100, 100))
+    img = v.grab().toImage()
+    dpr = img.devicePixelRatio()
+    px = img.pixelColor(round(100 * dpr), round(100 * dpr))
+    assert px.red() < 40 and px.green() < 40                                  # schwarzer Mittelpunkt im Bild
+    w.toggle_calibration(False)
+    assert not v.reticle and v.idle_cursor is None and v.cursor().shape() == Qt.CursorShape.ArrowCursor
+    w.close()
+
+
+def test_calibration_remove_and_segment_of():
+    c = cv.Calibration([])
+    c.add("H-1", 50, 1150, 1)
+    c.add("O-16", 850, 450, 1)
+    c.add("Ca-40", 2050, 450, 2)
+    c.add("Sn-120", 3000, 100, 2)
+    assert c.segment_of(8, 8) == 1 and c.segment_of(70, 50) == 2
+    p = c.remove(0)
+    assert p["nuclide"] == "H-1" and len(c.points) == 3 and not c.segment_ready(1)
+
+
+def _open_window(qapp, tmp_path):
+    if cv.missing_build_modules():
+        pytest.skip("pymupdf/pyvips fehlen")
+    pdf = tmp_path / "karte.pdf"
+    _make_pdf(pdf)
+    w = cv.ChartWindow(has_nuclide=lambda n: True)
+    w.resize(800, 600)
+    w.show()
+    w.open_file(pdf)
+    assert w.wait_for_builder(60000)
+    for _ in range(50):
+        qapp.processEvents()
+        if w.viewer is not None:
+            break
+        time.sleep(0.05)
+    assert w.viewer is not None
+    return w
+
+
+def test_marker_correction_and_point_deletion(qapp, tmp_path):
+    w = _open_window(qapp, tmp_path)
+    w.add_calibration_point("H-1", QPointF(50, 1150), 1)            # N=0, Z=1
+    w.add_calibration_point("O-16", QPointF(850, 450), 1)           # N=8, Z=8: 100 px je N, -100 px je Z
+    assert w.show_nuclide("C-12")                                    # N=6, Z=6 → (650, 650)
+    c, _half, text = w.viewer.marker
+    assert (round(c.x()), round(c.y()), text) == (650, 650, "C-12")
+    acts = dict(w.context_actions(QPointF(662, 640)))
+    assert "Hier ist C-12: Markierung korrigieren" in acts
+    acts["Hier ist C-12: Markierung korrigieren"]()                   # tatsächliche Mitte etwas daneben
+    assert len(w.calibration.points) == 3 and w.calibration.points[-1]["nuclide"] == "C-12"
+    c2 = w.viewer.marker[0]
+    assert abs(c2.x() - 662) < abs(650 - 662) and w.viewer.marker[2] == "C-12"   # Markierung rückt nach
+    # Rechtsklick auf einen Punkt bietet Löschen an
+    names_ = [t for t, _f in w.context_actions(QPointF(851, 451))]
+    assert names_[0] == "Kalibrierpunkt O-16 (Abschnitt 1) löschen"
+    dict(w.context_actions(QPointF(851, 451)))[names_[0]]()
+    assert [p["nuclide"] for p in w.calibration.points] == ["H-1", "C-12"]
+    assert cv.Calibration.load(w.folder).points == w.calibration.points    # gespeichert
+    # Liste: löschen
+    d = cv.PointsDialog(w)
+    assert d.list.count() == 2
+    d.list.setCurrentRow(0)
+    d.delete_current()
+    assert len(w.calibration.points) == 1 and d.list.count() == 1
+    assert w.reset_calibration(confirm=False) and w.calibration.points == []
+    w.close()
+
+
+def test_marker_drawing_is_neon_corners(qapp):
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QImage, QPainter
+    img = QImage(200, 200, QImage.Format.Format_ARGB32)
+    img.fill(Qt.GlobalColor.white)
+    p = QPainter(img)
+    cv.draw_corner_frame(p, QRectF(50, 50, 100, 100), pad=0)
+    box = cv.draw_label(p, QPointF(10, 30), "Co-60", cv.NEON_GREEN, bold=True)
+    p.end()
+    corner = img.pixelColor(50, 60)
+    assert corner.green() > 200 and corner.red() < 120                      # Ecke neongrün
+    assert img.pixelColor(100, 100) == Qt.GlobalColor.white                  # Innenfläche frei
+    mid = [img.pixelColor(x, 50) for x in range(90, 110)]                    # Kantenmitte: nur gestrichelt
+    assert any(c.green() > 200 and c.red() < 120 for c in mid) and any(c.lightness() < 100 for c in mid)
+    assert img.pixelColor(50, 100).lightness() < 255 and img.pixelColor(53, 100) == Qt.GlobalColor.white  # fein
+    bg = img.pixelColor(round(box.left()) + 1, round(box.center().y()))
+    assert bg.lightness() < 60                                               # dunkles Beschriftungskästchen

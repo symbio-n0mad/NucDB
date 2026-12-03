@@ -197,6 +197,56 @@ def test_cli_plot_filters(dbdir, tmp_path, capsys):
                  "-o", str(out)]) == 2
 
 
+# --- Histogramm und Kategorie-Achsen ---------------------------------------------------------------
+def test_histogram_integer_and_categories(db):
+    from nucdb.plotting import histogram
+    d = collect(db, PlotSpec("a", "a", "even_odd", kind="hist"))
+    h = histogram(d)
+    assert h.edges[0] == 0.5 and h.edges[-1] == 222.5                        # je ganzer Zahl eine Klasse
+    assert sum(h.total) == len(d) == 12
+    assert list(h.counts) == ["gg", "ug", "uu"]                              # gu kommt nicht vor
+    i218 = h.edges.index(217.5)
+    assert h.total[i218] == 2 and h.counts["gg"][i218] == 1 and h.counts["uu"][i218] == 1   # Po-218, At-218
+    c = histogram(collect(db, PlotSpec("decay", "decay", kind="hist")))
+    assert c.labels == ["stabil", "β⁻", "β⁺/EC", "α", "unbekannt"]
+    assert c.total == [4, 3, 1, 3, 1] and list(c.counts) == [""]
+
+
+def test_histogram_bins_and_log(db):
+    from nucdb.plotting import histogram
+    d = collect(db, PlotSpec("half_life_s", "half_life_s", kind="hist", logx=True, bins=4))
+    h = histogram(d)
+    assert len(h.edges) == 5 and h.edges[0] == pytest.approx(1.5) and sum(h.total) == len(d) == 8
+    assert h.edges[1] / h.edges[0] == pytest.approx(h.edges[2] / h.edges[1])            # log. Klassen
+    auto = histogram(collect(db, PlotSpec("half_life_s", "half_life_s", kind="hist", logx=True)))
+    assert sum(auto.total) == 8
+    with pytest.raises(ValueError):
+        collect(db, PlotSpec("a", "z", kind="balken"))
+
+
+def test_categorical_axis_positions_and_export(db, tmp_path):
+    d = collect(db, PlotSpec("decay", "half_life_s", logy=True))
+    assert d.x_categories[0] == "β⁻" and "α" in d.x_categories
+    i = d.index("Co-60")
+    assert d.x_cat[i] == "β⁻" and abs(d.x[i] - d.x_categories.index("β⁻")) <= 0.3
+    assert d.x == collect(db, PlotSpec("decay", "half_life_s", logy=True)).x          # Streuung fest
+    rows = write_table(d, tmp_path / "c.csv").read_text(encoding="utf-8").splitlines()
+    assert any(r.startswith("Co-60,27,33,60,β⁻,") for r in rows)
+    hist = write_table(collect(db, PlotSpec("decay", "decay", "even_odd", kind="hist")), tmp_path / "h.dat")
+    text = hist.read_text(encoding="utf-8")
+    assert "# kategorie anzahl" in text and "\nstabil 4 " in text
+    csvh = write_table(collect(db, PlotSpec("a", "a", kind="hist", bins=3)), tmp_path / "h.csv")
+    assert csvh.read_text(encoding="utf-8").splitlines()[0] == "von,bis,anzahl"
+
+
+def test_cli_histogram(dbdir, tmp_path, capsys):
+    out = tmp_path / "h.csv"
+    assert main(["--db", str(dbdir), "--no-overlay", "plot", "--kind", "hist", "--x", "half_life_s", "--logx",
+                 "--bins", "5", "-o", str(out)]) == 0
+    assert len(out.read_text(encoding="utf-8").splitlines()) == 6
+    assert main(["--db", str(dbdir), "--no-overlay", "plot", "--x", "a", "-o", str(out)]) == 2   # Y fehlt
+
+
 # --- Zeichnen ------------------------------------------------------------------------------------
 @pytest.fixture()
 def mpl():
@@ -217,6 +267,22 @@ def test_render_groups_and_fits(db, mpl, tmp_path):
         spec = PlotSpec("z", "half_life_s", color, logy=True, connect="a", fit="all")
         p = mpl.save_figure(collect(db, spec), tmp_path / f"g{color}.png", size=(5, 4), dpi=50)
         assert p.stat().st_size > 1000
+
+
+def test_render_hist_and_categories(db, mpl, tmp_path):
+    from matplotlib.figure import Figure
+    for spec in (PlotSpec("decay", "decay", "even_odd", kind="hist", logy=True),
+                 PlotSpec("half_life_s", "half_life_s", "decay", kind="hist", logx=True),
+                 PlotSpec("decay", "even_odd", "decay")):
+        p = mpl.save_figure(collect(db, spec), tmp_path / "h.png", size=(5, 4), dpi=50)
+        assert p.stat().st_size > 1000
+    fig = Figure(figsize=(5, 4))
+    d = collect(db, PlotSpec("decay", "half_life_s", logy=True))
+    drawn = mpl.draw(fig, d, highlight="Co-60")
+    assert [t.get_text() for t in drawn.ax.get_xticklabels()] == d.x_categories
+    h = collect(db, PlotSpec("a", "a", kind="hist"))
+    drawn = mpl.draw(fig, h, highlight="Co-60")
+    assert drawn.highlight is not None and mpl.nearest(drawn, 10, 10) is None
 
 
 def test_highlight_and_nearest(db, mpl):
@@ -357,6 +423,19 @@ def test_plot_tab_filters(tab):
     tab.ranges["z"].setText("quatsch")
     tab.ranges["z"].editingFinished.emit()
     assert "b00020" in tab.ranges["z"].styleSheet() and tab.spec().z_range is None
+
+
+def test_plot_tab_histogram(tab):
+    tab.select_preset("decay_count")
+    assert tab.spec().kind == "hist" and not tab.y.isEnabled() and tab.bins.isVisibleTo(tab)
+    assert tab.data.x_categories[0] == "stabil"
+    tab.kind.setCurrentIndex(tab.kind.findData("scatter"))
+    assert tab.y.isEnabled() and not tab.bins.isVisibleTo(tab)
+    tab.select_preset("halflife_hist")
+    tab.bins.setValue(7)
+    assert tab.data.spec.bins == 7
+    tab.select_preset("halflife_by_decay")
+    assert tab.data.x_categories is not None and "β⁻" in tab._point_text(tab.data.index("Co-60"))
 
 
 def test_empty_quantity_hint(tab):

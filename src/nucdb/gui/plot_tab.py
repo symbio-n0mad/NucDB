@@ -15,10 +15,10 @@ from PySide6.QtCore import Signal
 import re
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
-from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
+from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, KINDS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
                         format_range, parse_range, resolve_field, write_table)
 from ..plotting.data import formula_field
 from ..plotting.formula import FormulaError
@@ -34,6 +34,7 @@ STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", 
 ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
 DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
 ERROR_STYLE = "QLineEdit { border: 1px solid #b00020; }"
+HINT_HIST = "Rote Linie: gewähltes Nuklid · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
 HINT = "Klick: Daten des Nuklids · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
 
 
@@ -63,10 +64,19 @@ class PlotTab(QWidget):
         self._fill_presets()
         row1.addWidget(self.preset, 1)
         self.kind = QComboBox()
-        self.kind.addItem("Punkte", "scatter")
-        self.kind.addItem("Raster (Nuklidkarte)", "grid")
-        self.kind.setToolTip("Raster: ein Kästchen je ganzzahliger Koordinate, z. B. N–Z")
+        for k, label in KINDS.items():
+            self.kind.addItem(label, k)
+        self.kind.setToolTip("Raster: ein Kästchen je ganzzahliger Koordinate, z. B. N–Z. Histogramm: zählt die "
+                             "Nuklide je Klasse von X (Y wird nicht gebraucht), gestapelt nach einer Kategorie "
+                             "als Farbe")
         row1.addWidget(self.kind)
+        self.bins = QSpinBox()
+        self.bins.setRange(0, 500)
+        self.bins.setSpecialValueText("Klassen: auto")
+        self.bins.setPrefix("Klassen: ")
+        self.bins.setToolTip("Zahl der Klassen im Histogramm; auto: ganze Zahlen einzeln, sonst nach "
+                             "Freedman–Diaconis")
+        row1.addWidget(self.bins)
         self.states = QComboBox()
         for k, label in STATES.items():
             self.states.addItem(label, k)
@@ -194,6 +204,8 @@ class PlotTab(QWidget):
             w.currentIndexChanged.connect(self._control_changed)
         for w in (self.logx, self.logy, self.logc, self.magic):
             w.toggled.connect(self._control_changed)
+        self.bins.valueChanged.connect(self._control_changed)
+        self.kind.currentIndexChanged.connect(lambda _i: self._kind_changed())
         self.canvas.mpl_connect("button_press_event", self._on_press)
         self.canvas.mpl_connect("button_release_event", self._on_release)
         self.canvas.mpl_connect("motion_notify_event", self._on_move)
@@ -233,10 +245,8 @@ class PlotTab(QWidget):
 
     def _fill_fields(self) -> None:
         self._fields = fields(self.db, self.store.formulas)
-        numeric = [f for f in self._fields.values() if not f.categorical]
-        for combo in (self.x, self.y):
-            combo.set_fields(numeric)
-        self.color.set_fields(self._fields.values())
+        for combo in (self.x, self.y, self.color):            # Kategorien auch als Achse (Streifen)
+            combo.set_fields(self._fields.values())
 
     def _expression_entered(self, combo: FieldCombo, text: str) -> None:
         """Formel in einer Achsenauswahl: prüfen, aufnehmen und plotten (Fehler unter dem Plot)."""
@@ -293,6 +303,7 @@ class PlotTab(QWidget):
             for key, r in (("z", spec.z_range), ("n", spec.n_range), ("a", spec.a_range)):
                 self.ranges[key].setText(format_range(r))
                 self.ranges[key].setStyleSheet("")
+            self.bins.setValue(spec.bins or 0)
             self.logx.setChecked(spec.logx)
             self.logy.setChecked(spec.logy)
             self.logc.setChecked(spec.logc)
@@ -300,6 +311,7 @@ class PlotTab(QWidget):
         finally:
             self._updating = False
         self._title = spec.title
+        self._kind_changed()
         self.invalidate()
 
     def _range(self, key: str):
@@ -321,7 +333,15 @@ class PlotTab(QWidget):
                         stable=self.stable.currentData(), magic=self.magic.isChecked(), title=self._title,
                         decay=self.decay.currentData(), parity=self.parity.currentData(),
                         z_range=self._range("z"), n_range=self._range("n"), a_range=self._range("a"),
-                        connect=self.connect.currentData(), fit=self.fit.currentData(), where=self._where())
+                        connect=self.connect.currentData(), fit=self.fit.currentData(), where=self._where(),
+                        bins=self.bins.value() or None)
+
+    def _kind_changed(self) -> None:
+        """Im Histogramm zählt nur X: Y-Auswahl, Verbinden und Ausgleichsgerade ruhen."""
+        hist = self.kind.currentData() == "hist"
+        for w in (self.y, self.connect, self.fit):
+            w.setEnabled(not hist)
+        self.bins.setVisible(hist)
 
     def select_preset(self, key: str) -> None:
         """Vorlage wählen: eingebaute nach Schlüssel, eigene als "user:<Schlüssel>" oder nur mit Schlüssel."""
@@ -473,7 +493,7 @@ class PlotTab(QWidget):
         txt += self._fit_summary()
         if d.sources:
             txt += f" · Quellen: {', '.join(d.sources)}"
-        self.info.setText(txt + " · " + HINT)
+        self.info.setText(txt + " · " + (HINT_HIST if d.spec.kind == "hist" else HINT))
 
     def _fit_summary(self) -> str:
         d = self.data
@@ -502,7 +522,9 @@ class PlotTab(QWidget):
     # ---------------------------------------------------------------------------------------
     def _point_text(self, i: int) -> str:
         d = self.data
-        parts = [f"<b>{d.names[i]}</b>", f"{d.x_field.label} = {d.x[i]:g}", f"{d.y_field.label} = {d.y[i]:g}"]
+        xv = d.x_cat[i] if d.x_cat else f"{d.x[i]:g}"
+        yv = d.y_cat[i] if d.y_cat else f"{d.y[i]:g}"
+        parts = [f"<b>{d.names[i]}</b>", f"{d.x_field.label} = {xv}", f"{d.y_field.label} = {yv}"]
         if d.c_field is not None:
             c = d.c[i]
             parts.append(f"{d.c_field.label} = " + ("–" if c is None else f"{c:g}" if isinstance(c, float) else str(c)))

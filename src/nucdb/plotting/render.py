@@ -17,7 +17,7 @@ from matplotlib.colors import ListedColormap, LogNorm, Normalize
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
-from .data import DECAY_CATEGORIES, EVEN_ODD, MAGIC_NUMBERS, PlotData, group_label, groups
+from .data import DECAY_CATEGORIES, EVEN_ODD, MAGIC_NUMBERS, PlotData, category_order, group_label, groups, histogram
 
 MISSING_COLOR = "#cfcfcf"
 STABLE_COLOR = "#000000"
@@ -34,27 +34,30 @@ class Drawn:
 
 
 def _title(data: PlotData) -> str:
-    return data.spec.title or f"{data.y_field.label} gegen {data.x_field.label}"
+    if data.spec.title:
+        return data.spec.title
+    if data.spec.kind == "hist":
+        return f"Verteilung: {data.x_field.label}"
+    return f"{data.y_field.label} gegen {data.x_field.label}"
 
 
 def _categorical_colors(data: PlotData) -> tuple[list[str], list[tuple[str, int]]]:
     """Farbe je Punkt und Legende (Kategorie, Anzahl) in fester Reihenfolge."""
-    if data.c_field.key == "decay":
-        order = list(DECAY_CATEGORIES)
-    elif data.c_field.key == "even_odd":
-        order = list(EVEN_ODD)
-    else:
-        order = sorted({str(c) for c in data.c if c is not None})
-    palette = dict(DECAY_CATEGORIES)
-    if data.c_field.key != "decay":
-        import matplotlib
-        cmap = matplotlib.colormaps["tab10"]
-        palette = {k: cmap(i % 10) for i, k in enumerate(order)}
+    order = list(DECAY_CATEGORIES) if data.c_field.key == "decay" else category_order(data.c_field.key, data.c)
+    palette = _palette(data.c_field.key, order)
     colors = [MISSING_COLOR if c is None else palette.get(str(c), MISSING_COLOR) for c in data.c]
     counts = {k: 0 for k in order}
     for c in data.c:
         counts[str(c) if c is not None else "unbekannt"] = counts.get(str(c) if c is not None else "unbekannt", 0) + 1
     return colors, [(k, counts[k]) for k in counts if counts[k]], palette
+
+
+def _palette(key: str, order: list[str]) -> dict:
+    if key == "decay":
+        return dict(DECAY_CATEGORIES)
+    import matplotlib
+    cmap = matplotlib.colormaps["tab10"]
+    return {k: cmap(i % 10) for i, k in enumerate(order)}
 
 
 def _norm(values: list[float], log: bool):
@@ -86,7 +89,7 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: b
     drawn = Drawn(ax, data)
     ax.set_title(_title(data))
     ax.set_xlabel(data.x_field.title)
-    ax.set_ylabel(data.y_field.title)
+    ax.set_ylabel("Anzahl Nuklide" if spec.kind == "hist" else data.y_field.title)
     if not len(data):
         msg = "Keine Daten für diese Auswahl"
         if data.skipped:
@@ -97,12 +100,15 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: b
         return drawn
     if spec.kind == "grid":
         _draw_grid(fig, ax, data)
+    elif spec.kind == "hist":
+        _draw_hist(ax, data)
     else:
         _draw_scatter(fig, ax, data)
-    if spec.logx:
+    if spec.logx and data.x_categories is None:
         ax.set_xscale("log")
-    if spec.logy:
+    if spec.logy and data.y_categories is None:
         ax.set_yscale("log")
+    _category_ticks(ax, data)
     if spec.magic:
         _magic_lines(ax, data)
     if credit:
@@ -229,6 +235,47 @@ def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
     ax.set_ylim(extent[2], extent[3])
 
 
+def _category_ticks(ax, data: PlotData) -> None:
+    """Kategorie-Achsen: Namen statt Zahlen, Rand um die äußeren Kategorien."""
+    for cats, axis in ((data.x_categories, ax.xaxis), (data.y_categories, ax.yaxis)):
+        if cats is None:
+            continue
+        axis.set_ticks(range(len(cats)))
+        axis.set_ticklabels(cats)
+        lim = (-0.6, len(cats) - 0.4)
+        (ax.set_xlim if axis is ax.xaxis else ax.set_ylim)(*lim)
+        if axis is ax.xaxis:
+            ax.grid(False, axis="x")
+        else:
+            ax.grid(False, axis="y")
+
+
+def _draw_hist(ax, data: PlotData) -> None:
+    """Gestapelte Balken je Farbkategorie (ohne kategoriale Farbe: ein Balken je Klasse)."""
+    h = histogram(data)
+    lefts = h.edges[:-1]
+    widths = [b - a for a, b in zip(h.edges[:-1], h.edges[1:])]
+    if h.labels is not None:
+        lefts, widths = [i - 0.4 for i in range(len(h.labels))], [0.8] * len(h.labels)
+    bottom = [0] * len(lefts)
+    keys = list(h.counts)
+    palette = _palette(data.c_field.key, keys) if keys != [""] else {}
+    for k in keys:
+        heights = h.counts[k]
+        if not any(heights):
+            continue
+        col = palette.get(k, MISSING_COLOR) if k else "#3b7dd8"
+        label = f"{k} ({sum(heights)})" if k else None
+        ax.bar(lefts, heights, width=widths, bottom=bottom, align="edge", color=col, edgecolor="white",
+               linewidth=0.3 if len(lefts) < 150 else 0, label=label)
+        bottom = [b + v for b, v in zip(bottom, heights)]
+    if keys != [""]:
+        ax.legend(fontsize=8, loc="best", title=data.c_field.label, title_fontsize=8)
+    ax.grid(True, axis="y", alpha=0.3)
+    if data.spec.logy:
+        ax.set_ylim(bottom=0.8)
+
+
 def _magic_lines(ax, data: PlotData) -> None:
     keys = (data.x_field.key, data.y_field.key)
     for axis, key in (("x", keys[0]), ("y", keys[1])):
@@ -255,6 +302,14 @@ def set_highlight(drawn: Drawn, name: str | None) -> bool:
     x, y = drawn.data.x[i], drawn.data.y[i]
     ax = drawn.ax
     xl, yl = ax.get_xlim(), ax.get_ylim()                # Markieren soll die Ansicht nicht verändern
+    if drawn.data.spec.kind == "hist":                   # Histogramm: Linie an der Stelle des Nuklids
+        drawn.highlight = ax.axvline(x, color="#d62728", lw=1.6, zorder=5)
+        drawn.extra["label"] = ax.annotate(name, (x, 1), xycoords=("data", "axes fraction"), xytext=(4, -14),
+                                           textcoords="offset points", fontsize=9, color="#d62728",
+                                           fontweight="bold", zorder=6)
+        ax.set_xlim(xl)
+        ax.set_ylim(yl)
+        return True
     (drawn.highlight,) = ax.plot([x], [y], "o", ms=13, mfc="none", mec="#d62728", mew=2.2, zorder=5)
     drawn.extra["label"] = ax.annotate(name, (x, y), xytext=(9, 9), textcoords="offset points", fontsize=9,
                                        color="#d62728", fontweight="bold", zorder=6,
@@ -267,7 +322,7 @@ def set_highlight(drawn: Drawn, name: str | None) -> bool:
 def nearest(drawn: Drawn, px: float, py: float, max_px: float = 8.0) -> int | None:
     """Index des Punkts nahe der Bildschirmposition (Pixel); im Raster das Kästchen unter der Maus."""
     data = drawn.data
-    if not len(data):
+    if not len(data) or data.spec.kind == "hist":
         return None
     if data.spec.kind == "grid":
         try:
