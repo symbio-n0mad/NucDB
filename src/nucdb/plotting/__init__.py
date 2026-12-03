@@ -4,11 +4,14 @@ Auswahl und Datenexport (:mod:`nucdb.plotting.data`) brauchen nur die Standardbi
 (:mod:`nucdb.plotting.render`) braucht matplotlib (Extra ``plot`` bzw. ``gui``).
 """
 
-from .data import (DECAY_CATEGORIES, MAGIC_NUMBERS, PRESETS, STATES, Field, PlotData, PlotSpec, Preset, collect,
-                   decay_category, fields, main_decay, write_table)
+from .data import (CONNECT, DECAY_CATEGORIES, DECAY_FILTERS, EVEN_ODD, FITS, MAGIC_NUMBERS, PRESETS, STATES, Field,
+                   Fit, PlotData, PlotSpec, Preset, collect, decay_category, decay_share, even_odd, fields, fit_lines,
+                   format_range, groups, linear_fit, main_decay, parse_range, separation_energy, write_table)
 
-__all__ = ["DECAY_CATEGORIES", "MAGIC_NUMBERS", "PRESETS", "STATES", "Field", "PlotData", "PlotSpec", "Preset",
-           "collect", "decay_category", "fields", "main_decay", "write_table", "draw", "save_figure"]
+__all__ = ["CONNECT", "DECAY_CATEGORIES", "DECAY_FILTERS", "EVEN_ODD", "FITS", "MAGIC_NUMBERS", "PRESETS", "STATES",
+           "Field", "Fit", "PlotData", "PlotSpec", "Preset", "collect", "decay_category", "decay_share", "even_odd",
+           "fields", "fit_lines", "format_range", "groups", "linear_fit", "main_decay", "parse_range",
+           "separation_energy", "write_table", "draw", "save_figure"]
 
 
 def __getattr__(name: str):          # matplotlib erst laden, wenn wirklich gezeichnet wird
