@@ -287,6 +287,36 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
 </ul>
 <p><code>nucdb plot ba -o ba.dat
   gnuplot -e 'set xlabel "A"; set ylabel "B/A (MeV)"; plot "ba.dat" using 4:5 with points'</code></p>
+<p><strong>Größe suchen:</strong> In die Auswahllisten für X, Y und Farbe lässt sich tippen. Gesucht wird in
+Beschriftung und Schlüssel (<code>Halbwert</code>, <code>s_2n</code>), die Liste ist nach Gruppen geordnet (Kern, Massen und
+Energien, Zerfall, Neutronen, Weitere, Eigene Formeln). Enter wählt den einzigen Treffer.</p>
+<p><strong>Formeln („Quatsch erlaubt“):</strong> Passt der eingetippte Text zu keiner Größe, gilt er als Formel und
+wird sofort geplottet, z. B. <code>log10(half_life_s) * n / sqrt(a)</code>. Formeln benutzen die Schlüssel der
+Größen (<code>nucdb plot --list</code>), Zahlen, <code>+ - * / // %</code>, <code>**</code> oder <code>^</code> als Potenz, Vergleiche,
+<code>and/or/not</code>, <code>a if Bedingung else b</code>, die Funktionen <code>sqrt exp ln log log10 lg log2 abs min max floor
+ceil round sin cos tan atan sinh cosh tanh cbrt</code> und die Konstanten <code>pi e ln2</code>. Kategorien werden als
+Text verglichen (<code>even_odd == "gg"</code>, <code>decay == "α"</code>). Fehlt eine benutzte Größe oder ist das
+Ergebnis nicht definiert (Division durch null, Logarithmus von −1, Überlauf), fällt das Nuklid weg.
+Formeln werden sicher ausgewertet (geprüfter Syntaxbaum, kein beliebiger Python-Code).</p>
+<p><strong>Eigene Größen:</strong> Unter „Eigene Größen …“ bekommt eine Formel einen Namen, eine Beschriftung, eine
+Einheit und auf Wunsch die logarithmische Achse. Der Dialog prüft beim Tippen und zeigt Beispielwerte.
+Eigene Größen dürfen andere eigene Größen benutzen und stehen dann in allen Listen, in Bedingungen
+und in der Kommandozeile zur Verfügung.</p>
+<p><strong>Bedingung:</strong> Eine Formel als Filter, z. B. <code>q_alpha_kev &gt; 0 and a % 4 == 0</code> oder
+<code>branch_alpha &gt; 50</code>. Nur Nuklide, für die sie wahr ist, werden geplottet.</p>
+<p><strong>Eigene Vorlagen:</strong> „Als Vorlage speichern …“ merkt sich die ganze Auswahl (Achsen, auch Formeln,
+Filter, Bedingung, Verbinden, Ausgleichsgerade). Eigene Vorlagen stehen mit ★ in der Vorlagenliste und
+lassen sich wieder löschen.</p>
+<p>Eigene Größen und Vorlagen liegen in <code>plots.json</code> im Einstellungsordner (Linux
+<code>~/.config/nucdb/</code>, Windows <code>%APPDATA%\NucDB\</code>, macOS <code>~/Library/Application Support/NucDB/</code>), nicht
+in der Datenbank. Ist die Datei unlesbar, wird sie beim nächsten Speichern als <code>plots.defekt.json</code>
+aufgehoben.</p>
+<pre><code>nucdb plot --x 'z/sqrt(q_alpha_mev)' --y half_life_alpha_s --logy --where 'even_odd == &quot;gg&quot;' -o gn.png
+nucdb formula add vs '(1.66175*z - 8.5166)/sqrt(q_alpha_mev) - 0.20228*z - 33.9069' --label 'Viola-Seaborg lg T'
+nucdb plot --x vs --y 'lg(half_life_alpha_s)' --decay alpha --fit all -o vs.png
+nucdb formula list                  # bzw. remove vs
+nucdb plot meine_vorlage -o m.png   # eigene Vorlage aus dem Editor
+</code></pre>
 <p>Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Die Daten stehen
 unter CC BY 4.0; der Vermerk sollte beim Weitergeben erhalten bleiben.</p>
 <p>In Python:</p>
@@ -296,6 +326,11 @@ from nucdb.plotting import PRESETS, PlotSpec, collect, write_table
 db = NucDB()
 data = collect(db, PlotSpec(&quot;n_minus_z&quot;, &quot;q_alpha_kev&quot;, color=&quot;z&quot;, states=&quot;all&quot;))
 write_table(data, &quot;qa.csv&quot;)                       # ohne matplotlib
+
+# Formeln als Achsen, Bedingungen, eigene Größen
+from nucdb.plotting import Formula
+data = collect(db, PlotSpec(&quot;gn&quot;, &quot;lg(half_life_alpha_s)&quot;, where='even_odd == &quot;gg&quot;'),
+               [Formula(&quot;gn&quot;, &quot;z / sqrt(q_alpha_mev)&quot;)])
 
 from nucdb.plotting import save_figure            # braucht matplotlib
 save_figure(collect(db, PRESETS[&quot;chart_decay&quot;].spec), &quot;karte.svg&quot;)

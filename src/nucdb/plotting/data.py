@@ -15,13 +15,14 @@ import csv
 import math
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from .. import elements
 from ..db import NucDB
 from ..models import Nuclide
 from ..names import canonical_name
 from ..physics import HYDROGEN_MASS_EXCESS_KEV, NEUTRON_MASS_EXCESS_KEV
+from .formula import Expression, FormulaError, compile_expression
 
 #: Magische Zahlen (abgeschlossene Schalen) für Hilfslinien in der Nuklidkarte
 MAGIC_NUMBERS = (2, 8, 20, 28, 50, 82, 126)
@@ -153,6 +154,9 @@ class Field:
     quantity: str | None = None
     log: bool = False              # logarithmische Achse empfohlen
     uses_decay: bool = False       # beruht auf Zerfallsarten (deren Quellen nennen)
+    group: str = ""                # Gruppe in der Auswahlliste (GROUPS)
+    depends: tuple[str, ...] = ()  # Formel: benutzte Größen (für die Quellenangabe)
+    formula: str | None = None     # Formel: Ausdruck
 
     @property
     def title(self) -> str:
@@ -234,6 +238,7 @@ _BUILTIN: list[Field] = [
     Field("z_minus_n", "Protonenüberschuss Z − N", lambda _d, n: n.z - n.n, integer=True),
     Field("n_over_z", "N/Z", lambda _d, n: n.n / n.z if n.z else None),
     Field("isomer", "Isomerzustand", lambda _d, n: n.isomer, integer=True),
+    Field("stable", "Stabil (1 = ja, 0 = nein)", lambda _d, n: int(n.stable), integer=True),
     Field("even_odd", "Gerade/ungerade (Z, N)", lambda _d, n: even_odd(n), categorical=True),
     Field("b_a_mev", "Bindungsenergie pro Nukleon B/A", _scaled("binding_energy_per_nucleon_kev", 1000.0), "MeV",
           quantity="binding_energy_per_nucleon_kev"),
@@ -269,8 +274,36 @@ _BUILTIN: list[Field] = [
 ]
 
 
-def fields(db: NucDB) -> dict[str, Field]:
-    """Alle plotbaren Größen: feste Spalten plus jede Zahlengröße aus ``quantities.json`` (Basiseinheit)."""
+#: Gruppen der Auswahlliste in Reihenfolge
+GROUPS = ("Kern", "Massen und Energien", "Zerfall", "Neutronen", "Weitere", "Eigene Formeln", "Ausdrücke")
+_GROUP_OF = {
+    **dict.fromkeys(("z", "n", "a", "n_minus_z", "z_minus_n", "n_over_z", "isomer", "stable", "even_odd",
+                     "abundance_percent", "level_energy_kev"), "Kern"),
+    **dict.fromkeys(("b_a_mev", "mass_excess_mev", "q_alpha_mev", "inv_sqrt_q_alpha", "z_over_sqrt_q_alpha",
+                     "s_n_mev", "s_2n_mev", "s_p_mev", "s_2p_mev", "mass_u", "mass_excess_kev",
+                     "binding_energy_per_nucleon_kev", "q_alpha_kev", "q_beta_minus_kev", "q_ec_kev"),
+                    "Massen und Energien"),
+    **dict.fromkeys(("half_life_s", "lg_half_life", "decay_constant", "specific_activity", "decay"), "Zerfall"),
+    **dict.fromkeys(("sigma_capture_b", "resonance_integral_b"), "Neutronen"),
+}
+
+
+def _group_of(key: str) -> str:
+    if key in _GROUP_OF:
+        return _GROUP_OF[key]
+    if key.startswith(("branch_", "half_life_")):
+        return "Zerfall"
+    if key.endswith("_b"):
+        return "Neutronen"
+    if key.endswith(("_kev", "_mev", "_u")):
+        return "Massen und Energien"
+    return "Weitere"
+
+
+def fields(db: NucDB, formulas: Iterable[Any] = ()) -> dict[str, Field]:
+    """Alle plotbaren Größen: feste Spalten, jede Zahlengröße aus ``quantities.json`` (Basiseinheit) und
+    die eigenen Formeln (Objekte mit ``key, expr, label, unit, log``, z. B. :class:``nucdb.plotting.store.Formula``).
+    Ungültige Formeln fehlen; :func:``formula_errors`` nennt den Grund."""
     res = {f.key: f for f in _BUILTIN}
     for q, info in sorted(db.quantities().items()):
         if q in res or info.get("dtype") not in ("real", "integer", "int"):
@@ -278,7 +311,69 @@ def fields(db: NucDB) -> dict[str, Field]:
         res[q] = Field(q, info.get("description") or q, _scaled(q), info.get("unit") or "", quantity=q,
                        integer=info.get("dtype") != "real",
                        log=q.endswith(("_b", "_s")))
+    res = {k: replace(f, group=_group_of(k)) for k, f in res.items()}
+    res.update(_formula_fields(res, formulas)[0])
     return res
+
+
+def _formula_fields(base: dict[str, Field], formulas: Iterable[Any]) -> tuple[dict[str, Field], dict[str, str]]:
+    """Formeln übersetzen; eine Formel darf frühere Formeln benutzen (in beliebiger Reihenfolge, ohne Kreise)."""
+    known = dict(base)
+    out: dict[str, Field] = {}
+    errors: dict[str, str] = {}
+    pending = list(formulas)
+    for fm in pending:
+        if fm.key in base:
+            errors[fm.key] = f"Name {fm.key} ist schon eine eingebaute Größe"
+        elif not str(fm.key).isidentifier():
+            errors[fm.key] = f"Name {fm.key!r} ist kein gültiger Bezeichner (Buchstaben, Ziffern, _)"
+    pending = [fm for fm in pending if fm.key not in errors]
+    while pending:
+        rest = []
+        for fm in pending:
+            try:
+                f = formula_field(fm.expr, known, key=fm.key, label=fm.label or fm.key, unit=fm.unit or "",
+                                  log=bool(fm.log), group="Eigene Formeln")
+            except FormulaError as e:
+                rest.append((fm, str(e)))
+                continue
+            known[fm.key] = out[fm.key] = f
+        if len(rest) == len(pending):
+            errors.update({fm.key: msg for fm, msg in rest})
+            break
+        pending = [fm for fm, _msg in rest]
+    return out, errors
+
+
+def formula_errors(db: NucDB, formulas: Iterable[Any]) -> dict[str, str]:
+    """Fehler je Formel (Schlüssel → Meldung); leer, wenn alle Formeln gültig sind."""
+    base = {k: f for k, f in fields(db).items()}
+    return _formula_fields(base, formulas)[1]
+
+
+def formula_field(text: str, known: dict[str, Field], *, key: str | None = None, label: str | None = None,
+                  unit: str = "", log: bool = False, group: str = "Ausdrücke") -> Field:
+    """Größe aus einem Ausdruck über die Größen in ``known`` (wirft :class:``FormulaError``)."""
+    expr: Expression = compile_expression(text, known)
+    used = [known[k] for k in expr.names]
+
+    def get(db: NucDB, n: Nuclide) -> Any:
+        return expr({f.key: f.get(db, n) for f in used})
+
+    return Field(key or expr.text, label or expr.text, get, unit, log=log, group=group,
+                 depends=expr.names, formula=expr.text, uses_decay=any(f.uses_decay for f in used))
+
+
+def resolve_field(fs: dict[str, Field], key: str) -> Field:
+    """Größe nach Schlüssel oder, falls es keiner ist, als Ausdruck (z. B. ``z/sqrt(q_alpha_mev)``)."""
+    if key in fs:
+        return fs[key]
+    try:
+        return formula_field(key, fs)
+    except FormulaError as e:
+        if key.isidentifier():
+            raise KeyError(f"Unbekannte Größe: {key} ({e})") from None
+        raise KeyError(f"Ausdruck {key!r}: {e}") from None
 
 
 # ----------------------------------------------------------------------------------------------
@@ -359,6 +454,7 @@ class PlotSpec:
     a_range: Range | None = None
     connect: str | None = None         # Linien je Gruppe (CONNECT)
     fit: str | None = None             # Ausgleichsgerade (FITS), in den geplotteten Koordinaten
+    where: str | None = None           # Bedingung als Ausdruck, z. B. "q_alpha_kev > 0 and a % 4 == 0"
 
     def selection(self) -> str:
         """Auswahl als Text (Bildvermerk, Kopf der Datendatei)."""
@@ -372,7 +468,28 @@ class PlotSpec:
         for key, r in (("Z", self.z_range), ("N", self.n_range), ("A", self.a_range)):
             if r is not None:
                 parts.append(f"{key} {format_range(r)}")
+        if self.where:
+            parts.append(f"Bedingung {self.where}")
         return ", ".join(parts)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Für JSON (eigene Vorlagen); Bereiche als Listen, Standardwerte weggelassen."""
+        default = PlotSpec("", "")
+        out: dict[str, Any] = {}
+        for k in self.__dataclass_fields__:
+            v = getattr(self, k)
+            if k in ("x", "y") or v != getattr(default, k):
+                out[k] = list(v) if isinstance(v, tuple) else v
+        return out
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "PlotSpec":
+        """Gegenstück zu :meth:``to_dict``; unbekannte Schlüssel (neuere Versionen) werden ignoriert."""
+        kw = {k: v for k, v in d.items() if k in cls.__dataclass_fields__}
+        for k in ("z_range", "n_range", "a_range"):
+            if kw.get(k) is not None:
+                kw[k] = tuple(kw[k])
+        return cls(**kw)
 
     def with_(self, **kw) -> "PlotSpec":
         return replace(self, **kw)
@@ -464,15 +581,20 @@ def _number(v: Any) -> float | None:
     return f if math.isfinite(f) else None
 
 
-def collect(db: NucDB, spec: PlotSpec) -> PlotData:
-    """Nuklide nach ``spec`` auswählen und die Werte berechnen."""
-    fs = fields(db)
-    for key in (spec.x, spec.y, spec.color):
-        if key is not None and key not in fs:
-            raise KeyError(f"Unbekannte Größe: {key} (verfügbar: {', '.join(fs)})")
+def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData:
+    """Nuklide nach ``spec`` auswählen und die Werte berechnen. Achsen und Farbe dürfen Schlüssel von
+    Größen oder Ausdrücke sein; ``formulas``: eigene Formeln (siehe :func:``fields``)."""
+    fs = fields(db, formulas)
+    resolved = {key: resolve_field(fs, key) for key in (spec.x, spec.y, spec.color) if key is not None}
+    where = None
+    if spec.where and spec.where.strip():
+        try:
+            where = formula_field(spec.where, fs, label="Bedingung")
+        except FormulaError as e:
+            raise ValueError(f"Bedingung: {e}") from None
     if spec.states not in STATES:
         raise ValueError(f"states muss eines von {', '.join(STATES)} sein")
-    fx, fy, fc = fs[spec.x], fs[spec.y], fs[spec.color] if spec.color else None
+    fx, fy, fc = resolved[spec.x], resolved[spec.y], resolved[spec.color] if spec.color else None
     if spec.kind == "grid" and not (fx.integer and fy.integer):
         raise ValueError("Rasterdarstellung braucht ganzzahlige Achsen (z. B. N und Z)")
     if spec.decay is not None and spec.decay not in DECAY_FILTERS:
@@ -496,6 +618,8 @@ def collect(db: NucDB, spec: PlotSpec) -> PlotData:
             continue
         if spec.decay is not None and not has_decay(db, n, spec.decay):
             continue
+        if where is not None and not where.get(db, n):
+            continue
         x, y = _number(fx.get(db, n)), _number(fy.get(db, n))
         if x is None or y is None or (spec.logx and x <= 0) or (spec.logy and y <= 0):
             data.skipped += 1
@@ -512,18 +636,24 @@ def collect(db: NucDB, spec: PlotSpec) -> PlotData:
         data.x.append(x)
         data.y.append(y)
         for f in (fx, fy, fc):
-            if f is None:
-                continue
-            if f.quantity:
-                v = n.preferred(f.quantity)
-                if v is not None and v.source:
-                    used_sources.add(v.source)
-            if (f.key == "decay" or f.uses_decay) and not n.stable:
-                used_sources.update(m.source for m in db.decay_modes(n.name) if m.source)
+            if f is not None:
+                _add_sources(db, n, f, fs, used_sources)
     data.sources = sorted(used_sources)
     if spec.fit and spec.kind == "scatter":
         data.fits = fit_lines(data)
     return data
+
+
+def _add_sources(db: NucDB, n: Nuclide, f: Field, fs: dict[str, Field], out: set[str]) -> None:
+    if f.quantity:
+        v = n.preferred(f.quantity)
+        if v is not None and v.source:
+            out.add(v.source)
+    if (f.key == "decay" or f.uses_decay) and not n.stable:
+        out.update(m.source for m in db.decay_modes(n.name) if m.source)
+    for k in f.depends:
+        if k in fs and fs[k] is not f:
+            _add_sources(db, n, fs[k], fs, out)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -660,7 +790,7 @@ def write_table(data: PlotData, path: str | Path, fmt: str | None = None) -> Pat
                      f"{f.formula(data.x_field.key, data.y_field.key)}\n")
         for i, (k, t) in enumerate(cols, 1):
             fh.write(f"# Spalte {i}: {k} = {t}\n")
-        fh.write("# " + " ".join(k for k, _ in cols) + "\n")
+        fh.write("# " + " ".join(k.replace(" ", "") for k, _ in cols) + "\n")
         for r in rows:
             fh.write(" ".join("NaN" if v is None else str(v).replace(" ", "_") if isinstance(v, str) else _fmt(v)
                               for v in r) + "\n")

@@ -12,16 +12,24 @@ from pathlib import Path
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-                               QPushButton, QSplitter, QVBoxLayout, QWidget)
+import re
+
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
 from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
-                        format_range, parse_range, write_table)
+                        format_range, parse_range, resolve_field, write_table)
+from ..plotting.data import formula_field
+from ..plotting.formula import FormulaError
+from ..plotting.store import PlotStore
 from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
+from .field_combo import FieldCombo
+from .formula_dialog import FormulaManager
 from .nuclide_panel import NuclidePanel
 
 CUSTOM = "__custom__"
+USER = "user:"            # Präfix der eigenen Vorlagen in der Vorlagenliste
 STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", False)]
 ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
 DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
@@ -36,9 +44,10 @@ class PlotTab(QWidget):
     nuclide_clicked = Signal(str)
     nuclide_activated = Signal(str)
 
-    def __init__(self, db: NucDB, parent=None):
+    def __init__(self, db: NucDB, parent=None, store: PlotStore | None = None):
         super().__init__(parent)
         self.db = db
+        self.store = store if store is not None else PlotStore()
         self.data: PlotData | None = None
         self.drawn: Drawn | None = None
         self.current: str | None = None
@@ -50,9 +59,8 @@ class PlotTab(QWidget):
         lay.addLayout(row1)
         row1.addWidget(QLabel("Vorlage:"))
         self.preset = QComboBox()
-        for p in PRESETS.values():
-            self.preset.addItem(p.label, p.key)
-        self.preset.addItem("Eigene Auswahl", CUSTOM)
+        self.preset.setMaxVisibleItems(30)
+        self._fill_presets()
         row1.addWidget(self.preset, 1)
         self.kind = QComboBox()
         self.kind.addItem("Punkte", "scatter")
@@ -70,7 +78,11 @@ class PlotTab(QWidget):
 
         row2 = QHBoxLayout()
         lay.addLayout(row2)
-        self.x, self.y, self.color = QComboBox(), QComboBox(), QComboBox()
+        self.x, self.y, self.color = FieldCombo(), FieldCombo(), FieldCombo("(keine)")
+        for combo in (self.x, self.y, self.color):
+            combo.setToolTip("Tippen sucht (auch nach Schlüssel); Enter mit einer Formel, z. B. "
+                             "log10(half_life_s) * n, plottet den Ausdruck")
+            combo.expression_entered.connect(lambda text, c=combo: self._expression_entered(c, text))
         self.logx, self.logy, self.logc = QCheckBox("log"), QCheckBox("log"), QCheckBox("log")
         for label, combo, log in (("X:", self.x, self.logx), ("Y:", self.y, self.logy),
                                   ("Farbe:", self.color, self.logc)):
@@ -126,6 +138,25 @@ class PlotTab(QWidget):
         row_f.addWidget(self.fit)
         row_f.addStretch(1)
 
+        row_w = QHBoxLayout()
+        lay.addLayout(row_w)
+        row_w.addWidget(QLabel("Bedingung:"))
+        self.where = QLineEdit()
+        self.where.setPlaceholderText('Ausdruck, z. B. q_alpha_kev > 0 and a % 4 == 0 or even_odd == "gg"')
+        self.where.setToolTip("Nur Nuklide, für die der Ausdruck wahr ist (Formeln wie bei „Eigene Größen“); "
+                              "fehlt eine benutzte Größe, fällt das Nuklid weg")
+        self.where.editingFinished.connect(self._where_changed)
+        row_w.addWidget(self.where, 1)
+        self.btn_formulas = QPushButton("Eigene Größen …")
+        self.btn_formulas.setToolTip("Formeln als neue Größen anlegen, ändern oder löschen")
+        self.btn_formulas.clicked.connect(self.manage_formulas)
+        self.btn_save_preset = QPushButton("Als Vorlage speichern …")
+        self.btn_save_preset.clicked.connect(lambda: self.save_preset())
+        self.btn_del_preset = QPushButton("Vorlage löschen")
+        self.btn_del_preset.clicked.connect(lambda: self.delete_preset())
+        for b in (self.btn_formulas, self.btn_save_preset, self.btn_del_preset):
+            row_w.addWidget(b)
+
         self.figure = Figure(figsize=(9, 6))
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
@@ -167,28 +198,92 @@ class PlotTab(QWidget):
         self.canvas.mpl_connect("button_release_event", self._on_release)
         self.canvas.mpl_connect("motion_notify_event", self._on_move)
         self.canvas.mpl_connect("scroll_event", self._on_scroll)
+        if self.store.error:
+            self.info.setText(f"<span style='color:#b00020'>Eigene Formeln/Vorlagen: {self.store.error}</span>")
+        self._update_preset_buttons()
         self._apply_spec(PRESETS[self.preset.currentData()].spec)
 
     # ---------------------------------------------------------------------------------------
+    def _fill_presets(self) -> None:
+        keep = self.preset.currentData()
+        self.preset.blockSignals(True)
+        self.preset.clear()
+        for p in PRESETS.values():
+            self.preset.addItem(p.label, p.key)
+        if self.store.presets:
+            self.preset.insertSeparator(self.preset.count())
+            for p in self.store.presets.values():
+                self.preset.addItem(f"★ {p.label}", USER + p.key)
+        self.preset.insertSeparator(self.preset.count())
+        self.preset.addItem("Eigene Auswahl", CUSTOM)
+        i = self.preset.findData(keep) if keep else -1          # Trennlinien haben auch Daten None
+        self.preset.setCurrentIndex(max(i, 0))
+        self.preset.blockSignals(False)
+
+    def _preset_spec(self, key: str) -> PlotSpec | None:
+        if key.startswith(USER):
+            p = self.store.presets.get(key[len(USER):])
+            return p.spec if p else None
+        p = PRESETS.get(key)
+        return p.spec if p else None
+
+    def _update_preset_buttons(self) -> None:
+        key = self.preset.currentData() or ""
+        self.btn_del_preset.setEnabled(key.startswith(USER))
+
     def _fill_fields(self) -> None:
-        self._fields = fields(self.db)
-        for combo in (self.x, self.y, self.color):
-            keep = combo.currentData()
-            combo.blockSignals(True)
-            combo.clear()
-            if combo is self.color:
-                combo.addItem("(keine)", None)
-            for f in self._fields.values():
-                if f.categorical and combo is not self.color:
-                    continue
-                combo.addItem(f.title, f.key)
-            i = combo.findData(keep)
-            combo.setCurrentIndex(max(i, 0))
-            combo.blockSignals(False)
+        self._fields = fields(self.db, self.store.formulas)
+        numeric = [f for f in self._fields.values() if not f.categorical]
+        for combo in (self.x, self.y):
+            combo.set_fields(numeric)
+        self.color.set_fields(self._fields.values())
+
+    def _expression_entered(self, combo: FieldCombo, text: str) -> None:
+        """Formel in einer Achsenauswahl: prüfen, aufnehmen und plotten (Fehler unter dem Plot)."""
+        try:
+            formula_field(text, self._fields)
+        except FormulaError as e:
+            self.info.setText(f"<span style='color:#b00020'>Ausdruck {_esc(text)}: {_esc(str(e))}</span>")
+            combo.lineEdit().setStyleSheet(ERROR_STYLE)
+            return
+        combo.lineEdit().setStyleSheet("")
+        combo.add_expression(text)
+
+    def _where_changed(self) -> None:
+        text = self.where.text().strip()
+        if text:
+            try:
+                formula_field(text, self._fields)
+            except FormulaError as e:
+                self.where.setStyleSheet(ERROR_STYLE)
+                self.where.setToolTip(str(e))
+                self.info.setText(f"<span style='color:#b00020'>Bedingung: {_esc(str(e))}</span>")
+                return
+        self.where.setStyleSheet("")
+        self._control_changed()
+
+    def _where(self) -> str | None:
+        text = self.where.text().strip()
+        if not text:
+            return None
+        try:
+            formula_field(text, self._fields)
+        except FormulaError:
+            return None
+        return text
 
     def _apply_spec(self, spec: PlotSpec) -> None:
         self._updating = True
         try:
+            for combo, val in ((self.x, spec.x), (self.y, spec.y), (self.color, spec.color)):
+                if val is not None and combo.findData(val) < 0:
+                    try:
+                        resolve_field(self._fields, val)
+                    except KeyError:
+                        continue
+                    combo.add_expression(val)
+            self.where.setText(spec.where or "")
+            self.where.setStyleSheet("")
             for combo, val in ((self.x, spec.x), (self.y, spec.y), (self.color, spec.color), (self.kind, spec.kind),
                                (self.states, spec.states), (self.stable, spec.stable), (self.decay, spec.decay),
                                (self.parity, spec.parity), (self.connect, spec.connect), (self.fit, spec.fit)):
@@ -226,18 +321,81 @@ class PlotTab(QWidget):
                         stable=self.stable.currentData(), magic=self.magic.isChecked(), title=self._title,
                         decay=self.decay.currentData(), parity=self.parity.currentData(),
                         z_range=self._range("z"), n_range=self._range("n"), a_range=self._range("a"),
-                        connect=self.connect.currentData(), fit=self.fit.currentData())
+                        connect=self.connect.currentData(), fit=self.fit.currentData(), where=self._where())
 
     def select_preset(self, key: str) -> None:
+        """Vorlage wählen: eingebaute nach Schlüssel, eigene als "user:<Schlüssel>" oder nur mit Schlüssel."""
         i = self.preset.findData(key)
+        if i < 0:
+            i = self.preset.findData(USER + key)
         if i < 0:
             raise KeyError(key)
         self.preset.setCurrentIndex(i)
 
     def _preset_changed(self, _i: int) -> None:
         key = self.preset.currentData()
-        if key != CUSTOM:
-            self._apply_spec(PRESETS[key].spec)
+        self._update_preset_buttons()
+        if key and key != CUSTOM:
+            spec = self._preset_spec(key)
+            if spec is not None:
+                self._apply_spec(spec)
+
+    def save_preset(self, label: str | None = None) -> str | None:
+        """Aktuelle Auswahl als eigene Vorlage speichern; gibt den Schlüssel zurück. Ohne ``label`` fragt
+        ein Dialog nach dem Namen; eine gleichnamige eigene Vorlage wird dann erst nach Rückfrage ersetzt."""
+        ask = label is None
+        if ask:
+            current = self.preset.currentData() or ""
+            default = self.store.presets[current[len(USER):]].label if current.startswith(USER) else ""
+            label, ok = QInputDialog.getText(self, "Vorlage speichern", "Name der Vorlage:", text=default)
+            if not ok:
+                return None
+        label = label.strip()
+        if not label:
+            return None
+        key = self.store.new_preset_key(label)
+        if ask and key in self.store.presets and QMessageBox.question(
+                self, "Vorlage speichern", f"Eigene Vorlage „{self.store.presets[key].label}“ ersetzen?") \
+                != QMessageBox.StandardButton.Yes:
+            return None
+        self.store.set_preset(label, self.spec(), key)
+        self.store.save()
+        self._fill_presets()
+        self.preset.blockSignals(True)
+        self.preset.setCurrentIndex(self.preset.findData(USER + key))
+        self.preset.blockSignals(False)
+        self._update_preset_buttons()
+        return key
+
+    def delete_preset(self, confirm: bool = True) -> bool:
+        key = self.preset.currentData() or ""
+        if not key.startswith(USER):
+            return False
+        p = self.store.presets.get(key[len(USER):])
+        if p is None:
+            return False
+        if confirm and QMessageBox.question(self, "Vorlage löschen", f"Eigene Vorlage „{p.label}“ löschen?") \
+                != QMessageBox.StandardButton.Yes:
+            return False
+        self.store.remove_preset(p.key)
+        self.store.save()
+        self.preset.blockSignals(True)
+        self._fill_presets()
+        self.preset.setCurrentIndex(self.preset.findData(CUSTOM))
+        self.preset.blockSignals(False)
+        self._update_preset_buttons()
+        return True
+
+    def manage_formulas(self) -> None:
+        d = FormulaManager(self.db, self.store, self)
+        d.exec()
+        if d.changed:
+            self.formulas_changed()
+
+    def formulas_changed(self) -> None:
+        """Nach Änderungen an den eigenen Größen: Listen neu füllen und neu zeichnen."""
+        self._fill_fields()
+        self.invalidate()
 
     def _field_changed(self, combo: QComboBox, log: QCheckBox) -> None:
         """Bei Größen über viele Größenordnungen (T½, σ) die log. Achse vorschlagen."""
@@ -257,6 +415,7 @@ class PlotTab(QWidget):
             self.preset.blockSignals(True)
             self.preset.setCurrentIndex(self.preset.findData(CUSTOM))
             self.preset.blockSignals(False)
+            self._update_preset_buttons()
         self.invalidate()
 
     # ---------------------------------------------------------------------------------------
@@ -281,12 +440,14 @@ class PlotTab(QWidget):
         self._dirty = False
         spec = self.spec()
         try:
-            self.data = collect(self.db, spec)
+            self.data = collect(self.db, spec, self.store.formulas)
         except (KeyError, ValueError) as e:
             self.data, self.drawn = None, None
             self.figure.clear()
             self.canvas.draw_idle()
-            self.info.setText(f"<span style='color:#b00'>{e}</span>")
+            self.info.setText(f"<span style='color:#b00'>{_esc(str(e.args[0] if e.args else e))}</span>")
+            self.btn_image.setEnabled(False)
+            self.btn_data.setEnabled(False)
             return
         self.drawn = draw(self.figure, self.data, highlight=self.current)
         self.canvas.draw_idle()
@@ -435,8 +596,10 @@ class PlotTab(QWidget):
 
     # ---------------------------------------------------------------------------------------
     def _default_name(self) -> str:
-        key = self.preset.currentData()
-        return key if key != CUSTOM else f"{self.y.currentData()}_gegen_{self.x.currentData()}"
+        key = self.preset.currentData() or CUSTOM
+        name = key[len(USER):] if key.startswith(USER) else key if key != CUSTOM else \
+            f"{self.y.currentData()}_gegen_{self.x.currentData()}"
+        return re.sub(r"[^\w.-]+", "_", name).strip("_") or "plot"
 
     def export_image(self, path: str | None = None) -> Path | None:
         if self.data is None:
@@ -472,3 +635,7 @@ class PlotTab(QWidget):
         except OSError as e:
             QMessageBox.warning(self, "Export", str(e))
             return None
+
+
+def _esc(s: str) -> str:
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
