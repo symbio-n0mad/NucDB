@@ -19,6 +19,17 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   `plots.json` im Einstellungsordner (`nucdb.locate.user_config_dir()`).
 - Größenauswahl im Plot-Tab nach Gruppen geordnet und durch Tippen durchsuchbar; neue Größe „Stabil“
   (1/0).
+- **Histogramme** (Darstellung „Histogramm“, `--kind hist`, `--bins`): Klassen je ganzer Zahl,
+  automatisch (Freedman–Diaconis) oder fest, logarithmisch bei log. X, gestapelt nach einer Kategorie;
+  Export als Klassentabelle. **Kategorien als Achse** (Zerfallsart, gerade/ungerade) mit fester
+  Streuung. Neue Vorlagen `halflife_hist`, `decay_count`, `halflife_by_decay`.
+- **Nuklidkarte:** Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe (großes Quadrat aus
+  haarfeinen Linien, neongrüner Ring mit schwarzem Punkt in der Mitte), darüber das Standard-Fadenkreuz.
+  Sie wird im Fenster gezeichnet, weil z. B. Qubes OS eigene Cursorbilder nicht anzeigt.
+  Markierung eines Nuklids als neongrüne Eckwinkel (Inhalt bleibt frei), Beschriftungen auf dunklem
+  Grund; Rechtsklick „Markierung korrigieren“ übernimmt die richtige Stelle als Kalibrierpunkt;
+  Kalibrierpunkte einzeln löschen (Rechtsklick oder „Kalibrierpunkte …“), „Kalibrierung löschen“ mit
+  Rückfrage.
 
 ## 1.4.0 – 2026-12-01
 

@@ -164,7 +164,7 @@ def cmd_plot(args) -> int:
             print(f"  {p.key:16s} {p.label}  [eigene]")
         print("Größen (--x, --y, --color; auch Ausdrücke wie 'z/sqrt(q_alpha_mev)'):")
         for f in fields(db, store.formulas).values():
-            extra = "  [Kategorie, nur --color]" if f.categorical else f"  [= {f.formula}]" if f.formula else ""
+            extra = "  [Kategorie]" if f.categorical else f"  [= {f.formula}]" if f.formula else ""
             print(f"  {f.key:32s} {f.title}{extra}")
         for key, err in formula_errors(db, store.formulas).items():
             print(f"  {key:32s} UNGÜLTIG: {err}")
@@ -184,10 +184,11 @@ def cmd_plot(args) -> int:
             print(f"Fehler: unbekannte Vorlage {args.preset} (nucdb plot --list)", file=sys.stderr)
             return 2
         spec = preset.spec
-    elif args.x and args.y:
-        spec = PlotSpec(args.x, args.y)
+    elif args.x and (args.y or args.kind == "hist"):
+        spec = PlotSpec(args.x, args.y or args.x)
     else:
-        print("Fehler: Vorlage oder --x und --y angeben (nucdb plot --list)", file=sys.stderr)
+        print("Fehler: Vorlage oder --x und --y angeben (Histogramm: --kind hist --x …; nucdb plot --list)",
+              file=sys.stderr)
         return 2
     kw = {k: getattr(args, k) for k in ("x", "y", "kind", "states") if getattr(args, k)}
     if args.color is not None:
@@ -200,6 +201,8 @@ def cmd_plot(args) -> int:
     try:
         if args.decay is not None:
             kw["decay"] = _DECAY_ALIASES.get(args.decay.lower(), args.decay) if args.decay not in ("", "none") else None
+        if args.bins is not None:
+            kw["bins"] = args.bins or None
         if args.where is not None:
             kw["where"] = args.where or None
         for k in ("parity", "connect", "fit"):
@@ -404,7 +407,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--x", help="Größe auf der X-Achse")
     s.add_argument("--y", help="Größe auf der Y-Achse")
     s.add_argument("--color", help="Größe für die Farbe ('none' = keine)")
-    s.add_argument("--kind", choices=("scatter", "grid"), help="Punkte oder Raster (Nuklidkarte)")
+    s.add_argument("--kind", choices=("scatter", "grid", "hist"),
+                   help="Punkte, Raster (Nuklidkarte) oder Histogramm (nur --x, gestapelt nach --color)")
+    s.add_argument("--bins", type=int, help="Histogramm: Zahl der Klassen (0 = automatisch)")
     s.add_argument("--states", choices=("ground", "all", "isomers"), help="Standard: ground (nur Grundzustände)")
     s.add_argument("--stable", choices=("ja", "nein", "yes", "no"), help="nur stabile bzw. nur radioaktive")
     s.add_argument("--logx", action="store_true")

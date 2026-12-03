@@ -11,8 +11,10 @@ berechnet, damit Skripte und Tests ohne matplotlib auskommen::
 
 from __future__ import annotations
 
+import bisect
 import csv
 import math
+import zlib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable, Iterable
@@ -380,6 +382,25 @@ def resolve_field(fs: dict[str, Field], key: str) -> Field:
 # Plotbeschreibung und Presets
 # ----------------------------------------------------------------------------------------------
 STATES = {"ground": "nur Grundzustände", "all": "alle Zustände", "isomers": "nur Isomere"}
+#: Darstellungsarten
+KINDS = {"scatter": "Punkte", "grid": "Raster (Nuklidkarte)", "hist": "Histogramm"}
+#: Streuung der Punkte auf einer Kategorie-Achse (± Anteil des Abstands), damit sie sich nicht verdecken
+JITTER = 0.3
+
+
+def category_order(key: str, values: Iterable[Any]) -> list[str]:
+    """Reihenfolge der Kategorien: Zerfallsarten und gerade/ungerade fest, sonst alphabetisch."""
+    present = {str(v) for v in values if v is not None}
+    if key == "decay":
+        return [k for k in DECAY_CATEGORIES if k in present] + sorted(present - set(DECAY_CATEGORIES))
+    if key == "even_odd":
+        return [k for k in EVEN_ODD if k in present] + sorted(present - set(EVEN_ODD))
+    return sorted(present)
+
+
+def _jitter(name: str) -> float:
+    """Feste (vom Namen abhängige) Verschiebung in [−JITTER, JITTER]: gleiche Lage bei jedem Zeichnen."""
+    return (zlib.crc32(name.encode()) / 0xFFFFFFFF * 2 - 1) * JITTER
 #: Filter "hat Zerfallsart" (Kategorien wie bei der Einfärbung)
 DECAY_FILTERS = [k for k in DECAY_CATEGORIES if k not in ("stabil", "unbekannt")]
 #: Linien zwischen Nukliden mit gleichem Z, N oder A
@@ -455,6 +476,7 @@ class PlotSpec:
     connect: str | None = None         # Linien je Gruppe (CONNECT)
     fit: str | None = None             # Ausgleichsgerade (FITS), in den geplotteten Koordinaten
     where: str | None = None           # Bedingung als Ausdruck, z. B. "q_alpha_kev > 0 and a % 4 == 0"
+    bins: int | None = None            # Histogramm: Zahl der Klassen (None: automatisch)
 
     def selection(self) -> str:
         """Auswahl als Text (Bildvermerk, Kopf der Datendatei)."""
@@ -535,6 +557,14 @@ PRESETS: dict[str, Preset] = {p.key: p for p in [
                     title="Halbwertszeit gegen N − Z")),
     Preset("s2n", "Zwei-Neutronen-Separationsenergie S₂ₙ gegen N",
            PlotSpec("n", "s_2n_mev", connect="z", magic=True, title="S₂ₙ gegen N (Schalenabschlüsse)")),
+    Preset("halflife_hist", "Verteilung der Halbwertszeiten (Histogramm nach Zerfallsart)",
+           PlotSpec("half_life_s", "half_life_s", "decay", kind="hist", logx=True, stable=False,
+                    title="Verteilung der Halbwertszeiten")),
+    Preset("decay_count", "Anzahl Nuklide je Hauptzerfallsart (gerade/ungerade gestapelt)",
+           PlotSpec("decay", "decay", "even_odd", kind="hist", title="Nuklide je Hauptzerfallsart")),
+    Preset("halflife_by_decay", "Halbwertszeit je Hauptzerfallsart (Streifen)",
+           PlotSpec("decay", "half_life_s", "even_odd", logy=True, stable=False,
+                    title="Halbwertszeit je Hauptzerfallsart")),
 ]}
 
 
@@ -557,6 +587,10 @@ class PlotData:
     sources: list[str] = field(default_factory=list)
     data_version: str = ""
     fits: list["Fit"] = field(default_factory=list)
+    x_categories: list[str] | None = None   # Kategorie-Achse: Namen; x ist dann Position (+ Streuung)
+    y_categories: list[str] | None = None
+    x_cat: list[str] | None = None          # Kategorie je Punkt (für Export und Anzeige)
+    y_cat: list[str] | None = None
 
     def __len__(self) -> int:
         return len(self.names)
@@ -595,6 +629,11 @@ def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData
     if spec.states not in STATES:
         raise ValueError(f"states muss eines von {', '.join(STATES)} sein")
     fx, fy, fc = resolved[spec.x], resolved[spec.y], resolved[spec.color] if spec.color else None
+    if spec.kind not in KINDS:
+        raise ValueError(f"Darstellung muss eine von {', '.join(KINDS)} sein")
+    hist = spec.kind == "hist"
+    if hist:
+        fy = fx                           # Histogramm: nur X zählt
     if spec.kind == "grid" and not (fx.integer and fy.integer):
         raise ValueError("Rasterdarstellung braucht ganzzahlige Achsen (z. B. N und Z)")
     if spec.decay is not None and spec.decay not in DECAY_FILTERS:
@@ -620,8 +659,10 @@ def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData
             continue
         if where is not None and not where.get(db, n):
             continue
-        x, y = _number(fx.get(db, n)), _number(fy.get(db, n))
-        if x is None or y is None or (spec.logx and x <= 0) or (spec.logy and y <= 0):
+        x = _category(fx.get(db, n)) if fx.categorical else _number(fx.get(db, n))
+        y = x if hist else _category(fy.get(db, n)) if fy.categorical else _number(fy.get(db, n))
+        if x is None or y is None or (spec.logx and not fx.categorical and x <= 0) \
+                or (spec.logy and not hist and not fy.categorical and y <= 0):
             data.skipped += 1
             continue
         c: Any = None
@@ -639,9 +680,27 @@ def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData
             if f is not None:
                 _add_sources(db, n, f, fs, used_sources)
     data.sources = sorted(used_sources)
+    if fx.categorical:
+        _to_positions(data, "x", fx, jitter=not hist)
+    if fy.categorical and not hist:
+        _to_positions(data, "y", fy, jitter=True)
     if spec.fit and spec.kind == "scatter":
         data.fits = fit_lines(data)
     return data
+
+
+def _category(v: Any) -> str | None:
+    return None if v is None else str(v)
+
+
+def _to_positions(data: PlotData, axis: str, f: Field, jitter: bool) -> None:
+    """Kategorien einer Achse durch Positionen 0, 1, 2 … (mit fester Streuung) ersetzen."""
+    cats = list(getattr(data, axis))
+    order = category_order(f.key, cats)
+    pos = {c: i for i, c in enumerate(order)}
+    setattr(data, f"{axis}_categories", order)
+    setattr(data, f"{axis}_cat", cats)
+    setattr(data, axis, [pos[c] + (_jitter(n) if jitter else 0.0) for c, n in zip(cats, data.names)])
 
 
 def _add_sources(db: NucDB, n: Nuclide, f: Field, fs: dict[str, Field], out: set[str]) -> None:
@@ -756,12 +815,107 @@ def table_rows(data: PlotData) -> list[list[Any]]:
     keys = [k for k, _ in table_columns(data)]
     rows = []
     for i, n in enumerate(data.nuclides):
-        vals = {"name": n.name, "z": n.z, "n": n.n, "a": n.a, data.x_field.key: data.x[i],
-                data.y_field.key: data.y[i]}
+        vals = {"name": n.name, "z": n.z, "n": n.n, "a": n.a,
+                data.x_field.key: data.x_cat[i] if data.x_cat else data.x[i],
+                data.y_field.key: data.y_cat[i] if data.y_cat else data.y[i]}
         if data.c_field is not None:
             vals[data.c_field.key] = data.c[i]
         rows.append([vals.get(k) for k in keys])
     return rows
+
+
+# ----------------------------------------------------------------------------------------------
+# Histogramm
+# ----------------------------------------------------------------------------------------------
+@dataclass
+class Histogram:
+    """Klassen mit Anzahl je Farbkategorie. ``edges``: Klassengrenzen (n + 1 Werte); bei einer
+    Kategorie-Achse liegen die Klassen bei 0, 1, 2 … mit Namen in ``labels``."""
+    edges: list[float]
+    labels: list[str] | None
+    counts: dict[str, list[int]]          # Farbkategorie ("" ohne Einfärbung) → Anzahl je Klasse
+
+    @property
+    def total(self) -> list[int]:
+        return [sum(c) for c in zip(*self.counts.values())] if self.counts else []
+
+
+MAX_BINS = 500
+
+
+def histogram(data: PlotData) -> Histogram:
+    """Klassen für die X-Werte: Kategorien einzeln, ganze Zahlen je Wert (bis 400 Werte Spannweite),
+    sonst ``spec.bins`` bzw. automatisch nach Freedman–Diaconis (bei log. Achse über lg x)."""
+    spec = data.spec
+    xs = list(data.x)
+    labels = None
+    if data.x_categories is not None:
+        labels = list(data.x_categories)
+        edges = [i - 0.5 for i in range(len(labels) + 1)]
+    elif not xs:
+        edges = [0.0, 1.0]
+    elif data.x_field.integer and not spec.logx and not spec.bins and max(xs) - min(xs) <= 400:
+        edges = [v - 0.5 for v in range(int(min(xs)), int(max(xs)) + 2)]
+    else:
+        tv = [math.log10(v) for v in xs] if spec.logx else xs
+        lo, hi = min(tv), max(tv)
+        if hi == lo:
+            lo, hi = lo - 0.5, hi + 0.5
+        k = spec.bins or _auto_bins(tv)
+        k = max(1, min(MAX_BINS, k))
+        edges = [lo + (hi - lo) * i / k for i in range(k + 1)]
+        if spec.logx:
+            edges = [10.0 ** e for e in edges]
+    nb = len(edges) - 1
+    colored = data.c_field is not None and data.c_field.categorical
+    keys = category_order(data.c_field.key, data.c) if colored else [""]
+    if colored and any(c is None for c in data.c):
+        keys.append("unbekannt" if "unbekannt" not in keys else "–")
+    counts = {k: [0] * nb for k in keys}
+    for i, x in enumerate(xs):
+        b = min(max(bisect.bisect_right(edges, x) - 1, 0), nb - 1)
+        key = (str(data.c[i]) if data.c[i] is not None else keys[-1]) if colored else ""
+        counts[key][b] += 1
+    return Histogram(edges, labels, counts)
+
+
+def _auto_bins(values: list[float]) -> int:
+    n = len(values)
+    if n < 2:
+        return 1
+    v = sorted(values)
+    iqr = v[(3 * (n - 1)) // 4] - v[(n - 1) // 4]
+    span = v[-1] - v[0]
+    if iqr <= 0 or span <= 0:
+        return max(1, round(math.sqrt(n)))
+    width = 2 * iqr / n ** (1 / 3)
+    return max(5, min(200, math.ceil(span / width)))
+
+
+def _write_histogram(data: PlotData, path: Path, fmt: str) -> Path:
+    h = histogram(data)
+    cats = [k for k in h.counts if k]
+    head = (["kategorie"] if h.labels else ["von", "bis"]) + ["anzahl"] + cats
+    rows = []
+    for i, total in enumerate(h.total):
+        first = [h.labels[i]] if h.labels else [h.edges[i], h.edges[i + 1]]
+        rows.append(first + [total] + [h.counts[c][i] for c in cats])
+    if fmt == "csv":
+        with path.open("w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh)
+            w.writerow(head)
+            for r in rows:
+                w.writerow([_fmt(v) for v in r])
+        return path
+    with path.open("w", encoding="utf-8") as fh:
+        fh.write(f"# Histogramm: {data.x_field.title}\n# {data.credit}\n"
+                 f"# Auswahl: {data.spec.selection()}; {len(data)} Nuklide\n")
+        for i, k in enumerate(head, 1):
+            fh.write(f"# Spalte {i}: {k}\n")
+        fh.write("# " + " ".join(k.replace(" ", "_") for k in head) + "\n")
+        for r in rows:
+            fh.write(" ".join(str(v).replace(" ", "_") if isinstance(v, str) else _fmt(v) for v in r) + "\n")
+    return path
 
 
 def write_table(data: PlotData, path: str | Path, fmt: str | None = None) -> Path:
@@ -771,6 +925,10 @@ def write_table(data: PlotData, path: str | Path, fmt: str | None = None) -> Pat
     """
     path = Path(path)
     fmt = (fmt or path.suffix.lstrip(".") or "csv").lower()
+    if fmt not in ("csv", "dat", "txt", "gnuplot"):
+        raise ValueError(f"Unbekanntes Datenformat: {fmt} (csv, dat)")
+    if data.spec.kind == "hist":
+        return _write_histogram(data, path, fmt)
     cols = table_columns(data)
     rows = table_rows(data)
     if fmt == "csv":
@@ -780,8 +938,6 @@ def write_table(data: PlotData, path: str | Path, fmt: str | None = None) -> Pat
             for r in rows:
                 w.writerow([_fmt(v) for v in r])
         return path
-    if fmt not in ("dat", "txt", "gnuplot"):
-        raise ValueError(f"Unbekanntes Datenformat: {fmt} (csv, dat)")
     with path.open("w", encoding="utf-8") as fh:
         title = data.spec.title or f"{data.y_field.label} gegen {data.x_field.label}"
         fh.write(f"# {title}\n# {data.credit}\n# Auswahl: {data.spec.selection()}; {len(data)} Nuklide\n")

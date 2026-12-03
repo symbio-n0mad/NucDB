@@ -88,7 +88,17 @@ deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.
 
 **Nuklidkarte (Strg+K):** NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
-`~/.cache/nucdb/charts/`). Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
+`~/.cache/nucdb/charts/`). Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe: ein großes Quadrat
+aus haarfeinen Linien mit einem neongrünen Ring und schwarzem Punkt in der Mitte, darüber das
+Fadenkreuz; die Mitte ist die Klickstelle.
+
+Ein angesteuertes Nuklid wird mit neongrünen Eckwinkeln markiert (dazwischen nur eine feine
+gestrichelte Linie, der Inhalt des Kästchens bleibt frei), der Name steht gut lesbar auf dunklem
+Grund daneben. **Liegt die Markierung daneben**, Rechtsklick auf die richtige Stelle →
+„Hier ist … : Markierung korrigieren“: Die Stelle wird als weiterer Kalibrierpunkt im zuständigen
+Abschnitt übernommen, die Kalibrierung gleicht über alle Punkte aus und wird damit genauer.
+**Einzelne Kalibrierpunkte löschen:** Rechtsklick auf den Punkt oder „Kalibrierpunkte …“ (Liste mit
+Anzeigen und Löschen). „Kalibrierung löschen“ entfernt alle Punkte nach einer Rückfrage. Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
 folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuklid im Editor.
 
 ## 5. Plots
@@ -108,6 +118,9 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 | `q_alpha` | Qα gegen A, Linien je Element |
 | `halflife_nz` | Halbwertszeit gegen Neutronenüberschuss N − Z (nur radioaktive) |
 | `s2n` | Zwei-Neutronen-Separationsenergie S₂ₙ gegen N, Linien je Element (Schalenabschlüsse) |
+| `halflife_hist` | Histogramm der Halbwertszeiten (log. Klassen), gestapelt nach Hauptzerfallsart |
+| `decay_count` | Anzahl Nuklide je Hauptzerfallsart, gestapelt nach gerade/ungerade |
+| `halflife_by_decay` | Halbwertszeit je Hauptzerfallsart als Streifen (Kategorie-Achse) |
 
 **Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
 N − Z, N/Z, B/A, Massenexzess, T½, spezifische Aktivität, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
@@ -172,6 +185,17 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
   gnuplot -e 'set xlabel "A"; set ylabel "B/A (MeV)"; plot "ba.dat" using 4:5 with points'
   ```
 
+**Histogramm:** Darstellung „Histogramm“ zählt die Nuklide je Klasse von X (Y wird nicht gebraucht).
+Ganze Zahlen (A, Z, N − Z …) bekommen je Wert eine Klasse, sonst wird die Zahl der Klassen nach
+Freedman–Diaconis gewählt oder unter „Klassen“ fest eingestellt; mit log. X-Achse sind die Klassen
+logarithmisch gleich breit, log. Y zählt logarithmisch. Eine Kategorie als Farbe (Zerfallsart,
+gerade/ungerade) stapelt die Balken. Der Datenexport schreibt die Klassentabelle (von, bis, Anzahl,
+Anzahl je Kategorie). Das gewählte Nuklid erscheint als rote Linie.
+
+**Kategorien als Achse:** Hauptzerfallsart und gerade/ungerade lassen sich auch auf X oder Y legen.
+Die Punkte werden je Kategorie leicht gestreut (immer gleich, damit Klicken und Markieren stabil
+bleiben), im Histogramm entsteht ein Balken je Kategorie.
+
 **Größe suchen:** In die Auswahllisten für X, Y und Farbe lässt sich tippen. Gesucht wird in
 Beschriftung und Schlüssel (`Halbwert`, `s_2n`), die Liste ist nach Gruppen geordnet (Kern, Massen und
 Energien, Zerfall, Neutronen, Weitere, Eigene Formeln). Enter wählt den einzigen Treffer.
@@ -208,6 +232,7 @@ nucdb formula add vs '(1.66175*z - 8.5166)/sqrt(q_alpha_mev) - 0.20228*z - 33.90
 nucdb plot --x vs --y 'lg(half_life_alpha_s)' --decay alpha --fit all -o vs.png
 nucdb formula list                  # bzw. remove vs
 nucdb plot meine_vorlage -o m.png   # eigene Vorlage aus dem Editor
+nucdb plot --kind hist --x half_life_s --logx --color decay -o t.png   # Histogramm (--bins N)
 ```
 
 Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Die Daten stehen

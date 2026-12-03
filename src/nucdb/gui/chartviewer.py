@@ -36,9 +36,10 @@ from types import SimpleNamespace
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QRunnable, QSettings, Qt, QThread, QThreadPool, Signal
-from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import (QApplication, QFileDialog, QInputDialog, QLabel, QLineEdit, QMainWindow, QMessageBox,
-                               QProgressDialog, QSpinBox, QToolBar, QWidget)
+from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
+                               QProgressDialog, QPushButton, QSpinBox, QToolBar, QVBoxLayout, QWidget)
 
 from .. import elements, names
 
@@ -46,6 +47,12 @@ TILE_SIZE = 512        # Kantenlänge der Kacheln beim Erzeugen
 CACHE_TILES = 400      # Kacheln im Speicher (je ca. 1 MB)
 MAX_ZOOM = 16.0        # max. Bildschirmpixel pro Bildpixel
 OVERVIEW_MAX = 1024    # Übersichtsstufe, die immer im Speicher liegt
+#: Kantenlänge der Zielhilfe beim Kalibrieren (logische Pixel). Sie wird im Fenster gezeichnet, nicht als
+#: eigenes Cursorbild: Qubes OS (und manche Fernzugriffe) zeigen nur Standard-Cursor an.
+CALIBRATION_CURSOR_SIZE = 128
+NEON_GREEN = QColor(57, 255, 20)
+LABEL_BG = QColor(0, 0, 0, 215)          # Hintergrund der Beschriftungen (Kontrast auf jeder Karte)
+POINT_HIT_PX = 12                        # Rechtsklick so nah an einem Kalibrierpunkt trifft ihn
 CALIBRATION = "calibration.json"
 SEGMENT_COLORS = [QColor(0, 140, 255), QColor(0, 170, 60), QColor(200, 0, 200), QColor(255, 130, 0),
                   QColor(0, 170, 170), QColor(120, 80, 0)]
@@ -331,6 +338,15 @@ class Calibration:
         self.points = [p for p in self.points if (p["n"], p["z"], p.get("segment", 1)) != key]
         self.points.append({"nuclide": canon, "n": nid.a - nid.z, "z": nid.z, "x": x, "y": y, "segment": segment})
 
+    def remove(self, index: int) -> dict:
+        """Einen Kalibrierpunkt entfernen (Index in §§points§§)."""
+        return self.points.pop(index)
+
+    def segment_of(self, n: float, z: float) -> int | None:
+        """Abschnitt, der für (N, Z) gilt (wie bei :meth:§§to_image§§)."""
+        s = self._best(n, z)
+        return None if s is None else s.seg
+
     def segment_ids(self) -> list[int]:
         return sorted({int(p.get("segment", 1)) for p in self.points})
 
@@ -445,10 +461,90 @@ class _TileJob(QRunnable):
 
 # ============================================================ Viewer-Widget
 
+def draw_label(p: QPainter, pos: QPointF, text: str, color: QColor, *, bold: bool = False,
+               size: float = 9) -> QRectF:
+    """Text in Farbe auf dunklem, abgerundetem Kästchen; ``pos`` = linke untere Ecke des Kästchens."""
+    p.save()
+    f = p.font()
+    f.setPointSizeF(size)
+    f.setBold(bold)
+    p.setFont(f)
+    fm = p.fontMetrics()
+    pad = 3.0
+    w, h = fm.horizontalAdvance(text) + 2 * pad, fm.height() + 2 * pad - 2
+    box = QRectF(pos.x(), pos.y() - h, w, h)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(LABEL_BG)
+    p.drawRoundedRect(box, 3, 3)
+    p.setPen(color)
+    p.drawText(box, int(Qt.AlignmentFlag.AlignCenter), text)
+    p.restore()
+    return box
+
+
+def draw_corner_frame(p: QPainter, r: QRectF, pad: float = 4.0) -> None:
+    """Markierung, die nichts verdeckt: kräftige neongrüne Eckwinkel (schwarz gesäumt) etwas außerhalb des
+    Kästchens, dazwischen nur eine feine, grün-schwarz gestrichelte Linie."""
+    r = r.adjusted(-pad, -pad, pad, pad)
+    arm = max(6.0, min(r.width(), r.height()) * 0.28)
+    x0, y0, x1, y1 = r.left(), r.top(), r.right(), r.bottom()
+    corners = [((x0, y0 + arm), (x0, y0), (x0 + arm, y0)), ((x1 - arm, y0), (x1, y0), (x1, y0 + arm)),
+               ((x1, y1 - arm), (x1, y1), (x1 - arm, y1)), ((x0 + arm, y1), (x0, y1), (x0, y1 - arm))]
+    edges = [((x0 + arm, y0), (x1 - arm, y0)), ((x1, y0 + arm), (x1, y1 - arm)),
+             ((x1 - arm, y1), (x0 + arm, y1)), ((x0, y1 - arm), (x0, y0 + arm))]
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, False)   # Kanten haarfein (ein Pixel, nicht verwischt)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    for a, b in edges:                                          # gestrichelt: schwarz unterlegt, grün darüber
+        if (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 < 4:
+            continue
+        p.setPen(QPen(QColor(0, 0, 0, 170), 1))
+        p.drawLine(QPointF(*a), QPointF(*b))
+        dash = QPen(NEON_GREEN, 1, Qt.PenStyle.CustomDashLine)
+        dash.setDashPattern([4, 4])
+        p.setPen(dash)
+        p.drawLine(QPointF(*a), QPointF(*b))
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    for pen in (QPen(QColor(0, 0, 0, 220), 5), QPen(NEON_GREEN, 2.5)):
+        pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.MiterJoin)
+        p.setPen(pen)
+        for a, b, c in corners:
+            p.drawPolyline([QPointF(*a), QPointF(*b), QPointF(*c)])
+    p.restore()
+
+
+def paint_reticle(p: QPainter, c: QPointF, size: float = CALIBRATION_CURSOR_SIZE, dpr: float = 1.0) -> None:
+    """Zielhilfe um ``c`` zeichnen: großes Quadrat aus haarfeinen Linien (je ein Gerätepixel schwarz, innen
+    daneben weiß, damit es auf hellem und dunklem Grund sichtbar ist), in der Mitte ein neongrüner Ring
+    mit dünnem schwarzem Rand und schwarzem Punkt."""
+    p.save()
+    px = 1.0 / dpr                                             # ein Gerätepixel in logischen Pixeln
+    h = size / 2.0
+    p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(0, 0, 0, 230), 0))                    # Breite 0: immer genau ein Gerätepixel
+    p.drawRect(QRectF(c.x() - h, c.y() - h, size, size))
+    p.setPen(QPen(QColor(255, 255, 255, 200), 0))
+    p.drawRect(QRectF(c.x() - h + px, c.y() - h + px, size - 2 * px, size - 2 * px))
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(QPen(QColor(0, 0, 0, 200), max(px, 0.8)))
+    p.setBrush(NEON_GREEN)
+    ring = QPainterPath()                                      # Füllregel OddEven: Loch in der Mitte
+    ring.addEllipse(c, 7.0, 7.0)
+    ring.addEllipse(c, 3.5, 3.5)
+    p.drawPath(ring)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 0))
+    p.drawEllipse(c, 1.3, 1.3)
+    p.restore()
+
+
 class TileViewer(QWidget):
     zoomChanged = Signal(float)
     hovered = Signal(QPointF)            # Bildkoordinate unter der Maus
     clicked = Signal(QPointF)            # Klick ohne Ziehen, Bildkoordinate
+    context_requested = Signal(QPointF, QPointF)   # Rechtsklick: Bildkoordinate, Bildschirmposition (global)
 
     def __init__(self, src: TileSource, parent=None):
         super().__init__(parent)
@@ -465,9 +561,13 @@ class TileViewer(QWidget):
         self._drag = None
         self._press = None
         self.marker: tuple[QPointF, QPointF, str] | None = None   # Mitte, Halbgröße, Text
-        self.points: list[tuple[QPointF, int]] = []               # Kalibrierpunkte (Punkt, Abschnitt)
+        self.points: list[tuple[QPointF, int, str]] = []          # Kalibrierpunkte (Punkt, Abschnitt, Nuklid)
+        self.show_point_names = False        # Namen an den Kalibrierpunkten (beim Kalibrieren)
         self._pending_center: tuple[QPointF, float | None] | None = None
         self.fitted = False                  # erster Resize (Einpassen) ist erfolgt
+        self.idle_cursor: QCursor | None = None   # Cursor, wenn nicht gezogen wird (z. B. Kalibrieren)
+        self.reticle = False                 # Zielhilfe am Mauszeiger zeichnen (Kalibrieren)
+        self._mouse: QPointF | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.setMouseTracking(True)
@@ -570,26 +670,46 @@ class TileViewer(QWidget):
                 self._draw(p, key, pm, dpr)
 
         self._draw_overlay(p)
+        if self.reticle and self._mouse is not None:
+            paint_reticle(p, self._mouse, dpr=dpr)
         p.end()
         self._request(missing_now)
 
+    def to_screen(self, pt: QPointF) -> QPointF:
+        return (pt - self.origin) * self.scale
+
+    def point_at(self, pos: QPointF, max_px: float = POINT_HIT_PX) -> int | None:
+        """Index des Kalibrierpunkts nahe der Bildschirmposition."""
+        best = None
+        for i, (pt, _seg, _name) in enumerate(self.points):
+            d = (self.to_screen(pt) - pos).manhattanLength()
+            if d <= max_px and (best is None or d < best[0]):
+                best = (d, i)
+        return None if best is None else best[1]
+
+    def contextMenuEvent(self, e):  # noqa: N802
+        pos = QPointF(e.pos())
+        self.context_requested.emit(self.to_image(pos), QPointF(e.globalPos()))
+
     def _draw_overlay(self, p: QPainter) -> None:
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        for pt, seg in self.points:
-            s = (pt - self.origin) * self.scale
-            p.setPen(QPen(SEGMENT_COLORS[(seg - 1) % len(SEGMENT_COLORS)], 3))
+        for pt, seg, name in self.points:
+            s = self.to_screen(pt)
+            col = SEGMENT_COLORS[(seg - 1) % len(SEGMENT_COLORS)]
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(0, 0, 0, 200), 5))
             p.drawEllipse(s, 7, 7)
-            p.drawText(s + QPointF(9, -9), str(seg))
-        if self.marker is None:
-            return
-        c, half, text = self.marker
-        s = (c - self.origin) * self.scale
-        hw, hh = max(10.0, half.x() * self.scale), max(10.0, half.y() * self.scale)
-        pen = QPen(QColor(230, 30, 30), 3)
-        p.setPen(pen)
-        p.drawRect(QRectF(s.x() - hw, s.y() - hh, 2 * hw, 2 * hh))
-        if text:
-            p.drawText(QPointF(s.x() + hw + 6, s.y() - hh), text)
+            p.setPen(QPen(col, 3))
+            p.drawEllipse(s, 7, 7)
+            label = f"{name} · {seg}" if self.show_point_names and name else str(seg)
+            draw_label(p, s + QPointF(10, -10), label, col.lighter(160))
+        if self.marker is not None:
+            c, half, text = self.marker
+            s = self.to_screen(c)
+            hw, hh = max(10.0, half.x() * self.scale), max(10.0, half.y() * self.scale)
+            draw_corner_frame(p, QRectF(s.x() - hw, s.y() - hh, 2 * hw, 2 * hh))
+            if text:
+                draw_label(p, QPointF(s.x() + hw + 8, s.y() - hh - 4), text, NEON_GREEN, bold=True, size=12)
 
     def _draw(self, p, key, pm, dpr):
         k, c, r = key
@@ -688,7 +808,30 @@ class TileViewer(QWidget):
             self._drag = self._press = e.position()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
+    def set_reticle(self, on: bool) -> None:
+        """Zielhilfe ein/aus; darüber das Standard-Fadenkreuz als Mauszeiger (zeigt jedes System an)."""
+        self.reticle = on
+        self.set_idle_cursor(QCursor(Qt.CursorShape.CrossCursor) if on else None)
+        self.update()
+
+    def _reticle_rect(self, pos: QPointF):
+        h = CALIBRATION_CURSOR_SIZE / 2 + 3
+        return QRectF(pos.x() - h, pos.y() - h, 2 * h, 2 * h).toAlignedRect()
+
+    def _move_reticle(self, pos: QPointF | None) -> None:
+        old, self._mouse = self._mouse, pos
+        if not self.reticle:
+            return
+        for q in (old, pos):                 # nur die beiden Stellen neu zeichnen
+            if q is not None:
+                self.update(self._reticle_rect(q))
+
+    def leaveEvent(self, e):  # noqa: N802
+        self._move_reticle(None)
+        super().leaveEvent(e)
+
     def mouseMoveEvent(self, e):  # noqa: N802
+        self._move_reticle(e.position())
         if self._drag is not None:
             d = e.position() - self._drag
             self._drag = e.position()
@@ -699,7 +842,18 @@ class TileViewer(QWidget):
         if self._press is not None and (e.position() - self._press).manhattanLength() < 4:
             self.clicked.emit(self.to_image(e.position()))
         self._drag = self._press = None
-        self.unsetCursor()
+        self.restore_cursor()
+
+    def set_idle_cursor(self, cursor: QCursor | None) -> None:
+        self.idle_cursor = cursor
+        if self._drag is None:
+            self.restore_cursor()
+
+    def restore_cursor(self) -> None:
+        if self.idle_cursor is not None:
+            self.setCursor(self.idle_cursor)
+        else:
+            self.unsetCursor()
 
     def mouseDoubleClickEvent(self, e):  # noqa: N802
         self.zoom_at(2.0, e.position())
@@ -773,6 +927,7 @@ class ChartWindow(QMainWindow):
         self.calibrating = False
         self._builder: TileBuilder | None = None
         self._pending_jump: str | None = None
+        self._marked: str | None = None          # zuletzt markiertes Nuklid (zum Korrigieren)
 
         tb = QToolBar("Karte")
         tb.setMovable(False)
@@ -786,7 +941,9 @@ class ChartWindow(QMainWindow):
         self.segment.setToolTip("Große Karten bestehen aus versetzten Streifen. Jeder Streifen ist ein eigener "
                                 "Abschnitt mit eigenen Kalibrierpunkten.")
         tb.addWidget(self.segment)
-        tb.addAction("Kalibrierung löschen", self.reset_calibration)
+        tb.addAction("Kalibrierpunkte …", self.edit_points).setToolTip(
+            "Liste der Kalibrierpunkte: einzelne anzeigen oder löschen (auch per Rechtsklick auf einen Punkt)")
+        tb.addAction("Kalibrierung löschen", lambda: self.reset_calibration())
         tb.addSeparator()
         tb.addWidget(QLabel(" Nuklid: "))
         self.goto = QLineEdit()
@@ -870,7 +1027,9 @@ class ChartWindow(QMainWindow):
         self.viewer.zoomChanged.connect(self._zoom_text)
         self.viewer.hovered.connect(self._hover_text)
         self.viewer.clicked.connect(self._clicked)
+        self.viewer.context_requested.connect(self._context_menu)
         self.setCentralWidget(self.viewer)
+        self._apply_cursor()
         self.folder = dzi.parent
         self.calibration = Calibration.load(self.folder)
         self._update_points()
@@ -908,6 +1067,14 @@ class ChartWindow(QMainWindow):
                 "Danach „Kalibrieren“ erneut drücken.", 60000)
         else:
             self.statusBar().clearMessage()
+        self._apply_cursor()
+
+    def _apply_cursor(self) -> None:
+        """Beim Kalibrieren die Zielhilfe als Mauszeiger, sonst den normalen."""
+        if self.viewer is None:
+            return
+        self.viewer.set_reticle(self.calibrating)
+        self._update_points()
 
     def _valid(self, n: int, z: int) -> bool:
         try:
@@ -921,39 +1088,94 @@ class ChartWindow(QMainWindow):
             self.calibration.save(self.folder)
         self._update_points()
 
-    def reset_calibration(self) -> None:
+    def reset_calibration(self, confirm: bool = True) -> bool:
+        """Alle Kalibrierpunkte löschen (mit Rückfrage)."""
+        if confirm and self.calibration.points and QMessageBox.question(
+                self, "Kalibrierung löschen",
+                f"Alle {len(self.calibration.points)} Kalibrierpunkte löschen?\n\nEinzelne Punkte lassen sich "
+                "unter „Kalibrierpunkte …“ oder per Rechtsklick auf den Punkt löschen.") \
+                != QMessageBox.StandardButton.Yes:
+            return False
         self.calibration = Calibration([])
+        self._marked = None
         if self.folder is not None:
             self.calibration.save(self.folder)
         self._update_points()
         if self.viewer:
             self.viewer.set_marker(None)
+        return True
 
     def _update_points(self) -> None:
         if self.viewer is not None:
-            self.viewer.points = [(QPointF(p["x"], p["y"]), int(p.get("segment", 1)))
+            self.viewer.points = [(QPointF(p["x"], p["y"]), int(p.get("segment", 1)), p.get("nuclide", ""))
                                   for p in self.calibration.points]
+            self.viewer.show_point_names = self.calibrating
             self.viewer.update()
+
+    def _save_calibration(self) -> None:
+        if self.folder is not None:
+            self.calibration.save(self.folder)
+        self._update_points()
+
+    def remove_point(self, index: int) -> None:
+        """Einen Kalibrierpunkt löschen; eine Markierung wird mit der neuen Kalibrierung neu gesetzt."""
+        p = self.calibration.remove(index)
+        self._save_calibration()
+        self.statusBar().showMessage(f"Kalibrierpunkt {p.get('nuclide', '')} (Abschnitt "
+                                     f"{p.get('segment', 1)}) gelöscht.", 8000)
+        self._refresh_marker()
+
+    def correct_marker(self, pt: QPointF) -> bool:
+        """Die markierte Stelle liegt daneben: ``pt`` ist die richtige Mitte des markierten Nuklids. Wird als
+        Kalibrierpunkt im zuständigen Abschnitt übernommen; die Kalibrierung gleicht über alle Punkte aus."""
+        if not self._marked:
+            return False
+        nid = names.parse(self._marked)
+        seg = self.calibration.segment_of(nid.a - nid.z, nid.z) or self.segment.value()
+        self.add_calibration_point(self._marked, pt, seg)
+        self._refresh_marker()
+        self.statusBar().showMessage(f"{self._marked} als Kalibrierpunkt in Abschnitt {seg} übernommen.", 8000)
+        return True
+
+    def _refresh_marker(self) -> None:
+        if self._marked and self.viewer is not None:
+            nid = names.parse(self._marked)
+            pt = self.calibration.to_image(nid.a - nid.z, nid.z)
+            if pt is None:
+                self.viewer.set_marker(None)
+                return
+            cw, ch = self.calibration.cell_size(nid.a - nid.z, nid.z)
+            self.viewer.set_marker(pt, QPointF(cw / 2, ch / 2), self._marked)
+
+    def context_actions(self, pt: QPointF, screen: QPointF | None = None) -> list[tuple[str, Callable[[], None]]]:
+        """Einträge des Rechtsklick-Menüs an der Bildstelle ``pt`` (für Tests ohne Menü abrufbar)."""
+        acts: list[tuple[str, Callable[[], None]]] = []
+        if self.viewer is None:
+            return acts
+        pos = self.viewer.to_screen(pt) if screen is None else screen
+        i = self.viewer.point_at(pos)
+        if i is not None:
+            p = self.calibration.points[i]
+            acts.append((f"Kalibrierpunkt {p.get('nuclide', '')} (Abschnitt {p.get('segment', 1)}) löschen",
+                         lambda i=i: self.remove_point(i)))
+        if self._marked:
+            acts.append((f"Hier ist {self._marked}: Markierung korrigieren", lambda: self.correct_marker(pt)))
+        acts.append((f"Kalibrierpunkt hier setzen (Abschnitt {self.segment.value()}) …",
+                     lambda: self._ask_point(pt)))
+        return acts
+
+    def _context_menu(self, pt: QPointF, global_pos: QPointF) -> None:
+        menu = QMenu(self)
+        for text, fn in self.context_actions(pt, self.viewer.to_screen(pt)):
+            menu.addAction(text, fn)
+        menu.exec(global_pos.toPoint())
+
+    def edit_points(self) -> None:
+        PointsDialog(self).exec()
 
     def _clicked(self, pt: QPointF) -> None:
         if self.calibrating:
-            seg = self.segment.value()
-            guess = ""
-            own = [s for s in self.calibration.segments() if s.seg == seg]
-            if own:
-                guess = nuclide_label(*own[0].to_nz(pt))
-            name, ok = QInputDialog.getText(self, "Kalibrierpunkt", f"Abschnitt {seg}: welches Nuklid ist das?",
-                                            text=guess)
-            if ok and name.strip():
-                try:
-                    self.add_calibration_point(name, pt)
-                except ValueError as e:
-                    QMessageBox.warning(self, "Kalibrierpunkt", str(e))
-                    return
-                n = sum(1 for p in self.calibration.points if int(p.get("segment", 1)) == seg)
-                self.statusBar().showMessage(f"Abschnitt {seg}: {n} Kalibrierpunkt(e)"
-                                             + (" – kalibriert." if self.calibration.segment_ready(seg) else
-                                                " – noch einen mit anderem N und Z."), 10000)
+            self._ask_point(pt)
             return
         nz = self.calibration.to_nz(pt, self._valid)
         if nz is not None:
@@ -963,6 +1185,27 @@ class ChartWindow(QMainWindow):
                     self.nuclide_picked.emit(names.normalize(name))
             except ValueError:
                 pass
+
+    def _ask_point(self, pt: QPointF) -> None:
+        """Nach dem Nuklid an der Stelle fragen und als Kalibrierpunkt übernehmen."""
+        seg = self.segment.value()
+        guess = ""
+        own = [s for s in self.calibration.segments() if s.seg == seg]
+        if own:
+            guess = nuclide_label(*own[0].to_nz(pt))
+        name, ok = QInputDialog.getText(self, "Kalibrierpunkt", f"Abschnitt {seg}: welches Nuklid ist das?",
+                                        text=guess)
+        if ok and name.strip():
+            try:
+                self.add_calibration_point(name, pt)
+            except ValueError as e:
+                QMessageBox.warning(self, "Kalibrierpunkt", str(e))
+                return
+            n = sum(1 for p in self.calibration.points if int(p.get("segment", 1)) == seg)
+            self.statusBar().showMessage(f"Abschnitt {seg}: {n} Kalibrierpunkt(e)"
+                                         + (" – kalibriert." if self.calibration.segment_ready(seg) else
+                                            " – noch einen mit anderem N und Z."), 10000)
+            self._refresh_marker()
 
     def show_nuclide(self, name: str) -> bool:
         """Zum Nuklid springen und es markieren. Liefert ``False`` ohne Karte/Kalibrierung."""
@@ -979,7 +1222,11 @@ class ChartWindow(QMainWindow):
             self.statusBar().showMessage("Karte ist noch nicht kalibriert („Kalibrieren“).", 8000)
             return False
         cw, ch = self.calibration.cell_size(nid.a - nid.z, nid.z)
-        self.viewer.set_marker(pt, QPointF(cw / 2, ch / 2), names.normalize(name))
+        self._marked = names.normalize(name)
+        self.viewer.set_marker(pt, QPointF(cw / 2, ch / 2), self._marked)
+        self.statusBar().showMessage(f"{self._marked} markiert. Liegt die Markierung daneben: Rechtsklick auf die "
+                                     "richtige Stelle → „Markierung korrigieren“ (verbessert die Kalibrierung).",
+                                     15000)
         # so zoomen, dass ein Kästchen etwa 80 px breit ist (nicht kleiner als jetzt)
         current = self.viewer.scale if self.viewer.fitted else 0.0
         self.viewer.center_on(pt, max(current, 80 / max(cw, 1e-9)))
@@ -990,6 +1237,71 @@ class ChartWindow(QMainWindow):
         if self.viewer is not None:
             self.viewer.shutdown()
         super().closeEvent(e)
+
+
+class PointsDialog(QDialog):
+    """Liste der Kalibrierpunkte mit Anzeigen und Löschen."""
+
+    def __init__(self, win: "ChartWindow"):
+        super().__init__(win)
+        self.win = win
+        self.setWindowTitle("Kalibrierpunkte")
+        self.resize(460, 380)
+        lay = QVBoxLayout(self)
+        self.list = QListWidget()
+        self.list.itemDoubleClicked.connect(lambda _i: self.show_current())
+        lay.addWidget(self.list, 1)
+        row = QHBoxLayout()
+        lay.addLayout(row)
+        self.btn_show = QPushButton("Anzeigen")
+        self.btn_show.clicked.connect(self.show_current)
+        self.btn_del = QPushButton("Löschen")
+        self.btn_del.clicked.connect(self.delete_current)
+        row.addWidget(self.btn_show)
+        row.addWidget(self.btn_del)
+        row.addStretch(1)
+        box = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        box.rejected.connect(self.reject)
+        row.addWidget(box)
+        self.list.currentRowChanged.connect(self._update)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.list.clear()
+        order = sorted(range(len(self.win.calibration.points)),
+                       key=lambda i: (int(self.win.calibration.points[i].get("segment", 1)),
+                                      self.win.calibration.points[i]["z"], self.win.calibration.points[i]["n"]))
+        for i in order:
+            p = self.win.calibration.points[i]
+            it = QListWidgetItem(f"Abschnitt {p.get('segment', 1)}:  {p.get('nuclide', '')}   "
+                                 f"(N = {p['n']}, Z = {p['z']})")
+            it.setData(Qt.ItemDataRole.UserRole, i)
+            self.list.addItem(it)
+        self._update()
+
+    def _update(self, *_a) -> None:
+        ok = self.list.currentItem() is not None
+        self.btn_show.setEnabled(ok and self.win.viewer is not None)
+        self.btn_del.setEnabled(ok)
+
+    def _index(self) -> int | None:
+        it = self.list.currentItem()
+        return None if it is None else it.data(Qt.ItemDataRole.UserRole)
+
+    def show_current(self) -> None:
+        i = self._index()
+        if i is not None and self.win.viewer is not None:
+            p = self.win.calibration.points[i]
+            self.win.viewer.center_on(QPointF(p["x"], p["y"]))
+
+    def delete_current(self) -> None:
+        i = self._index()
+        if i is None:
+            return
+        row = self.list.currentRow()
+        self.win.remove_point(i)
+        self.refresh()
+        self.list.setCurrentRow(min(row, self.list.count() - 1))
 
 
 def main(argv: list[str] | None = None) -> int:
