@@ -7,7 +7,8 @@ import os
 import pytest
 
 from nucdb.cli import main
-from nucdb.plotting import PRESETS, PlotSpec, collect, decay_category, fields, main_decay, write_table
+from nucdb.plotting import (PRESETS, PlotSpec, collect, decay_category, decay_share, even_odd, fields, fit_lines,
+                            groups, linear_fit, main_decay, parse_range, separation_energy, write_table)
 
 
 def test_decay_category():
@@ -91,6 +92,111 @@ def test_cli_plot_data(dbdir, tmp_path, capsys):
     assert main(["--db", str(dbdir), "--no-overlay", "plot", "ba"]) == 2          # -o fehlt
 
 
+# --- Abgeleitete Größen, Filter, Gruppen, Ausgleichsgeraden ----------------------------------------
+def test_decay_share_and_partial_half_life(db):
+    fs = fields(db)
+    po = db.nuclide("Po-218")
+    assert decay_share(db, po, "α") == pytest.approx(0.9998)
+    assert fs["branch_beta_minus"].get(db, po) == pytest.approx(0.02)
+    assert fs["half_life_alpha_s"].get(db, po) == pytest.approx(3.098 * 60 / 0.9998)
+    co = db.nuclide("Co-60")
+    assert decay_share(db, co, "α") == 0 and fs["half_life_alpha_s"].get(db, co) is None
+    assert decay_share(db, db.nuclide("Ni-60"), "β⁻") is None                 # stabil
+    assert fs["decay_constant"].get(db, co) == pytest.approx(0.693147 / (5.2711 * 365.2422 * 86400), rel=1e-5)
+    assert fs["lg_half_life"].get(db, db.nuclide("At-218")) == pytest.approx(0.176091, rel=1e-5)
+    assert fs["z_minus_n"].get(db, co) == -6
+
+
+def test_even_odd(db):
+    assert even_odd(db.nuclide("Co-60")) == "uu"
+    assert even_odd(db.nuclide("Ni-60")) == "gg"
+    assert even_odd(db.nuclide("Na-22")) == "uu" and even_odd(db.nuclide("H-2")) == "uu"
+    assert even_odd(db.nuclide("Po-218")) == "gg" and even_odd(db.nuclide("Bi-214")) == "uu"
+    assert even_odd(db.nuclide("Tc-99")) == "ug"
+
+
+def test_separation_energy_deuteron(db):
+    db.user.add_value("H-1", "mass_excess_kev", 7288.971064, comment="Test")
+    db.user.add_value("H-2", "mass_excess_kev", 13135.722895, comment="Test")
+    h2 = db.nuclide("H-2")
+    assert separation_energy(db, h2, 0, 1) == pytest.approx(2224.566, abs=1e-3)   # Bindung des Deuterons
+    assert separation_energy(db, h2, 1, 0) == pytest.approx(2224.566, abs=1e-3)   # Rest ist das Neutron
+    assert separation_energy(db, h2, 0, 2) is None                               # kein Rest „H-0“
+    assert fields(db)["s_n_mev"].get(db, h2) == pytest.approx(2.224566, abs=1e-6)
+    assert separation_energy(db, db.nuclide("Co-60"), 0, 1) is None             # ohne Massenexzess
+
+
+def test_q_alpha_fields(db):
+    db.user.add_value("Po-218", "q_alpha_kev", 6114.68, comment="Test")
+    db.user.add_value("Co-60", "q_alpha_kev", -1000.0, comment="Test")
+    fs = fields(db)
+    po = db.nuclide("Po-218")
+    assert fs["q_alpha_mev"].get(db, po) == pytest.approx(6.11468)
+    assert fs["inv_sqrt_q_alpha"].get(db, po) == pytest.approx(6.11468 ** -0.5)
+    assert fs["z_over_sqrt_q_alpha"].get(db, po) == pytest.approx(84 * 6.11468 ** -0.5)
+    assert fs["inv_sqrt_q_alpha"].get(db, db.nuclide("Co-60")) is None          # Qα ≤ 0
+
+
+def test_parse_range():
+    assert parse_range("82-92") == (82, 92)
+    assert parse_range(" 82 – 92 ") == (82, 92)
+    assert parse_range("82..92") == (82, 92)
+    assert parse_range("82-") == (82, None)
+    assert parse_range("-20") == (None, 20)
+    assert parse_range("50") == (50, 50)
+    assert parse_range("") is None and parse_range(None) is None
+    for bad in ("x", "92-82", "1-2-3"):
+        with pytest.raises(ValueError):
+            parse_range(bad)
+
+
+def test_filters(db):
+    alpha = collect(db, PlotSpec("a", "z", decay="α"))
+    assert set(alpha.names) == {"Rn-222", "Po-218", "At-218"}
+    assert set(collect(db, PlotSpec("a", "z", decay="β⁻")).names) == {"Co-60", "Po-218", "Pb-214", "Bi-214"}
+    assert set(collect(db, PlotSpec("a", "z", parity="gg")).names) == {"Ni-60", "Ne-22", "Rn-222", "Po-218",
+                                                                        "Pb-214"}
+    assert set(collect(db, PlotSpec("a", "z", z_range=(83, 85))).names) == {"Po-218", "At-218", "Bi-214"}
+    assert set(collect(db, PlotSpec("a", "z", n_range=(None, 1))).names) == {"H-1", "H-2"}
+    assert set(collect(db, PlotSpec("a", "z", a_range=(214, 214))).names) == {"Pb-214", "Bi-214"}
+    assert "Zerfallsart α" in alpha.spec.selection()
+    with pytest.raises(ValueError):
+        collect(db, PlotSpec("a", "z", decay="beta"))
+    with pytest.raises(ValueError):
+        collect(db, PlotSpec("a", "z", connect="x"))
+
+
+def test_groups_and_fits(db):
+    d = collect(db, PlotSpec("z", "half_life_s", logy=True, connect="a", fit="all"))
+    g = groups(d)
+    assert [d.names[i] for i in g[218]] == ["Po-218", "At-218"]                 # nach X sortiert
+    assert len(d.fits) == 1 and d.fits[0].n == len(d) and d.fits[0].logy
+    f = d.fits[0]
+    assert f(f.x_min) > 0 and "lg y" in f.formula()
+    # je Gruppe: erst ab drei Punkten
+    assert fit_lines(d.__class__(**{**d.__dict__, "spec": d.spec.with_(fit="groups")})) == []
+    assert linear_fit([1, 2, 3], [3, 5, 7]) == pytest.approx((2.0, 1.0, 1.0))
+    assert linear_fit([1, 1], [2, 3]) is None
+
+
+def test_write_table_with_fit(db, tmp_path):
+    d = collect(db, PlotSpec("a", "half_life_s", logy=True, decay="α", fit="all"))
+    dat = write_table(d, tmp_path / "f.dat").read_text(encoding="utf-8")
+    assert "# Ausgleichsgerade: lg half_life_s = " in dat and "Zerfallsart α" in dat
+
+
+def test_cli_plot_filters(dbdir, tmp_path, capsys):
+    out = tmp_path / "a.csv"
+    assert main(["--db", str(dbdir), "--no-overlay", "plot", "--x", "a", "--y", "half_life_alpha_s", "--logy",
+                 "--decay", "alpha", "--z", "84-86", "--fit", "all", "-o", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert "3 Nuklide" in printed and "Ausgleichsgerade" in printed
+    assert main(["--db", str(dbdir), "--no-overlay", "plot", "--x", "a", "--y", "z", "--z", "9-1",
+                 "-o", str(out)]) == 2
+    assert main(["--db", str(dbdir), "--no-overlay", "plot", "--x", "a", "--y", "z", "--decay", "quatsch",
+                 "-o", str(out)]) == 2
+
+
 # --- Zeichnen ------------------------------------------------------------------------------------
 @pytest.fixture()
 def mpl():
@@ -104,6 +210,13 @@ def test_presets_render(db, mpl, key, tmp_path):
     d = collect(db, PRESETS[key].spec)
     p = mpl.save_figure(d, tmp_path / f"{key}.png", size=(5, 4), dpi=50)
     assert p.stat().st_size > 1000                               # auch „keine Daten“ ergibt ein Bild
+
+
+def test_render_groups_and_fits(db, mpl, tmp_path):
+    for color in (None, "decay"):
+        spec = PlotSpec("z", "half_life_s", color, logy=True, connect="a", fit="all")
+        p = mpl.save_figure(collect(db, spec), tmp_path / f"g{color}.png", size=(5, 4), dpi=50)
+        assert p.stat().st_size > 1000
 
 
 def test_highlight_and_nearest(db, mpl):
@@ -226,6 +339,24 @@ def test_scroll_zooms_and_drag_pans(tab):
     assert ax.get_xlim()[0] < xz[0] and not got                       # verschoben, kein Klick
     tab.toolbar.home()
     assert ax.get_xlim() == pytest.approx(x0)
+
+
+def test_plot_tab_filters(tab):
+    tab.select_preset("geiger_nuttall")
+    s = tab.spec()
+    assert (s.decay, s.parity, s.z_range, s.connect, s.fit) == ("α", "gg", (52, None), "z", "groups")
+    assert tab.ranges["z"].text() == "52–"
+    tab.x.setCurrentIndex(tab.x.findData("a"))
+    tab.y.setCurrentIndex(tab.y.findData("half_life_s"))
+    tab.parity.setCurrentIndex(tab.parity.findData(None))
+    tab.ranges["z"].setText("84-86")
+    tab.ranges["z"].editingFinished.emit()
+    assert set(tab.data.names) == {"Po-218", "Rn-222", "At-218"}
+    tab.fit.setCurrentIndex(tab.fit.findData("all"))
+    assert len(tab.data.fits) == 1 and "Ausgleichsgerade" in tab.info.text()
+    tab.ranges["z"].setText("quatsch")
+    tab.ranges["z"].editingFinished.emit()
+    assert "b00020" in tab.ranges["z"].styleSheet() and tab.spec().z_range is None
 
 
 def test_empty_quantity_hint(tab):

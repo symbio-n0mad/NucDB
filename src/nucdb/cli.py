@@ -148,7 +148,8 @@ def cmd_chain(args) -> int:
 
 
 def cmd_plot(args) -> int:
-    from .plotting import PRESETS, STATES, PlotSpec, collect, fields, write_table
+    from .plotting import CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, PRESETS, STATES, PlotSpec, collect, fields, \
+        parse_range, write_table
     db = _open(args)
     if args.list:
         print("Vorlagen:")
@@ -158,6 +159,10 @@ def cmd_plot(args) -> int:
         for f in fields(db).values():
             print(f"  {f.key:32s} {f.title}" + ("  [Kategorie, nur --color]" if f.categorical else ""))
         print("Zustände (--states): " + ", ".join(STATES))
+        print("Zerfallsart (--decay): " + ", ".join(DECAY_FILTERS) + "  (auch alpha, b-, b+, ec, sf)")
+        print("Gerade/ungerade (--parity): " + ", ".join(f"{k} = {v}" for k, v in EVEN_ODD.items()))
+        print("Verbinden (--connect): " + ", ".join(f"{k} = {v}" for k, v in CONNECT.items()))
+        print("Ausgleichsgerade (--fit): " + ", ".join(f"{k} = {v}" for k, v in FITS.items()))
         return 0
     if not args.output:
         print("Fehler: Zieldatei fehlt (-o bild.png oder -o daten.csv)", file=sys.stderr)
@@ -180,13 +185,25 @@ def cmd_plot(args) -> int:
             kw[k] = True
     if args.stable is not None:
         kw["stable"] = {"ja": True, "yes": True, "nein": False, "no": False}[args.stable]
+    try:
+        if args.decay is not None:
+            kw["decay"] = _DECAY_ALIASES.get(args.decay.lower(), args.decay) if args.decay not in ("", "none") else None
+        for k in ("parity", "connect", "fit"):
+            if getattr(args, k) is not None:
+                kw[k] = None if getattr(args, k) in ("", "none") else getattr(args, k)
+        for k in ("z", "n", "a"):
+            if getattr(args, f"{k}_range") is not None:
+                kw[f"{k}_range"] = parse_range(getattr(args, f"{k}_range"))
+    except ValueError as e:
+        print(f"Fehler: {e}", file=sys.stderr)
+        return 2
     if args.title is not None:
         kw["title"] = args.title
     elif kw:
         kw["title"] = ""
     try:
         data = collect(db, spec.with_(**kw))
-    except KeyError as e:
+    except (KeyError, ValueError) as e:
         print(f"Fehler: {e.args[0]}", file=sys.stderr)
         return 2
     out = args.output
@@ -202,7 +219,13 @@ def cmd_plot(args) -> int:
             return 2
         save_figure(data, out, size=(args.width, args.height), dpi=args.dpi)
     print(f"{out}: {len(data)} Nuklide" + (f" ({data.skipped} ohne Wert ausgelassen)" if data.skipped else ""))
+    for f in data.fits:
+        print(f"Ausgleichsgerade{' ' + f.label if f.label else ''}: {f.formula()}")
     return 0
+
+
+_DECAY_ALIASES = {"a": "α", "alpha": "α", "b-": "β⁻", "beta-": "β⁻", "b+": "β⁺/EC", "beta+": "β⁺/EC",
+                  "ec": "β⁺/EC", "b+/ec": "β⁺/EC", "sf": "SF", "it": "IT", "other": "andere"}
 
 
 def cmd_convert(args) -> int:
@@ -333,6 +356,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--logy", action="store_true")
     s.add_argument("--logc", action="store_true", help="logarithmische Farbskala")
     s.add_argument("--magic", action="store_true", help="magische Zahlen einzeichnen")
+    s.add_argument("--decay", help="nur Nuklide mit dieser Zerfallsart: alpha, b-, b+, sf, p, n, it, andere")
+    s.add_argument("--parity", choices=("gg", "gu", "ug", "uu", "none"), help="gerade/ungerade (Z, N)")
+    s.add_argument("--z", dest="z_range", metavar="BEREICH", help="Bereich für Z, z. B. 82-92, 82-, -20")
+    s.add_argument("--n", dest="n_range", metavar="BEREICH", help="Bereich für N")
+    s.add_argument("--a", dest="a_range", metavar="BEREICH", help="Bereich für A")
+    s.add_argument("--connect", choices=("z", "n", "a", "none"), help="Linien: Isotope (z), Isotone (n), Isobare (a)")
+    s.add_argument("--fit", choices=("all", "groups", "none"), help="Ausgleichsgerade über alle Punkte oder je Gruppe")
     s.add_argument("--title")
     s.add_argument("--width", type=float, default=11, help="Bildbreite in Zoll")
     s.add_argument("--height", type=float, default=7, help="Bildhöhe in Zoll")

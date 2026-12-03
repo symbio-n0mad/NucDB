@@ -102,11 +102,52 @@ folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuk
 | `halflife` | Halbwertszeit gegen A (nur radioaktive) |
 | `abundance` | natürliche Isotopenhäufigkeit gegen A |
 | `sigma` | thermischer Einfangquerschnitt gegen A (ENDF/B-VIII.1, 553 Nuklide, siehe unten) |
+| `sigma_n` | Einfangquerschnitt gegen N, eingefärbt nach gerade/ungerade, mit magischen Zahlen |
+| `geiger_nuttall` | partielle α-Halbwertszeit gegen 1/√Qα, gerade-gerade Kerne ab Z = 52, Linie und Ausgleichsgerade je Element |
+| `geiger_nuttall_z` | partielle α-Halbwertszeit gegen Z/√Qα, alle α-Strahler ab Z = 52, eine Ausgleichsgerade |
+| `q_alpha` | Qα gegen A, Linien je Element |
+| `halflife_nz` | Halbwertszeit gegen Neutronenüberschuss N − Z (nur radioaktive) |
+| `s2n` | Zwei-Neutronen-Separationsenergie S₂ₙ gegen N, Linien je Element (Schalenabschlüsse) |
 
 **Freie Wahl:** Jede Zahlengröße der Datenbank lässt sich auf X, Y oder als Farbe legen (Z, N, A,
 N − Z, N/Z, B/A, Massenexzess, T½, spezifische Aktivität, Q-Werte, Masse, Häufigkeit …), dazu die Hauptzerfallsart als
 Farbe. Auswahl: Grundzustände, alle Zustände oder nur Isomere; alle, nur stabile oder nur
-radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet.
+radioaktive Nuklide. Werte aus der Ergänzungsdatenbank werden mitgeplottet. Ob eine Auftragung
+sinnvoll ist, entscheidet der Benutzer: Jede Kombination ist erlaubt.
+
+**Abgeleitete Größen** (zusätzlich zu den Werten der Datenbank):
+
+| Größe | Bedeutung |
+|---|---|
+| `z_minus_n` | Protonenüberschuss Z − N (Gegenstück zu `n_minus_z`) |
+| `even_odd` | Klasse gerade/ungerade: gg, gu, ug, uu (erster Buchstabe Z, zweiter N), nur als Farbe |
+| `lg_half_life`, `decay_constant` | lg(T½/s) und Zerfallskonstante λ = ln 2 / T½ |
+| `branch_alpha`, `branch_beta_minus`, `branch_beta_plus`, `branch_sf` | Anteil der Zerfallsart in % (Teilzweige wie β⁻n zählen zu β⁻) |
+| `half_life_alpha_s`, `…_beta_minus_s`, `…_beta_plus_s`, `…_sf_s` | partielle Halbwertszeit T½ / Anteil |
+| `q_alpha_mev`, `inv_sqrt_q_alpha`, `z_over_sqrt_q_alpha` | Qα in MeV, 1/√Qα und Z/√Qα (nur Qα > 0) |
+| `s_n_mev`, `s_2n_mev`, `s_p_mev`, `s_2p_mev` | Separationsenergien aus den Massenexzessen (Nachbar im Grundzustand, Δₙ und Δ(¹H) nach AME2020) |
+
+Fehlt ein Anteil (bei manchen α-Strahlern ist das Verzweigungsverhältnis unbekannt), fehlt auch die
+partielle Halbwertszeit; der Punkt wird ausgelassen und mitgezählt. Qα steht für fast alle Nuklide in
+der Datenbank, auch für solche ohne α-Zerfall: Für Geiger-Nuttall daher nach Zerfallsart filtern.
+
+**Filter:** Zerfallsart (das Nuklid zerfällt *auch* so, unabhängig vom Anteil), gerade/ungerade und
+Bereiche für Z, N und A (`82-92`, `82-` ab 82, `-20` bis 20, `50`). Ein unlesbarer Bereich wird rot
+markiert und ignoriert.
+
+**Verbinden:** Linien zwischen Isotopen (gleiches Z), Isotonen (gleiches N) oder Isobaren (gleiches
+A), nach X sortiert und am rechten Ende beschriftet. Ohne Farbgröße bekommt jede Gruppe eine eigene
+Farbe.
+
+**Ausgleichsgerade:** kleinste Quadrate in den geplotteten Koordinaten, bei logarithmischer Achse also
+über lg x bzw. lg y. „Über alle Punkte“ zeigt Formel und R² im Bild, „je Gruppe“ eine Gerade je
+verbundener Gruppe ab drei Punkten. Die Geraden stehen auch im Kopf der `.dat`-Datei und in der
+Ausgabe von `nucdb plot`.
+
+```
+nucdb plot --x inv_sqrt_q_alpha --y half_life_alpha_s --logy --decay alpha --z 84 --fit all -o po.dat
+nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
+```
 
 - **Hauptzerfallsart** = Zweig mit dem größten Verzweigungsverhältnis; verzögerte Emission zählt
   zur Mutterart (β⁻n → β⁻, β⁺p → β⁺/EC).

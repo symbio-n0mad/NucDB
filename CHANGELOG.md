@@ -3,6 +3,16 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+- **Plots erweitert:** abgeleitete Größen Z − N, gerade/ungerade (gg/gu/ug/uu), λ, lg T½, Anteil
+  und partielle Halbwertszeit je Zerfallsart (α, β⁻, β⁺/EC, SF), Qα in MeV, 1/√Qα, Z/√Qα,
+  Separationsenergien Sₙ, S₂ₙ, Sₚ, S₂ₚ (aus den Massenexzessen). Filter nach Zerfallsart,
+  gerade/ungerade und Bereichen für Z, N, A; Linien je Isotop/Isoton/Isobar; Ausgleichsgerade über alle
+  Punkte oder je Gruppe (mit R²). Neue Vorlagen `geiger_nuttall`, `geiger_nuttall_z`, `q_alpha`,
+  `halflife_nz`, `s2n`, `sigma_n`. CLI: `nucdb plot --decay --parity --z --n --a --connect --fit`.
+  Spezifikation unverändert.
+
 ## 1.4.0 – 2026-12-01
 
 Spezifikation **1.3** (MINOR, voll kompatibel zu 1.2), Datenstand 2026.12.0.

@@ -12,11 +12,12 @@ from pathlib import Path
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton,
-                               QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
-from ..plotting import PRESETS, STATES, PlotData, PlotSpec, collect, fields, write_table
+from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
+                        format_range, parse_range, write_table)
 from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
 from .nuclide_panel import NuclidePanel
 
@@ -24,6 +25,7 @@ CUSTOM = "__custom__"
 STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", False)]
 ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
 DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
+ERROR_STYLE = "QLineEdit { border: 1px solid #b00020; }"
 HINT = "Klick: Daten des Nuklids · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
 
 
@@ -80,6 +82,50 @@ class PlotTab(QWidget):
         row2.addWidget(self.magic)
         self._fill_fields()
 
+        row_f = QHBoxLayout()
+        lay.addLayout(row_f)
+        row_f.addWidget(QLabel("Zerfallsart:"))
+        self.decay = QComboBox()
+        self.decay.addItem("alle", None)
+        for k in DECAY_FILTERS:
+            self.decay.addItem(k, k)
+        self.decay.setToolTip("Nur Nuklide, die (auch) so zerfallen – unabhängig vom Anteil")
+        row_f.addWidget(self.decay)
+        row_f.addWidget(QLabel("Gerade/ungerade:"))
+        self.parity = QComboBox()
+        self.parity.addItem("alle", None)
+        for k, label in EVEN_ODD.items():
+            self.parity.addItem(f"{k} ({label})", k)
+        row_f.addWidget(self.parity)
+        self.ranges: dict[str, QLineEdit] = {}
+        for key in ("z", "n", "a"):
+            row_f.addWidget(QLabel(f"{key.upper()}:"))
+            e = QLineEdit()
+            e.setPlaceholderText("von-bis")
+            e.setToolTip(f"Bereich für {key.upper()}, z. B. 82-92, 82- (ab 82), -20 (bis 20) oder 50")
+            e.setMaximumWidth(80)
+            e.editingFinished.connect(self._control_changed)
+            self.ranges[key] = e
+            row_f.addWidget(e)
+        row_f.addSpacing(12)
+        row_f.addWidget(QLabel("Verbinden:"))
+        self.connect = QComboBox()
+        self.connect.addItem("nicht", None)
+        for k, label in CONNECT.items():
+            self.connect.addItem(label, k)
+        self.connect.setToolTip("Linien zwischen Nukliden mit gleichem Z, N oder A (nach X sortiert); ohne "
+                                "Farbgröße bekommt jede Gruppe eine eigene Farbe")
+        row_f.addWidget(self.connect)
+        row_f.addWidget(QLabel("Ausgleichsgerade:"))
+        self.fit = QComboBox()
+        self.fit.addItem("keine", None)
+        for k, label in FITS.items():
+            self.fit.addItem(label, k)
+        self.fit.setToolTip("Gerade nach kleinsten Quadraten in den geplotteten Koordinaten (bei log. Achse "
+                            "über lg); „je Gruppe“ braucht „Verbinden“ und mindestens drei Punkte je Gruppe")
+        row_f.addWidget(self.fit)
+        row_f.addStretch(1)
+
         self.figure = Figure(figsize=(9, 6))
         self.canvas = FigureCanvasQTAgg(self.figure)
         self.toolbar = NavigationToolbar2QT(self.canvas, self)
@@ -112,7 +158,8 @@ class PlotTab(QWidget):
         self.preset.currentIndexChanged.connect(self._preset_changed)
         for combo, log in ((self.x, self.logx), (self.y, self.logy), (self.color, self.logc)):
             combo.currentIndexChanged.connect(lambda _i, c=combo, lg=log: self._field_changed(c, lg))
-        for w in (self.kind, self.states, self.stable, self.x, self.y, self.color):
+        for w in (self.kind, self.states, self.stable, self.x, self.y, self.color, self.decay, self.parity,
+                  self.connect, self.fit):
             w.currentIndexChanged.connect(self._control_changed)
         for w in (self.logx, self.logy, self.logc, self.magic):
             w.toggled.connect(self._control_changed)
@@ -143,10 +190,14 @@ class PlotTab(QWidget):
         self._updating = True
         try:
             for combo, val in ((self.x, spec.x), (self.y, spec.y), (self.color, spec.color), (self.kind, spec.kind),
-                               (self.states, spec.states), (self.stable, spec.stable)):
+                               (self.states, spec.states), (self.stable, spec.stable), (self.decay, spec.decay),
+                               (self.parity, spec.parity), (self.connect, spec.connect), (self.fit, spec.fit)):
                 i = combo.findData(val)
                 if i >= 0:
                     combo.setCurrentIndex(i)
+            for key, r in (("z", spec.z_range), ("n", spec.n_range), ("a", spec.a_range)):
+                self.ranges[key].setText(format_range(r))
+                self.ranges[key].setStyleSheet("")
             self.logx.setChecked(spec.logx)
             self.logy.setChecked(spec.logy)
             self.logc.setChecked(spec.logc)
@@ -156,11 +207,26 @@ class PlotTab(QWidget):
         self._title = spec.title
         self.invalidate()
 
+    def _range(self, key: str):
+        """Bereich aus dem Eingabefeld; unlesbar: rot markiert und ignoriert."""
+        e = self.ranges[key]
+        try:
+            r = parse_range(e.text())
+        except ValueError as err:
+            e.setStyleSheet(ERROR_STYLE)
+            e.setToolTip(str(err))
+            return None
+        e.setStyleSheet("")
+        return r
+
     def spec(self) -> PlotSpec:
         return PlotSpec(x=self.x.currentData(), y=self.y.currentData(), color=self.color.currentData(),
                         kind=self.kind.currentData(), logx=self.logx.isChecked(), logy=self.logy.isChecked(),
                         logc=self.logc.isChecked(), states=self.states.currentData(),
-                        stable=self.stable.currentData(), magic=self.magic.isChecked(), title=self._title)
+                        stable=self.stable.currentData(), magic=self.magic.isChecked(), title=self._title,
+                        decay=self.decay.currentData(), parity=self.parity.currentData(),
+                        z_range=self._range("z"), n_range=self._range("n"), a_range=self._range("a"),
+                        connect=self.connect.currentData(), fit=self.fit.currentData())
 
     def select_preset(self, key: str) -> None:
         i = self.preset.findData(key)
@@ -243,9 +309,24 @@ class PlotTab(QWidget):
         txt = f"{len(d)} Nuklide"
         if d.skipped:
             txt += f", {d.skipped} ohne Wert ausgelassen"
+        txt += self._fit_summary()
         if d.sources:
             txt += f" · Quellen: {', '.join(d.sources)}"
         self.info.setText(txt + " · " + HINT)
+
+    def _fit_summary(self) -> str:
+        d = self.data
+        if not d.spec.fit or d.spec.kind != "scatter":
+            return ""
+        if not d.fits:
+            return " · Ausgleichsgerade: zu wenige Punkte"
+        if len(d.fits) == 1 and not d.fits[0].label:
+            return " · Ausgleichsgerade: " + d.fits[0].formula()
+        r2 = [f.r2 for f in d.fits if f.r2 is not None]
+        txt = f" · {len(d.fits)} Ausgleichsgeraden (Gruppen ab 3 Punkten)"
+        if r2:
+            txt += f", R² {min(r2):.3f} … {max(r2):.3f}"
+        return txt
 
     def _has_values(self, quantity: str) -> bool:
         return any(n.value(quantity) is not None for n in self.db.nuclides())

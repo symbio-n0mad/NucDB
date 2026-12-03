@@ -15,6 +15,9 @@ ATOMIC_MASS_UNIT_KEV = 931_494.10242
 ATOMIC_MASS_UNIT_KG = 1.66053906660e-27
 #: Avogadro-Konstante in 1/mol (exakt seit der SI-Neudefinition 2019)
 AVOGADRO = 6.02214076e23
+#: Massenexzess des Neutrons und des ¹H-Atoms in keV (AME2020), für Separationsenergien
+NEUTRON_MASS_EXCESS_KEV = 8071.31806
+HYDROGEN_MASS_EXCESS_KEV = 7288.971064
 #: Molare Massenkonstante M_u = m_u · N_A in g/mol (CODATA 2018: 0.999 999 999 65(30) g/mol).
 #: Die Molmasse in g/mol ist also bis auf 3,5 · 10⁻¹⁰ (relativ) gleich der Atommasse in u.
 MOLAR_MASS_CONSTANT_G = ATOMIC_MASS_UNIT_KG * 1e3 * AVOGADRO

@@ -298,6 +298,15 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    bibliothek (frei weitergebbar), Quelle `ENDF-B-VIII.1`, bevorzugt vor PGAA. Resonanzintegrale
    (`resonance_integral_b`) noch offen: bräuchten die Rekonstruktion über den ganzen Energiebereich
    inkl. unaufgelöster Resonanzen.
+   **Etappe 6c – Plots erweitert, Teil A (2026-12-03):** abgeleitete Größen (Z − N, gerade/ungerade,
+   λ, lg T½, Anteil und partielle Halbwertszeit je Zerfallsart α/β⁻/β⁺/EC/SF, Qα in MeV, 1/√Qα, Z/√Qα,
+   Separationsenergien Sₙ, S₂ₙ, Sₚ, S₂ₚ aus den Massenexzessen), Filter (Zerfallsart, gerade/ungerade,
+   Bereiche für Z/N/A), Linien je Isotop/Isoton/Isobar, Ausgleichsgerade (gesamt oder je Gruppe, in den
+   geplotteten Koordinaten), Vorlagen Geiger-Nuttall (1/√Qα je Element, Z/√Qα), Qα, T½ gegen N − Z,
+   S₂ₙ gegen N, σ gegen N. Spezifikation unverändert.
+   Noch offen: **Teil B** eigene Formelgrößen (sicherer Ausdrucksparser, gespeichert in den
+   Benutzereinstellungen, auch im CLI), eigene Vorlagen, gruppierte und durchsuchbare Größenauswahl;
+   **Teil C** Histogramm, Kategorien als Achse.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
    - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
      `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,

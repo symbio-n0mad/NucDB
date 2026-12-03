@@ -17,8 +17,11 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Callable
 
+from .. import elements
 from ..db import NucDB
 from ..models import Nuclide
+from ..names import canonical_name
+from ..physics import HYDROGEN_MASS_EXCESS_KEV, NEUTRON_MASS_EXCESS_KEV
 
 #: Magische Zahlen (abgeschlossene Schalen) für Hilfslinien in der Nuklidkarte
 MAGIC_NUMBERS = (2, 8, 20, 28, 50, 82, 126)
@@ -73,6 +76,68 @@ def main_decay(db: NucDB, n: Nuclide) -> str:
     return decay_category(max(modes, key=lambda d: d.branching or 0.0).mode)
 
 
+def has_decay(db: NucDB, n: Nuclide, category: str) -> bool:
+    """Hat das Nuklid eine Zerfallsart der Kategorie (auch mit unbekanntem Anteil)?"""
+    return any(not m.informational and decay_category(m.mode) == category for m in db.decay_modes(n.name))
+
+
+def decay_share(db: NucDB, n: Nuclide, category: str) -> float | None:
+    """Anteil (0–1) der Zerfälle in der Kategorie, z. B. α. Summe der wirksamen Verzweigungen, damit
+    Teilzweige (β⁻n neben β⁻) nicht doppelt zählen. ``None``: stabil, keine Zerfallsdaten oder Anteil
+    unbekannt; 0: zerfällt nur anders."""
+    if n.stable:
+        return None
+    modes = [m for m in db.decay_modes(n.name) if not m.informational]
+    if not modes:
+        return None
+    total, unknown = 0.0, False
+    for m in modes:
+        if decay_category(m.mode) != category:
+            continue
+        b = m.effective_branching if m.effective_branching is not None else m.branching
+        if b is None:
+            unknown = True
+        else:
+            total += b
+    return None if unknown and total == 0 else total
+
+
+#: Klassen gerade/ungerade (erster Buchstabe Z, zweiter N), Reihenfolge der Legende
+EVEN_ODD = {"gg": "Z gerade, N gerade", "gu": "Z gerade, N ungerade", "ug": "Z ungerade, N gerade",
+            "uu": "Z ungerade, N ungerade"}
+
+
+def even_odd(n: Nuclide) -> str:
+    return ("g" if n.z % 2 == 0 else "u") + ("g" if n.n % 2 == 0 else "u")
+
+
+def _mass_excess(db: NucDB, z: int, a: int) -> float | None:
+    """Massenexzess (keV) des Grundzustands (Z, A); Neutron als Konstante."""
+    if z < 0 or a < 1 or a < z:
+        return None
+    if (z, a) == (0, 1):
+        return NEUTRON_MASS_EXCESS_KEV
+    if z == 0 or z > elements.MAX_Z:
+        return None
+    name = canonical_name(z, a)
+    if not db.has_nuclide(name):
+        return None
+    v = db.nuclide(name).value("mass_excess_kev")
+    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
+
+
+def separation_energy(db: NucDB, n: Nuclide, dz: int, dn: int) -> float | None:
+    """Separationsenergie in keV für das Abtrennen von ``dz`` Protonen und ``dn`` Neutronen, aus den
+    Massenexzessen: S = Δ(Rest) + dz·Δ(¹H) + dn·Δ(n) − Δ(Nuklid)."""
+    own = n.value("mass_excess_kev")
+    if isinstance(own, bool) or not isinstance(own, (int, float)):
+        return None
+    rest = _mass_excess(db, n.z - dz, n.a - dz - dn)
+    if rest is None:
+        return None
+    return rest + dz * HYDROGEN_MASS_EXCESS_KEV + dn * NEUTRON_MASS_EXCESS_KEV - own
+
+
 # ----------------------------------------------------------------------------------------------
 # Spalten (Größen, die sich auf eine Achse oder als Farbe legen lassen)
 # ----------------------------------------------------------------------------------------------
@@ -87,6 +152,7 @@ class Field:
     integer: bool = False
     quantity: str | None = None
     log: bool = False              # logarithmische Achse empfohlen
+    uses_decay: bool = False       # beruht auf Zerfallsarten (deren Quellen nennen)
 
     @property
     def title(self) -> str:
@@ -108,17 +174,94 @@ def _half_life(_db: NucDB, n: Nuclide) -> float | None:
     return t if isinstance(t, (int, float)) else None
 
 
+def _share(category: str) -> Callable[[NucDB, Nuclide], Any]:
+    def get(db: NucDB, n: Nuclide) -> Any:
+        b = decay_share(db, n, category)
+        return None if b is None else 100.0 * b
+    return get
+
+
+def _partial_half_life(category: str) -> Callable[[NucDB, Nuclide], Any]:
+    """T½ / Anteil: Halbwertszeit, die das Nuklid hätte, wenn es nur so zerfiele."""
+    def get(db: NucDB, n: Nuclide) -> Any:
+        t = _half_life(db, n)
+        b = decay_share(db, n, category) if t is not None else None
+        return t / b if b else None
+    return get
+
+
+def _q_alpha_mev(n: Nuclide) -> float | None:
+    q = n.value("q_alpha_kev")
+    if isinstance(q, bool) or not isinstance(q, (int, float)) or q <= 0:
+        return None
+    return q / 1000.0
+
+
+def _separation(dz: int, dn: int) -> Callable[[NucDB, Nuclide], Any]:
+    def get(db: NucDB, n: Nuclide) -> Any:
+        s = separation_energy(db, n, dz, dn)
+        return None if s is None else s / 1000.0
+    return get
+
+
+def _lg_half_life(db: NucDB, n: Nuclide) -> float | None:
+    t = _half_life(db, n)
+    return math.log10(t) if t and t > 0 else None
+
+
+def _decay_constant(db: NucDB, n: Nuclide) -> float | None:
+    t = _half_life(db, n)
+    return math.log(2) / t if t and t > 0 else None
+
+
+def _inv_sqrt_q_alpha(_db: NucDB, n: Nuclide) -> float | None:
+    q = _q_alpha_mev(n)
+    return q ** -0.5 if q else None
+
+
+def _z_over_sqrt_q_alpha(_db: NucDB, n: Nuclide) -> float | None:
+    q = _q_alpha_mev(n)
+    return n.z * q ** -0.5 if q else None
+
+
+_SQRT_MEV = "MeV⁻¹ᐟ²"
+
 _BUILTIN: list[Field] = [
     Field("z", "Protonenzahl Z", lambda _d, n: n.z, integer=True),
     Field("n", "Neutronenzahl N", lambda _d, n: n.n, integer=True),
     Field("a", "Massenzahl A", lambda _d, n: n.a, integer=True),
     Field("n_minus_z", "Neutronenüberschuss N − Z", lambda _d, n: n.n - n.z, integer=True),
+    Field("z_minus_n", "Protonenüberschuss Z − N", lambda _d, n: n.z - n.n, integer=True),
     Field("n_over_z", "N/Z", lambda _d, n: n.n / n.z if n.z else None),
     Field("isomer", "Isomerzustand", lambda _d, n: n.isomer, integer=True),
+    Field("even_odd", "Gerade/ungerade (Z, N)", lambda _d, n: even_odd(n), categorical=True),
     Field("b_a_mev", "Bindungsenergie pro Nukleon B/A", _scaled("binding_energy_per_nucleon_kev", 1000.0), "MeV",
           quantity="binding_energy_per_nucleon_kev"),
     Field("mass_excess_mev", "Massenexzess", _scaled("mass_excess_kev", 1000.0), "MeV", quantity="mass_excess_kev"),
     Field("half_life_s", "Halbwertszeit", _half_life, "s", quantity="half_life_s", log=True),
+    Field("lg_half_life", "lg(T½/s)", _lg_half_life, quantity="half_life_s"),
+    Field("decay_constant", "Zerfallskonstante λ", _decay_constant, "1/s", quantity="half_life_s", log=True),
+    Field("branch_alpha", "α-Anteil", _share("α"), "%", uses_decay=True),
+    Field("branch_beta_minus", "β⁻-Anteil", _share("β⁻"), "%", uses_decay=True),
+    Field("branch_beta_plus", "β⁺/EC-Anteil", _share("β⁺/EC"), "%", uses_decay=True),
+    Field("branch_sf", "SF-Anteil (Spontanspaltung)", _share("SF"), "%", uses_decay=True),
+    Field("half_life_alpha_s", "Partielle Halbwertszeit α", _partial_half_life("α"), "s",
+          quantity="half_life_s", log=True, uses_decay=True),
+    Field("half_life_beta_minus_s", "Partielle Halbwertszeit β⁻", _partial_half_life("β⁻"), "s",
+          quantity="half_life_s", log=True, uses_decay=True),
+    Field("half_life_beta_plus_s", "Partielle Halbwertszeit β⁺/EC", _partial_half_life("β⁺/EC"), "s",
+          quantity="half_life_s", log=True, uses_decay=True),
+    Field("half_life_sf_s", "Partielle Halbwertszeit SF", _partial_half_life("SF"), "s",
+          quantity="half_life_s", log=True, uses_decay=True),
+    Field("q_alpha_mev", "Q-Wert α (nur Qα > 0)", lambda _d, n: _q_alpha_mev(n), "MeV", quantity="q_alpha_kev"),
+    Field("inv_sqrt_q_alpha", "1/√Qα", _inv_sqrt_q_alpha, _SQRT_MEV, quantity="q_alpha_kev"),
+    Field("z_over_sqrt_q_alpha", "Z/√Qα", _z_over_sqrt_q_alpha, _SQRT_MEV, quantity="q_alpha_kev"),
+    Field("s_n_mev", "Neutronen-Separationsenergie Sₙ", _separation(0, 1), "MeV", quantity="mass_excess_kev"),
+    Field("s_2n_mev", "Zwei-Neutronen-Separationsenergie S₂ₙ", _separation(0, 2), "MeV",
+          quantity="mass_excess_kev"),
+    Field("s_p_mev", "Protonen-Separationsenergie Sₚ", _separation(1, 0), "MeV", quantity="mass_excess_kev"),
+    Field("s_2p_mev", "Zwei-Protonen-Separationsenergie S₂ₚ", _separation(2, 0), "MeV",
+          quantity="mass_excess_kev"),
     # stabile Nuklide (0 Bq/g) ohne Zahl, damit die logarithmische Achse funktioniert
     Field("specific_activity", "Spezifische Aktivität (reines Nuklid)",
           lambda _d, n: n.specific_activity() or None, "Bq/g", quantity="half_life_s", log=True),
@@ -142,6 +285,55 @@ def fields(db: NucDB) -> dict[str, Field]:
 # Plotbeschreibung und Presets
 # ----------------------------------------------------------------------------------------------
 STATES = {"ground": "nur Grundzustände", "all": "alle Zustände", "isomers": "nur Isomere"}
+#: Filter "hat Zerfallsart" (Kategorien wie bei der Einfärbung)
+DECAY_FILTERS = [k for k in DECAY_CATEGORIES if k not in ("stabil", "unbekannt")]
+#: Linien zwischen Nukliden mit gleichem Z, N oder A
+CONNECT = {"z": "Isotope (gleiches Z)", "n": "Isotone (gleiches N)", "a": "Isobare (gleiches A)"}
+#: Ausgleichsgerade über alle Punkte oder je Gruppe (Gruppen wie bei ``connect``)
+FITS = {"all": "über alle Punkte", "groups": "je Gruppe"}
+
+Range = tuple[int | None, int | None]
+
+
+def parse_range(text: str | None) -> Range | None:
+    """Bereich aus Text: ``82``, ``82-92`` (auch – oder ..), ``82-`` (ab 82), ``-92`` (bis 92); leer: ``None``."""
+    t = (text or "").strip().replace("–", "-").replace("..", "-").replace(" ", "")
+    if not t:
+        return None
+    try:
+        if "-" not in t:
+            v = int(t)
+            return (v, v)
+        lo, hi = t.split("-", 1)
+        r = (int(lo) if lo else None, int(hi) if hi else None)
+    except ValueError:
+        raise ValueError(f"Bereich nicht lesbar: {text!r} (z. B. 82-92, 82-, -92)") from None
+    if r[0] is not None and r[1] is not None and r[0] > r[1]:
+        raise ValueError(f"Bereich verkehrt herum: {text!r}")
+    return r
+
+
+def format_range(r: Range | None) -> str:
+    if r is None:
+        return ""
+    lo, hi = r
+    if lo is not None and lo == hi:
+        return str(lo)
+    return f"{'' if lo is None else lo}–{'' if hi is None else hi}"
+
+
+def _in_range(v: int, r: Range | None) -> bool:
+    return r is None or ((r[0] is None or v >= r[0]) and (r[1] is None or v <= r[1]))
+
+
+def group_key(n: Nuclide, connect: str) -> int:
+    return {"z": n.z, "n": n.n, "a": n.a}[connect]
+
+
+def group_label(key: int, connect: str) -> str:
+    if connect == "z":
+        return elements.symbol(key) if 0 < key <= elements.MAX_Z else f"Z = {key}"
+    return f"{connect.upper()} = {key}"
 
 
 @dataclass(frozen=True)
@@ -160,6 +352,27 @@ class PlotSpec:
     stable: bool | None = None
     magic: bool = False
     title: str = ""
+    decay: str | None = None           # nur Nuklide mit dieser Zerfallsart (DECAY_FILTERS)
+    parity: str | None = None          # nur diese Klasse gerade/ungerade (EVEN_ODD)
+    z_range: Range | None = None
+    n_range: Range | None = None
+    a_range: Range | None = None
+    connect: str | None = None         # Linien je Gruppe (CONNECT)
+    fit: str | None = None             # Ausgleichsgerade (FITS), in den geplotteten Koordinaten
+
+    def selection(self) -> str:
+        """Auswahl als Text (Bildvermerk, Kopf der Datendatei)."""
+        parts = [STATES.get(self.states, self.states)]
+        if self.stable is not None:
+            parts.append("nur stabile" if self.stable else "nur radioaktive")
+        if self.decay:
+            parts.append(f"Zerfallsart {self.decay}")
+        if self.parity:
+            parts.append(self.parity)
+        for key, r in (("Z", self.z_range), ("N", self.n_range), ("A", self.a_range)):
+            if r is not None:
+                parts.append(f"{key} {format_range(r)}")
+        return ", ".join(parts)
 
     def with_(self, **kw) -> "PlotSpec":
         return replace(self, **kw)
@@ -188,6 +401,23 @@ PRESETS: dict[str, Preset] = {p.key: p for p in [
            PlotSpec("a", "abundance_percent", "z", title="Natürliche Isotopenhäufigkeit")),
     Preset("sigma", "Einfangquerschnitt σ gegen A",
            PlotSpec("a", "sigma_capture_b", "z", logy=True, title="Thermischer Neutroneneinfangquerschnitt")),
+    Preset("sigma_n", "Einfangquerschnitt σ gegen N (gerade/ungerade)",
+           PlotSpec("n", "sigma_capture_b", "even_odd", logy=True, magic=True,
+                    title="Thermischer Neutroneneinfangquerschnitt gegen N")),
+    Preset("geiger_nuttall", "Geiger-Nuttall: T½(α) gegen 1/√Qα je Element (gg-Kerne)",
+           PlotSpec("inv_sqrt_q_alpha", "half_life_alpha_s", logy=True, decay="α", parity="gg",
+                    z_range=(52, None), connect="z", fit="groups",
+                    title="Geiger-Nuttall-Regel (gerade-gerade α-Strahler, Z ≥ 52)")),
+    Preset("geiger_nuttall_z", "Geiger-Nuttall mit Z/√Qα (alle α-Strahler)",
+           PlotSpec("z_over_sqrt_q_alpha", "half_life_alpha_s", "even_odd", logy=True, decay="α",
+                    z_range=(52, None), fit="all", title="Partielle α-Halbwertszeit gegen Z/√Qα (Z ≥ 52)")),
+    Preset("q_alpha", "Qα gegen A je Element",
+           PlotSpec("a", "q_alpha_mev", "decay", connect="z", title="Q-Wert des α-Zerfalls")),
+    Preset("halflife_nz", "Halbwertszeit gegen Neutronenüberschuss N − Z",
+           PlotSpec("n_minus_z", "half_life_s", "decay", logy=True, stable=False,
+                    title="Halbwertszeit gegen N − Z")),
+    Preset("s2n", "Zwei-Neutronen-Separationsenergie S₂ₙ gegen N",
+           PlotSpec("n", "s_2n_mev", connect="z", magic=True, title="S₂ₙ gegen N (Schalenabschlüsse)")),
 ]}
 
 
@@ -209,6 +439,7 @@ class PlotData:
     skipped: int = 0               # passende Nuklide ohne Wert (bzw. ≤ 0 bei log. Achse)
     sources: list[str] = field(default_factory=list)
     data_version: str = ""
+    fits: list["Fit"] = field(default_factory=list)
 
     def __len__(self) -> int:
         return len(self.names)
@@ -244,12 +475,26 @@ def collect(db: NucDB, spec: PlotSpec) -> PlotData:
     fx, fy, fc = fs[spec.x], fs[spec.y], fs[spec.color] if spec.color else None
     if spec.kind == "grid" and not (fx.integer and fy.integer):
         raise ValueError("Rasterdarstellung braucht ganzzahlige Achsen (z. B. N und Z)")
+    if spec.decay is not None and spec.decay not in DECAY_FILTERS:
+        raise ValueError(f"Zerfallsart muss eine von {', '.join(DECAY_FILTERS)} sein")
+    if spec.parity is not None and spec.parity not in EVEN_ODD:
+        raise ValueError(f"gerade/ungerade muss eines von {', '.join(EVEN_ODD)} sein")
+    if spec.connect is not None and spec.connect not in CONNECT:
+        raise ValueError(f"Verbinden: eines von {', '.join(CONNECT)}")
+    if spec.fit is not None and spec.fit not in FITS:
+        raise ValueError(f"Ausgleichsgerade: eines von {', '.join(FITS)}")
     data = PlotData(spec, fx, fy, fc, data_version=str(db.data_version or ""))
     used_sources: set[str] = set()
     for n in db.nuclides():
         if spec.states == "ground" and n.isomer != 0 or spec.states == "isomers" and n.isomer == 0:
             continue
         if spec.stable is not None and n.stable != spec.stable:
+            continue
+        if not (_in_range(n.z, spec.z_range) and _in_range(n.n, spec.n_range) and _in_range(n.a, spec.a_range)):
+            continue
+        if spec.parity is not None and even_odd(n) != spec.parity:
+            continue
+        if spec.decay is not None and not has_decay(db, n, spec.decay):
             continue
         x, y = _number(fx.get(db, n)), _number(fy.get(db, n))
         if x is None or y is None or (spec.logx and x <= 0) or (spec.logy and y <= 0):
@@ -273,10 +518,88 @@ def collect(db: NucDB, spec: PlotSpec) -> PlotData:
                 v = n.preferred(f.quantity)
                 if v is not None and v.source:
                     used_sources.add(v.source)
-            elif f.key == "decay" and not n.stable:
+            if (f.key == "decay" or f.uses_decay) and not n.stable:
                 used_sources.update(m.source for m in db.decay_modes(n.name) if m.source)
     data.sources = sorted(used_sources)
+    if spec.fit and spec.kind == "scatter":
+        data.fits = fit_lines(data)
     return data
+
+
+# ----------------------------------------------------------------------------------------------
+# Gruppen und Ausgleichsgeraden
+# ----------------------------------------------------------------------------------------------
+def groups(data: PlotData, connect: str | None = None) -> dict[int, list[int]]:
+    """Indizes der Punkte je Gruppe (gleiches Z, N oder A), innerhalb der Gruppe nach X sortiert."""
+    connect = connect or data.spec.connect
+    if not connect:
+        return {}
+    res: dict[int, list[int]] = {}
+    for i, n in enumerate(data.nuclides):
+        res.setdefault(group_key(n, connect), []).append(i)
+    for idx in res.values():
+        idx.sort(key=lambda i: data.x[i])
+    return dict(sorted(res.items()))
+
+
+@dataclass(frozen=True)
+class Fit:
+    """Gerade Y = slope·X + intercept in den geplotteten Koordinaten (X = lg x bei log. Achse)."""
+    label: str                     # Gruppe, leer bei "über alle Punkte"
+    slope: float
+    intercept: float
+    r2: float | None
+    n: int
+    x_min: float
+    x_max: float
+    logx: bool = False
+    logy: bool = False
+
+    def __call__(self, x: float) -> float:
+        xx = math.log10(x) if self.logx else x
+        y = self.slope * xx + self.intercept
+        return 10.0 ** y if self.logy else y
+
+    def formula(self, x: str = "x", y: str = "y") -> str:
+        xs = f"lg {x}" if self.logx else x
+        ys = f"lg {y}" if self.logy else y
+        sign = "−" if self.intercept < 0 else "+"
+        r2 = "" if self.r2 is None else f", R² = {self.r2:.4f}"
+        return f"{ys} = {self.slope:.4g}·{xs} {sign} {abs(self.intercept):.4g}{r2} ({self.n} Punkte)"
+
+
+def linear_fit(xs: list[float], ys: list[float]) -> tuple[float, float, float | None] | None:
+    """Kleinste Quadrate: (Steigung, Achsenabschnitt, R²); None bei weniger als zwei verschiedenen X."""
+    n = len(xs)
+    if n < 2:
+        return None
+    mx, my = sum(xs) / n, sum(ys) / n
+    sxx = sum((x - mx) ** 2 for x in xs)
+    if sxx == 0:
+        return None
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    syy = sum((y - my) ** 2 for y in ys)
+    slope = sxy / sxx
+    return slope, my - slope * mx, (sxy * sxy / (sxx * syy) if syy else None)
+
+
+def fit_lines(data: PlotData) -> list[Fit]:
+    """Ausgleichsgeraden nach data.spec.fit; je Gruppe erst ab drei Punkten."""
+    spec = data.spec
+    if spec.fit == "groups" and spec.connect:
+        sets = [(group_label(k, spec.connect), idx) for k, idx in groups(data).items() if len(idx) >= 3]
+    else:
+        sets = [("", list(range(len(data))))]
+    res = []
+    for label, idx in sets:
+        xs = [math.log10(data.x[i]) if spec.logx else data.x[i] for i in idx]
+        ys = [math.log10(data.y[i]) if spec.logy else data.y[i] for i in idx]
+        f = linear_fit(xs, ys)
+        if f is None:
+            continue
+        res.append(Fit(label, f[0], f[1], f[2], len(idx), min(data.x[i] for i in idx),
+                       max(data.x[i] for i in idx), spec.logx, spec.logy))
+    return res
 
 
 # ----------------------------------------------------------------------------------------------
@@ -331,9 +654,10 @@ def write_table(data: PlotData, path: str | Path, fmt: str | None = None) -> Pat
         raise ValueError(f"Unbekanntes Datenformat: {fmt} (csv, dat)")
     with path.open("w", encoding="utf-8") as fh:
         title = data.spec.title or f"{data.y_field.label} gegen {data.x_field.label}"
-        fh.write(f"# {title}\n# {data.credit}\n# Auswahl: {STATES[data.spec.states]}"
-                 + ("" if data.spec.stable is None else ", nur stabile" if data.spec.stable else ", nur radioaktive")
-                 + f"; {len(data)} Nuklide\n")
+        fh.write(f"# {title}\n# {data.credit}\n# Auswahl: {data.spec.selection()}; {len(data)} Nuklide\n")
+        for f in data.fits:
+            fh.write(f"# Ausgleichsgerade{' ' + f.label if f.label else ''}: "
+                     f"{f.formula(data.x_field.key, data.y_field.key)}\n")
         for i, (k, t) in enumerate(cols, 1):
             fh.write(f"# Spalte {i}: {k} = {t}\n")
         fh.write("# " + " ".join(k for k, _ in cols) + "\n")

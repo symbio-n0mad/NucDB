@@ -17,7 +17,7 @@ from matplotlib.colors import ListedColormap, LogNorm, Normalize
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
-from .data import DECAY_CATEGORIES, MAGIC_NUMBERS, STATES, PlotData
+from .data import DECAY_CATEGORIES, EVEN_ODD, MAGIC_NUMBERS, PlotData, group_label, groups
 
 MISSING_COLOR = "#cfcfcf"
 STABLE_COLOR = "#000000"
@@ -39,7 +39,12 @@ def _title(data: PlotData) -> str:
 
 def _categorical_colors(data: PlotData) -> tuple[list[str], list[tuple[str, int]]]:
     """Farbe je Punkt und Legende (Kategorie, Anzahl) in fester Reihenfolge."""
-    order = list(DECAY_CATEGORIES) if data.c_field.key == "decay" else sorted({str(c) for c in data.c if c is not None})
+    if data.c_field.key == "decay":
+        order = list(DECAY_CATEGORIES)
+    elif data.c_field.key == "even_odd":
+        order = list(EVEN_ODD)
+    else:
+        order = sorted({str(c) for c in data.c if c is not None})
     palette = dict(DECAY_CATEGORIES)
     if data.c_field.key != "decay":
         import matplotlib
@@ -101,19 +106,68 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: b
     if spec.magic:
         _magic_lines(ax, data)
     if credit:
-        sel = STATES[spec.states] + ("" if spec.stable is None else ", nur stabile" if spec.stable else
-                                     ", nur radioaktive")
-        fig.text(0.99, 0.005, f"{data.credit} · {sel}, {len(data)} Nuklide", ha="right", va="bottom",
+        fig.text(0.99, 0.005, f"{data.credit} · {spec.selection()}, {len(data)} Nuklide", ha="right", va="bottom",
                  fontsize=7, color="#666666")
     set_highlight(drawn, highlight)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     return drawn
 
 
+GROUP_LINE_COLOR = "#888888"
+FIT_COLOR = "#d62728"
+
+
+def _group_colors(keys) -> dict:
+    import matplotlib
+    cmap = matplotlib.colormaps["tab10"]
+    return {k: cmap(i % 10) for i, k in enumerate(keys)}
+
+
+def _draw_groups(ax, data: PlotData, grp: dict, colors: dict | None) -> None:
+    """Linien je Gruppe (nach X sortiert) mit Beschriftung am rechten Ende."""
+    connect = data.spec.connect
+    for key, idx in grp.items():
+        col = colors[key] if colors else GROUP_LINE_COLOR
+        xs, ys = [data.x[i] for i in idx], [data.y[i] for i in idx]
+        if len(idx) > 1:
+            ax.plot(xs, ys, "-", color=col, lw=0.8, alpha=0.75, zorder=1)
+        ax.annotate(group_label(key, connect), (xs[-1], ys[-1]), xytext=(3, 0), textcoords="offset points",
+                    fontsize=6.5, color=col if colors else "#555555", va="center", zorder=2)
+
+
+def _draw_fits(ax, data: PlotData, colors: dict | None) -> None:
+    import numpy as np
+    labels = {group_label(k, data.spec.connect): k for k in groups(data)} if colors else {}
+    for f in data.fits:
+        if f.logx and f.x_min > 0:
+            xs = np.geomspace(f.x_min, f.x_max, 60)
+        else:
+            xs = np.linspace(f.x_min, f.x_max, 60)
+        ys = [f(x) for x in xs]
+        if f.label:
+            col = colors[labels[f.label]] if f.label in labels else "#333333"
+            ax.plot(xs, ys, "--", color=col, lw=1.0, alpha=0.9, zorder=3)
+        else:
+            ax.plot(xs, ys, "--", color=FIT_COLOR, lw=1.6, zorder=3)
+            ax.text(0.99, 0.02, "Ausgleichsgerade: " + f.formula(), transform=ax.transAxes, ha="right",
+                    va="bottom", fontsize=8, color=FIT_COLOR,
+                    bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "none", "alpha": 0.85}, zorder=4)
+
+
 def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
     size = 10 if len(data) > 1500 else 18
     f = data.c_field
-    if f is None:
+    grp = groups(data) if data.spec.connect else {}
+    colors = _group_colors(grp) if grp and f is None else None
+    if grp:
+        _draw_groups(ax, data, grp, colors)
+    if f is None and colors:
+        point_colors = [None] * len(data)
+        for key, idx in grp.items():
+            for i in idx:
+                point_colors[i] = colors[key]
+        ax.scatter(data.x, data.y, s=size, c=point_colors, linewidths=0, zorder=2)
+    elif f is None:
         ax.scatter(data.x, data.y, s=size, color="#3b7dd8", linewidths=0)
     elif f.categorical:
         colors, legend, palette = _categorical_colors(data)
@@ -131,6 +185,8 @@ def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
                             c=[data.c[i] for i in known], cmap="viridis",
                             norm=_norm([data.c[i] for i in known], data.spec.logc), linewidths=0)
             fig.colorbar(sc, ax=ax, label=f.title, extend=_extend(sc.norm, [data.c[i] for i in known]))
+    if data.fits:
+        _draw_fits(ax, data, colors)
     ax.grid(True, alpha=0.3)
 
 
