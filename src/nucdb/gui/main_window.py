@@ -20,6 +20,13 @@ from .table import ROW_ROLE, Column, make_table, selected_row
 
 HALF_LIFE_FILTERS = ["alle", "≥ 1 ms", "≥ 1 s", "≥ 1 min", "≥ 10 min", "≥ 1 h", "≥ 1 d", "≥ 30 d", "≥ 1 a",
                     "≥ 1000 a", "≥ 1e9 a"]
+#: Knopf „Externe Nuklidkarte“: hebt sich farblich ab (in hellem und dunklem Erscheinungsbild lesbar)
+CHART_BUTTON_STYLE = (
+    "QToolButton#externalChartButton { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #f4a340, "
+    "stop:1 #d9731a); color: white; font-weight: bold; border: 1px solid #a8560f; border-radius: 4px; "
+    "padding: 3px 10px; margin: 1px 4px; }"
+    "QToolButton#externalChartButton:hover { background: #e9862a; }"
+    "QToolButton#externalChartButton:pressed { background: #b9600f; }")
 EMISSION_TABS = [("gamma", "Gamma/Röntgen"), ("alpha", "Alpha"), ("beta", "Beta"), ("electron", "Elektronen")]
 
 
@@ -80,8 +87,7 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         for text, slot, key in (("Neues Nuklid …", self.new_nuclide, "Ctrl+N"),
                                 ("Neue Quelle …", self.new_source_dialog, None),
-                                ("Neu laden", self.reload, "F5"),
-                                ("Nuklidkarte", self.open_chart, "Ctrl+K")):
+                                ("Neu laden", self.reload, "F5")):
             a = QAction(text, self)
             a.triggered.connect(slot)
             if key:
@@ -90,6 +96,20 @@ class MainWindow(QMainWindow):
             if text == "Neue Quelle …":
                 self.act_new_source = a
         self.act_new_source.setEnabled(self.curation is not None)
+        # Externe Nuklidkarte: eigenes Werkzeug (eigene Karte als Bild/PDF, nicht Teil der Datenbank),
+        # deshalb abgesetzt und farbig hervorgehoben
+        tb.addSeparator()
+        self.act_chart = QAction("Externe Nuklidkarte", self)
+        self.act_chart.setShortcut(QKeySequence("Ctrl+K"))
+        self.act_chart.setToolTip("Eigene Nuklidkarte (Bild oder PDF) in einem eigenen Fenster öffnen – wird nicht "
+                                  "mitgeliefert (Strg+K)")
+        self.act_chart.triggered.connect(lambda: self.open_chart())
+        tb.addAction(self.act_chart)
+        btn = tb.widgetForAction(self.act_chart)
+        if btn is not None:
+            btn.setObjectName("externalChartButton")
+            btn.setStyleSheet(CHART_BUTTON_STYLE)
+        tb.addSeparator()
         info = QLabel()
         info.setText(f"  Daten {self.db.data_version} · Schema {self.db.schema_version}"
                      + ("" if self.curation is None else f" · Kuration: {self.curation.location}"))

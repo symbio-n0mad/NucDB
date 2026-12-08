@@ -86,7 +86,8 @@ Datenbank* ersetzt er den Wert derselben Quelle (im Änderungsprotokoll alt → 
 *Overlay* ersetzt er einen eigenen Wert; ein zentraler Wert bleibt dagegen stehen und wird von
 deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.
 
-**Nuklidkarte (Strg+K):** NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
+**Externe Nuklidkarte (Strg+K, orangefarbener Knopf in der Werkzeugleiste):** NucDB liefert keine
+Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
 `~/.cache/nucdb/charts/`). Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe: ein großes Quadrat
 aus haarfeinen Linien mit einem neongrünen Ring und schwarzem Punkt in der Mitte, darüber das
@@ -133,6 +134,8 @@ sinnvoll ist, entscheidet der Benutzer: Jede Kombination ist erlaubt.
 | Größe | Bedeutung |
 |---|---|
 | `z_minus_n` | Protonenüberschuss Z − N (Gegenstück zu `n_minus_z`) |
+| `z_magic`, `n_magic`, `a_magic` | 1, wenn Z, N bzw. A eine magische Zahl ist (2, 8, 20, 28, 50, 82, 126), sonst 0 |
+| `doubly_magic` | 1, wenn Z und N beide magisch sind (z. B. O-16, Ca-48, Sn-132, Pb-208) |
 | `even_odd` | Klasse gerade/ungerade: gg, gu, ug, uu (erster Buchstabe Z, zweiter N), nur als Farbe |
 | `lg_half_life`, `decay_constant` | lg(T½/s) und Zerfallskonstante λ = ln 2 / T½ |
 | `branch_alpha`, `branch_beta_minus`, `branch_beta_plus`, `branch_sf` | Anteil der Zerfallsart in % (Teilzweige wie β⁻n zählen zu β⁻) |
@@ -150,7 +153,22 @@ markiert und ignoriert.
 
 **Verbinden:** Linien zwischen Isotopen (gleiches Z), Isotonen (gleiches N) oder Isobaren (gleiches
 A), nach X sortiert und am rechten Ende beschriftet. Ohne Farbgröße bekommt jede Gruppe eine eigene
-Farbe.
+Farbe. Außerdem:
+
+| Auswahl | `--connect` | Gruppen |
+|---|---|---|
+| magische Zahlen | `magic` | Isotope mit magischem Z und Isotone mit magischem N (doppelt magische Nuklide liegen auf zwei Linien) |
+| stabile Nuklide | `stable` | eine Linie durch alle stabilen Nuklide (radioaktive grau) |
+| gleicher Protonenüberschuss | `z_minus_n` | gleiches Z − N |
+| gleicher Neutronenüberschuss | `n_minus_z` | gleiches N − Z |
+| gleiches N/Z | `n_over_z` | gleiches Verhältnis N/Z (als Bruch, z. B. 3/2) |
+
+Bei sehr vielen Gruppen (über 40, z. B. N/Z) werden Gruppen mit nur einem Punkt nicht beschriftet.
+
+**Magische Zahlen (Schalter):** Hilfslinien bei 2, 8, 20, 28, 50, 82, 126 auf Achsen N oder Z und in
+jedem Plot die doppelt magischen Nuklide hervorgehoben: in Punktplots ein Stern, in der Nuklidkarte
+(Raster) ein Rahmen um das Kästchen, im Histogramm ein Dreieck an der Achse – jeweils mit Namen und
+als Eintrag „doppelt magisch“ in der Legende.
 
 **Ausgleichsgerade:** kleinste Quadrate in den geplotteten Koordinaten, bei logarithmischer Achse also
 über lg x bzw. lg y. „Über alle Punkte“ zeigt Formel und R² im Bild, „je Gruppe“ eine Gerade je
@@ -168,7 +186,12 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
   nicht alles in eine Farbe drücken; Pfeile an der Farbleiste zeigen Werte außerhalb.
 - **Im Editor:** Die Maus zeigt die Werte des Punkts. **Klick** auf einen Punkt markiert das Nuklid
   rot und zeigt im **Datenfeld** rechts alle Werte mit Quelle, Zerfallswege und die stärksten
-  γ-Linien. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
+  γ-Linien. **Strg+Klick** nimmt ein Nuklid zur Auswahl hinzu (oder wieder heraus).
+  **„Auswahl …“** über dem Datenfeld öffnet einen kleinen Dialog: ein Nuklid (`C-12`) oder eine Liste
+  (`Sn-132, Pb-208, Ca-48`, auch mit Semikolon oder Leerzeichen getrennt; leer hebt die Auswahl auf).
+  Alle Nuklide der Auswahl werden markiert (das gezeigte rot, die übrigen orange); das Datenfeld zeigt
+  eines davon, **◀ ▶** blättern durch die Liste. Die Auswahl bleibt beim Wechsel des Plots erhalten;
+  fehlt ein Nuklid im aktuellen Plot, steht „nicht im Plot“ daneben. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
   „Im Editor öffnen“ springt zum Reiter „Nuklide“. **Mausrad** zoomt um den Mauszeiger
   (Umschalt: nur X, Strg: nur Y), **Ziehen** verschiebt, „Home“ in der Werkzeugleiste stellt die
   Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.
@@ -215,7 +238,11 @@ Eigene Größen dürfen andere eigene Größen benutzen und stehen dann in allen
 und in der Kommandozeile zur Verfügung.
 
 **Bedingung:** Eine Formel als Filter, z. B. `q_alpha_kev > 0 and a % 4 == 0` oder
-`branch_alpha > 50`. Nur Nuklide, für die sie wahr ist, werden geplottet.
+`branch_alpha > 50`. Nur Nuklide, für die sie wahr ist, werden geplottet. **Klammern** sind erlaubt
+und machen die Reihenfolge eindeutig. Ohne Klammern gilt die übliche Rangfolge: `not` bindet am
+stärksten, dann `and`, dann `or` – `a or b and c` bedeutet also `a or (b and c)`; Vergleiche
+(`<`, `==` …) binden stärker als `and`/`or`. Beispiel mit magischen Zahlen:
+`(z_magic or n_magic) and not stable`.
 
 **Eigene Vorlagen:** „Als Vorlage speichern …“ merkt sich die ganze Auswahl (Achsen, auch Formeln,
 Filter, Bedingung, Verbinden, Ausgleichsgerade). Eigene Vorlagen stehen mit ★ in der Vorlagenliste und

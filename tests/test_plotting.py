@@ -488,3 +488,118 @@ def qtbot_free_window(db, dbdir, tmp_path, mpl):
     w = MainWindow(db, Curation(tmp_path / "curation", dbdir))
     yield w
     w.close()
+
+
+# ----------------------------------------------------------------------------------------------
+# Magische Zahlen, neue Verbindungen, Mehrfachauswahl (Etappe 6c, Teil D)
+# ----------------------------------------------------------------------------------------------
+def test_magic_fields_and_conditions(db):
+    from nucdb.plotting import PlotSpec, collect, fields
+    from nucdb.plotting.data import doubly_magic
+    fs = fields(db)
+    for k in ("z_magic", "n_magic", "a_magic", "doubly_magic"):
+        assert fs[k].group == "Kern"
+    co = db.nuclide("Co-60")              # Z = 27, N = 33, A = 60
+    pb = db.nuclide("Pb-214")             # Z = 82
+    assert fs["z_magic"].get(db, co) == 0 and fs["z_magic"].get(db, pb) == 1
+    assert not doubly_magic(pb)
+    d = collect(db, PlotSpec("a", "z", where="z_magic or n_magic"))
+    assert "Pb-214" in d.names and "Co-60" not in d.names
+    # Klammern und Rangfolge: and bindet stärker als or
+    a = collect(db, PlotSpec("a", "z", where="z_magic or stable and z < 5"))
+    b = collect(db, PlotSpec("a", "z", where="(z_magic or stable) and z < 5"))
+    assert "Pb-214" in a.names and "Pb-214" not in b.names
+    assert set(b.names) == {"H-1", "H-2"}
+
+
+def test_magic_in_own_formula(db):
+    from nucdb.plotting import collect, PlotSpec
+    from nucdb.plotting.store import Formula
+    fm = [Formula("magic_any", "z_magic + n_magic + a_magic", "magisch")]
+    d = collect(db, PlotSpec("a", "magic_any"), fm)
+    assert d.y[d.index("Pb-214")] == 1.0
+
+
+def test_new_connect_groups(db):
+    from fractions import Fraction
+    from nucdb.plotting import CONNECT, PlotSpec, collect
+    from nucdb.plotting.data import group_label, groups
+    from nucdb.cli import CONNECT_CHOICES
+    assert tuple(CONNECT) == CONNECT_CHOICES
+    d = collect(db, PlotSpec("n", "z", connect="stable"))
+    g = groups(d)
+    assert list(g) == [0] and {d.names[i] for i in g[0]} == {"H-1", "H-2", "Ne-22", "Ni-60"}
+    assert group_label(0, "stable") == "stabil"
+    d = collect(db, PlotSpec("n", "z", connect="n_minus_z"))
+    assert {d.names[i] for i in groups(d)[0]} == {"H-2", "Na-22"}
+    assert {d.names[i] for i in groups(d)[6]} == {"Co-60"}
+    nz = groups(d, "n_over_z")
+    assert {d.names[i] for i in nz[Fraction(1)]} == {"H-2", "Na-22"}
+    assert group_label(Fraction(6, 5), "n_over_z") == "N/Z = 6/5"
+    zn = groups(d, "z_minus_n")
+    assert {d.names[i] for i in zn[0]} == {"H-2", "Na-22"}
+    m = groups(d, "magic")
+    assert {d.names[i] for i in m[(0, 82)]} == {"Pb-214"}
+    assert group_label((0, 82), "magic") == "Z = 82 (Pb)" and group_label((1, 126), "magic") == "N = 126"
+    # Ausgleichsgerade je Gruppe funktioniert auch mit den neuen Gruppen
+    d = collect(db, PlotSpec("a", "z", connect="stable", fit="groups"))
+    assert len(d.fits) == 1 and d.fits[0].label == "stabil"
+
+
+@pytest.mark.parametrize("kind", ["scatter", "grid", "hist"])
+def test_render_doubly_magic_and_new_connects(db, mpl, kind, tmp_path):
+    from matplotlib.figure import Figure
+    from nucdb.plotting import PlotSpec, collect
+    from nucdb.plotting.render import draw
+    db.user.add_nuclide("O-16", stable=True)                 # doppelt magisch (Z = N = 8)
+    spec = PlotSpec("n", "z", "decay", kind=kind, magic=True)
+    for connect in (None, "magic", "stable", "n_over_z") if kind == "scatter" else (None,):
+        d = collect(db, spec.with_(connect=connect))
+        assert [d.names[i] for i in d.doubly_magic()] == ["O-16"]
+        fig = Figure()
+        draw(fig, d, highlight="Co-60", marked=["Co-60", "Na-22", "Rn-222"])
+        fig.savefig(tmp_path / f"{kind}_{connect}.png")
+
+
+def test_set_highlight_marks(db, mpl):
+    from matplotlib.figure import Figure
+    from nucdb.plotting import PlotSpec, collect
+    from nucdb.plotting.render import draw, set_highlight
+    d = collect(db, PlotSpec("a", "z"))
+    drawn = draw(Figure(), d, highlight="Co-60", marked=["Co-60", "Na-22", "Pb-214"])
+    assert drawn.highlight is not None and len(drawn.extra["marks"]) == 4     # 2 weitere × (Ring, Name)
+    assert not set_highlight(drawn, "Tc-99m", ["Na-22"])                       # Isomer nicht im Plot
+    assert drawn.highlight is None and len(drawn.extra["marks"]) == 2
+
+
+def test_plot_tab_selection_list(tab):
+    tab.select_preset("ba")
+    tab.refresh()
+    with pytest.raises(ValueError, match="xx"):
+        tab.change_selection("Co-60, xx")
+    assert tab.change_selection("co60; Na-22 Pb-214")
+    assert tab.marked == ["Co-60", "Na-22", "Pb-214"]
+    assert tab.current == "Co-60" and tab.panel.current == "Co-60"
+    assert "(1/3)" in tab.sel_label.text()
+    tab.step_selection(1)
+    assert tab.current == "Na-22" and tab.panel.current == "Na-22"
+    tab.step_selection(-1)
+    tab.step_selection(-1)
+    assert tab.current == "Pb-214"
+    tab.select_preset("chart_decay")                                   # Auswahl bleibt beim Plotwechsel
+    tab.refresh()
+    assert tab.marked == ["Co-60", "Na-22", "Pb-214"] and tab.current == "Pb-214"
+    tab.set_current("Na-22")                                           # aus dem Editor, gehört zur Auswahl
+    assert tab.marked == ["Co-60", "Na-22", "Pb-214"]
+    tab.show_point("Co-60", add=True)                                  # Strg+Klick: wieder heraus
+    assert tab.marked == ["Na-22", "Pb-214"]
+    tab.show_point("Rn-222", add=True)
+    assert tab.marked == ["Na-22", "Pb-214", "Rn-222"] and tab.current == "Rn-222"
+    tab.set_current("Ni-60")                                           # fremdes Nuklid: neue Auswahl
+    assert tab.marked == ["Ni-60"]
+    assert not tab.btn_next.isEnabled()
+    tab.select_preset("halflife")                                       # stabiles Ni-60 fehlt dort
+    tab.refresh()
+    assert "nicht im Plot" in tab.sel_label.text()
+    tab.change_selection("")
+    assert tab.marked == [] and tab.current is None

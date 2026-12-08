@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from matplotlib.colors import ListedColormap, LogNorm, Normalize
 from matplotlib.figure import Figure
@@ -81,8 +81,10 @@ def _extend(norm, values) -> str:
     return "both" if low and high else "min" if low else "max" if high else "neither"
 
 
-def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: bool = True) -> Drawn:
-    """Plot in ``fig`` zeichnen (vorherigen Inhalt löschen)."""
+def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, marked: Iterable[str] = (),
+         credit: bool = True) -> Drawn:
+    """Plot in ``fig`` zeichnen (vorherigen Inhalt löschen). ``highlight``: gewähltes Nuklid (roter Ring),
+    ``marked``: weitere markierte Nuklide (orangefarbene Ringe)."""
     fig.clear()
     ax = fig.add_subplot(111)
     spec = data.spec
@@ -111,10 +113,11 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, credit: b
     _category_ticks(ax, data)
     if spec.magic:
         _magic_lines(ax, data)
+        _doubly_magic(ax, data)
     if credit:
         fig.text(0.99, 0.005, f"{data.credit} · {spec.selection()}, {len(data)} Nuklide", ha="right", va="bottom",
                  fontsize=7, color="#666666")
-    set_highlight(drawn, highlight)
+    set_highlight(drawn, highlight, marked)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     return drawn
 
@@ -129,14 +132,21 @@ def _group_colors(keys) -> dict:
     return {k: cmap(i % 10) for i, k in enumerate(keys)}
 
 
+#: ab so vielen Gruppen werden Gruppen mit nur einem Punkt nicht beschriftet (z. B. N/Z)
+MANY_GROUPS = 40
+
+
 def _draw_groups(ax, data: PlotData, grp: dict, colors: dict | None) -> None:
     """Linien je Gruppe (nach X sortiert) mit Beschriftung am rechten Ende."""
     connect = data.spec.connect
+    many = len(grp) > MANY_GROUPS
     for key, idx in grp.items():
         col = colors[key] if colors else GROUP_LINE_COLOR
         xs, ys = [data.x[i] for i in idx], [data.y[i] for i in idx]
         if len(idx) > 1:
             ax.plot(xs, ys, "-", color=col, lw=0.8, alpha=0.75, zorder=1)
+        elif many:
+            continue
         ax.annotate(group_label(key, connect), (xs[-1], ys[-1]), xytext=(3, 0), textcoords="offset points",
                     fontsize=6.5, color=col if colors else "#555555", va="center", zorder=2)
 
@@ -168,7 +178,7 @@ def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
     if grp:
         _draw_groups(ax, data, grp, colors)
     if f is None and colors:
-        point_colors = [None] * len(data)
+        point_colors = ["#bbbbbb"] * len(data)        # Punkte ohne Gruppe (z. B. "stabil": radioaktive)
         for key, idx in grp.items():
             for i in idx:
                 point_colors[i] = colors[key]
@@ -288,35 +298,105 @@ def _magic_lines(ax, data: PlotData) -> None:
                 (ax.axvline if axis == "x" else ax.axhline)(m, color="#555555", lw=0.6, ls="--", alpha=0.6)
 
 
-def set_highlight(drawn: Drawn, name: str | None) -> bool:
-    """Ein Nuklid hervorheben (roter Ring mit Namen); gibt zurück, ob es im Plot vorkommt."""
-    if drawn.highlight is not None:
-        drawn.highlight.remove()
-        drawn.highlight = None
+MAGIC_COLOR = "#c2185b"
+HIGHLIGHT_COLOR = "#d62728"
+MARK_COLOR = "#ff7f0e"
+
+
+def _doubly_magic(ax, data: PlotData) -> None:
+    """Doppelt magische Nuklide hervorheben: im Raster ein Rahmen um das Kästchen, im Histogramm ein
+    Dreieck über der Achse, sonst ein Stern um den Punkt – jeweils mit Namen."""
+    idx = data.doubly_magic()
+    if not idx:
+        return
+    xl, yl = ax.get_xlim(), ax.get_ylim()
+    kind = data.spec.kind
+    label = "doppelt magisch"
+    if kind == "grid":
+        from matplotlib.patches import Rectangle
+        for k, i in enumerate(idx):
+            ax.add_patch(Rectangle((data.x[i] - 0.5, data.y[i] - 0.5), 1, 1, fill=False, ec=MAGIC_COLOR, lw=1.6,
+                                   zorder=4, label=label if k == 0 else None))
+    elif kind == "hist":
+        xs = [data.x[i] for i in idx]
+        ax.plot(xs, [0.0] * len(xs), "v", color=MAGIC_COLOR, ms=7, transform=ax.get_xaxis_transform(),
+                clip_on=False, zorder=4, label=label)
+        for i in idx:
+            ax.annotate(data.names[i], (data.x[i], 0), xycoords=("data", "axes fraction"), xytext=(0, 6),
+                        textcoords="offset points", fontsize=6.5, color=MAGIC_COLOR, ha="center", rotation=90,
+                        zorder=4)
+    else:
+        ax.plot([data.x[i] for i in idx], [data.y[i] for i in idx], "*", ms=12, mfc="none", mec=MAGIC_COLOR,
+                mew=1.2, zorder=4, label=label)
+    if kind != "hist":
+        for i in idx:
+            ax.annotate(data.names[i], (data.x[i], data.y[i]), xytext=(5, -9), textcoords="offset points",
+                        fontsize=6.5, color=MAGIC_COLOR, zorder=4)
+    ax.set_xlim(xl)
+    ax.set_ylim(yl)
+    # Hinweis in der Legende (vorhandene Legende ergänzen)
+    leg = ax.get_legend()
+    from matplotlib.lines import Line2D
+    marker = {"grid": "s", "hist": "v"}.get(kind, "*")
+    handle = Line2D([], [], ls="none", marker=marker, ms=8, mfc="none" if kind != "hist" else MAGIC_COLOR,
+                    mec=MAGIC_COLOR, label=f"doppelt magisch ({len(idx)})")
+    if leg is None:
+        ax.legend(handles=[handle], fontsize=8, loc="best")
+    else:
+        old = getattr(leg, "legend_handles", None) or getattr(leg, "legendHandles", [])
+        handles = list(old) + [handle]
+        labels = [t.get_text() for t in leg.get_texts()] + [handle.get_label()]
+        title = leg.get_title().get_text()
+        ax.legend(handles=handles, labels=labels, fontsize=8, loc=leg._loc, title=title or None, title_fontsize=8)
+
+
+def _clear_highlight(drawn: Drawn) -> None:
+    for a in [drawn.highlight, *drawn.extra.pop("marks", [])]:
+        if a is not None:
+            a.remove()
+    drawn.highlight = None
     label = drawn.extra.pop("label", None)
     if label is not None:
         label.remove()
-    i = drawn.data.index(name) if name else None
-    if i is None:
-        return False
-    x, y = drawn.data.x[i], drawn.data.y[i]
-    ax = drawn.ax
+
+
+def _mark(ax, data: PlotData, i: int, color: str, big: bool) -> list:
+    """Ring (bzw. Linie im Histogramm) mit Namen um Punkt ``i``."""
+    x, y, name = data.x[i], data.y[i], data.names[i]
+    size, weight = (9, "bold") if big else (8, "normal")
+    if data.spec.kind == "hist":
+        line = ax.axvline(x, color=color, lw=1.6 if big else 1.1, zorder=5)
+        text = ax.annotate(name, (x, 1), xycoords=("data", "axes fraction"), xytext=(4, -14),
+                           textcoords="offset points", fontsize=size, color=color, fontweight=weight, zorder=6)
+        return [line, text]
+    (ring,) = ax.plot([x], [y], "o", ms=13 if big else 11, mfc="none", mec=color, mew=2.2 if big else 1.6,
+                      zorder=5)
+    text = ax.annotate(name, (x, y), xytext=(9, 9), textcoords="offset points", fontsize=size, color=color,
+                       fontweight=weight, zorder=6,
+                       bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.8})
+    return [ring, text]
+
+
+def set_highlight(drawn: Drawn, name: str | None, marked: Iterable[str] = ()) -> bool:
+    """Ein Nuklid hervorheben (roter Ring mit Namen), dazu weitere markierte Nuklide (orange); gibt zurück,
+    ob das hervorgehobene Nuklid im Plot vorkommt."""
+    _clear_highlight(drawn)
+    data, ax = drawn.data, drawn.ax
     xl, yl = ax.get_xlim(), ax.get_ylim()                # Markieren soll die Ansicht nicht verändern
-    if drawn.data.spec.kind == "hist":                   # Histogramm: Linie an der Stelle des Nuklids
-        drawn.highlight = ax.axvline(x, color="#d62728", lw=1.6, zorder=5)
-        drawn.extra["label"] = ax.annotate(name, (x, 1), xycoords=("data", "axes fraction"), xytext=(4, -14),
-                                           textcoords="offset points", fontsize=9, color="#d62728",
-                                           fontweight="bold", zorder=6)
-        ax.set_xlim(xl)
-        ax.set_ylim(yl)
-        return True
-    (drawn.highlight,) = ax.plot([x], [y], "o", ms=13, mfc="none", mec="#d62728", mew=2.2, zorder=5)
-    drawn.extra["label"] = ax.annotate(name, (x, y), xytext=(9, 9), textcoords="offset points", fontsize=9,
-                                       color="#d62728", fontweight="bold", zorder=6,
-                                       bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.8})
+    marks = []
+    for other in dict.fromkeys(marked):
+        j = data.index(other) if other != name else None
+        if j is not None:
+            marks += _mark(ax, data, j, MARK_COLOR, big=False)
+    i = data.index(name) if name else None
+    if i is not None:
+        ring, text = _mark(ax, data, i, HIGHLIGHT_COLOR, big=True)
+        drawn.highlight = ring
+        drawn.extra["label"] = text
+    drawn.extra["marks"] = marks
     ax.set_xlim(xl)
     ax.set_ylim(yl)
-    return True
+    return i is not None
 
 
 def nearest(drawn: Drawn, px: float, py: float, max_px: float = 8.0) -> int | None:

@@ -11,17 +11,18 @@ from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 import re
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
+from ..names import NuclideNameError, normalize
 from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, KINDS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
                         format_range, parse_range, resolve_field, write_table)
 from ..plotting.data import formula_field
-from ..plotting.formula import FormulaError
+from ..plotting.formula import PRECEDENCE_NOTE, FormulaError
 from ..plotting.store import PlotStore
 from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
 from .field_combo import FieldCombo
@@ -34,8 +35,10 @@ STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", 
 ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
 DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
 ERROR_STYLE = "QLineEdit { border: 1px solid #b00020; }"
+WHERE_TIP = ("Nur Nuklide, für die der Ausdruck wahr ist (Formeln wie bei „Eigene Größen“); fehlt eine benutzte "
+             "Größe, fällt das Nuklid weg.\n" + PRECEDENCE_NOTE)
 HINT_HIST = "Rote Linie: gewähltes Nuklid · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
-HINT = "Klick: Daten des Nuklids · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
+HINT = "Klick: Daten des Nuklids · Strg+Klick: zur Auswahl hinzu/weg · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
 
 
 class PlotTab(QWidget):
@@ -52,6 +55,7 @@ class PlotTab(QWidget):
         self.data: PlotData | None = None
         self.drawn: Drawn | None = None
         self.current: str | None = None
+        self.marked: list[str] = []            # Auswahl (mehrere Nuklide); current ist eines davon
         self._dirty = True
         self._updating = False
 
@@ -100,7 +104,8 @@ class PlotTab(QWidget):
             row2.addWidget(combo, 1)
             row2.addWidget(log)
         self.magic = QCheckBox("Magische Zahlen")
-        self.magic.setToolTip("Hilfslinien bei 2, 8, 20, 28, 50, 82, 126 (nur für Achsen N oder Z)")
+        self.magic.setToolTip("Hilfslinien bei 2, 8, 20, 28, 50, 82, 126 (für Achsen N oder Z) und doppelt "
+                              "magische Nuklide hervorheben (Stern, im Raster Rahmen, im Histogramm Dreieck)")
         row2.addWidget(self.magic)
         self._fill_fields()
 
@@ -153,8 +158,7 @@ class PlotTab(QWidget):
         row_w.addWidget(QLabel("Bedingung:"))
         self.where = QLineEdit()
         self.where.setPlaceholderText('Ausdruck, z. B. q_alpha_kev > 0 and a % 4 == 0 or even_odd == "gg"')
-        self.where.setToolTip("Nur Nuklide, für die der Ausdruck wahr ist (Formeln wie bei „Eigene Größen“); "
-                              "fehlt eine benutzte Größe, fällt das Nuklid weg")
+        self.where.setToolTip(WHERE_TIP)
         self.where.editingFinished.connect(self._where_changed)
         row_w.addWidget(self.where, 1)
         self.btn_formulas = QPushButton("Eigene Größen …")
@@ -173,9 +177,31 @@ class PlotTab(QWidget):
         lay.addWidget(self.toolbar)
         self.panel = NuclidePanel(db)
         self.panel.open_requested.connect(self.nuclide_activated)
+        side = QWidget()
+        side_lay = QVBoxLayout(side)
+        side_lay.setContentsMargins(0, 0, 0, 0)
+        sel = QHBoxLayout()
+        side_lay.addLayout(sel)
+        self.btn_prev, self.btn_next = QPushButton("◀"), QPushButton("▶")
+        for b, step, tip in ((self.btn_prev, -1, "Vorheriges Nuklid der Auswahl"),
+                             (self.btn_next, 1, "Nächstes Nuklid der Auswahl")):
+            b.setFixedWidth(32)
+            b.setToolTip(tip)
+            b.clicked.connect(lambda _c=False, s=step: self.step_selection(s))
+        self.sel_label = QLabel()
+        self.sel_label.setTextFormat(Qt.TextFormat.RichText)
+        self.btn_select = QPushButton("Auswahl …")
+        self.btn_select.setToolTip("Nuklide eingeben, z. B. C-12 oder eine Liste: Sn-132, Pb-208, Ca-48. "
+                                   "Alle werden im Plot markiert, das Datenfeld zeigt eines davon (◀ ▶ wechselt).")
+        self.btn_select.clicked.connect(lambda: self.change_selection())
+        sel.addWidget(self.btn_prev)
+        sel.addWidget(self.sel_label, 1)
+        sel.addWidget(self.btn_next)
+        sel.addWidget(self.btn_select)
+        side_lay.addWidget(self.panel, 1)
         split = QSplitter()
         split.addWidget(self.canvas)
-        split.addWidget(self.panel)
+        split.addWidget(side)
         split.setStretchFactor(0, 3)
         split.setStretchFactor(1, 1)
         split.setSizes([900, 380])
@@ -270,6 +296,7 @@ class PlotTab(QWidget):
                 self.info.setText(f"<span style='color:#b00020'>Bedingung: {_esc(str(e))}</span>")
                 return
         self.where.setStyleSheet("")
+        self.where.setToolTip(WHERE_TIP)
         self._control_changed()
 
     def _where(self) -> str | None:
@@ -469,13 +496,14 @@ class PlotTab(QWidget):
             self.btn_image.setEnabled(False)
             self.btn_data.setEnabled(False)
             return
-        self.drawn = draw(self.figure, self.data, highlight=self.current)
+        self.drawn = draw(self.figure, self.data, highlight=self.current, marked=self.marked)
         self.canvas.draw_idle()
         self.toolbar.update()                  # Ansichtenstapel (Home/Zurück) gilt für den neuen Plot
         self._show_summary()
         ok = bool(len(self.data))
         self.btn_image.setEnabled(ok)
         self.btn_data.setEnabled(ok)
+        self._update_selection_bar()
 
     def _show_summary(self) -> None:
         d = self.data
@@ -513,11 +541,105 @@ class PlotTab(QWidget):
         return any(n.value(quantity) is not None for n in self.db.nuclides())
 
     def set_current(self, name: str | None) -> None:
-        """Nuklid hervorheben (gewähltes Nuklid im Editor)."""
+        """Nuklid hervorheben und im Datenfeld zeigen (gewähltes Nuklid im Editor). Gehört es zur Auswahl,
+        bleibt diese erhalten, sonst besteht die Auswahl nur noch aus diesem Nuklid. ``None`` (im Editor
+        nichts gewählt) lässt die Auswahl des Plots stehen; aufheben lässt sie sich über „Auswahl …“."""
+        if name is None:
+            if self.panel.current is None:
+                self._redraw_marks()
+            return
+        if name not in self.marked:
+            self.marked = [name]
+        self._set_current(name)
+
+    def _set_current(self, name: str | None) -> None:
         self.current = name
+        if self.panel.current != name:
+            self.panel.show_nuclide(name)
+        self._redraw_marks()
+
+    def _redraw_marks(self) -> None:
         if self.drawn is not None and not self._dirty:
-            set_highlight(self.drawn, name)
+            set_highlight(self.drawn, self.current, self.marked)
             self.canvas.draw_idle()
+        self._update_selection_bar()
+
+    def set_selection(self, names: list[str], current: str | None = None) -> None:
+        """Mehrere Nuklide markieren; das Datenfeld zeigt ``current`` (sonst das erste)."""
+        self.marked = list(dict.fromkeys(names))
+        if current not in self.marked:
+            current = self.marked[0] if self.marked else None
+        self._set_current(current)
+        if current:
+            self.nuclide_clicked.emit(current)
+
+    def step_selection(self, step: int) -> None:
+        """In der Auswahl weiterblättern (rechts: +1, links: −1, ringsum)."""
+        if len(self.marked) < 2:
+            return
+        i = self.marked.index(self.current) if self.current in self.marked else -step
+        self._set_current(self.marked[(i + step) % len(self.marked)])
+        self.nuclide_clicked.emit(self.current)
+
+    def parse_selection(self, text: str) -> list[str]:
+        """Nuklidnamen aus einer Liste (Komma, Semikolon oder Leerzeichen); wirft ValueError mit allen
+        unbekannten bzw. unlesbaren Namen."""
+        names, bad = [], []
+        for part in re.split(r"[,;\s]+", text.strip()):
+            if not part:
+                continue
+            try:
+                name = normalize(part)
+            except NuclideNameError:
+                bad.append(f"{part} (kein Nuklidname)")
+                continue
+            if not self.db.has_nuclide(name):
+                bad.append(f"{name} (nicht in der Datenbank)")
+                continue
+            names.append(name)
+        if bad:
+            raise ValueError("Nicht gefunden: " + ", ".join(bad))
+        return list(dict.fromkeys(names))
+
+    def change_selection(self, text: str | None = None) -> bool:
+        """Auswahl über einen kleinen Dialog (oder ``text``) ändern; leer hebt die Auswahl auf."""
+        ask = text is None
+        if ask:
+            text = ", ".join(self.marked)
+        while True:
+            if ask:
+                text, ok = QInputDialog.getText(
+                    self, "Auswahl ändern", "Nuklid oder Liste, durch Kommas getrennt (z. B. C-12, Sn-132, Pb-208):",
+                    QLineEdit.EchoMode.Normal, text)
+                if not ok:
+                    return False
+            try:
+                names = self.parse_selection(text)
+            except ValueError as e:
+                if not ask:
+                    raise
+                QMessageBox.warning(self, "Auswahl ändern", str(e))
+                continue
+            self.set_selection(names, self.current)
+            return True
+
+    def _update_selection_bar(self) -> None:
+        many = len(self.marked) > 1
+        self.btn_prev.setEnabled(many)
+        self.btn_next.setEnabled(many)
+        if not self.current:
+            self.sel_label.setText("<i>keine Auswahl</i>")
+            return
+        txt = f"<b>{_esc(self.current)}</b>"
+        if many and self.current in self.marked:
+            txt += f" ({self.marked.index(self.current) + 1}/{len(self.marked)})"
+        missing = [n for n in self.marked if self.data is not None and self.data.index(n) is None]
+        if self.data is not None and self.current in missing:
+            txt += " · <span style='color:#b00020'>nicht im Plot</span>"
+        elif missing:
+            txt += f" · {len(missing)} nicht im Plot"
+        self.sel_label.setText(txt)
+        self.sel_label.setToolTip("Auswahl: " + ", ".join(self.marked) if self.marked else "")
 
     # ---------------------------------------------------------------------------------------
     def _point_text(self, i: int) -> str:
@@ -535,10 +657,22 @@ class PlotTab(QWidget):
             return None
         return nearest(self.drawn, event.x, event.y)
 
-    def show_point(self, name: str) -> None:
-        """Nuklid markieren und im Datenfeld zeigen (wie ein Klick auf seinen Punkt)."""
-        self.set_current(name)
-        self.panel.show_nuclide(name)
+    def show_point(self, name: str, add: bool = False) -> None:
+        """Nuklid markieren und im Datenfeld zeigen (wie ein Klick auf seinen Punkt). ``add`` (Strg+Klick):
+        zur Auswahl hinzufügen bzw. – wenn schon gewählt – wieder herausnehmen."""
+        if add and name in self.marked and len(self.marked) > 1:
+            i = self.marked.index(name)
+            self.marked.remove(name)
+            if self.current == name:
+                self._set_current(self.marked[i % len(self.marked)])
+            else:
+                self._redraw_marks()
+            return
+        if add and name not in self.marked:
+            self.marked.append(name)
+        elif name not in self.marked:
+            self.marked = [name]
+        self._set_current(name)
         self.nuclide_clicked.emit(name)
 
     # Maus: Klick wählt, Ziehen verschiebt, Mausrad zoomt. Die Modi der Werkzeugleiste (Lupe,
@@ -560,7 +694,10 @@ class PlotTab(QWidget):
             return
         i = self._hit(event)
         if i is not None:
-            self.show_point(self.data.names[i])
+            mods = set(getattr(event, "modifiers", None) or ())
+            if event.key:
+                mods |= set(str(event.key).split("+"))
+            self.show_point(self.data.names[i], add=bool(mods & {"ctrl", "control"}))
 
     def _on_move(self, event) -> None:
         if self._press is not None:

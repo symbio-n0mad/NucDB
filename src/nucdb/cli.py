@@ -30,6 +30,9 @@ from . import SCHEMA_VERSION, __version__, units
 from .db import NucDB, UnknownNuclideError
 from .names import NuclideNameError
 
+#: wie nucdb.plotting.CONNECT (hier ohne Import, damit die Hilfe schnell bleibt; ein Test prüft die Gleichheit)
+CONNECT_CHOICES = ("z", "n", "a", "magic", "stable", "z_minus_n", "n_minus_z", "n_over_z")
+
 
 def _open(args) -> NucDB:
     return NucDB(args.db, overlay=not args.no_overlay)
@@ -421,7 +424,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--z", dest="z_range", metavar="BEREICH", help="Bereich für Z, z. B. 82-92, 82-, -20")
     s.add_argument("--n", dest="n_range", metavar="BEREICH", help="Bereich für N")
     s.add_argument("--a", dest="a_range", metavar="BEREICH", help="Bereich für A")
-    s.add_argument("--connect", choices=("z", "n", "a", "none"), help="Linien: Isotope (z), Isotone (n), Isobare (a)")
+    s.add_argument("--connect", choices=(*CONNECT_CHOICES, "none"),
+                   help="Linien: Isotope (z), Isotone (n), Isobare (a), magische Zahlen (magic), stabile (stable), "
+                        "gleiches Z − N (z_minus_n), N − Z (n_minus_z) oder N/Z (n_over_z)")
     s.add_argument("--fit", choices=("all", "groups", "none"), help="Ausgleichsgerade über alle Punkte oder je Gruppe")
     s.add_argument("--where", metavar="AUSDRUCK", help="Bedingung, z. B. 'q_alpha_kev > 0 and a % 4 == 0'")
     s.add_argument("--title")

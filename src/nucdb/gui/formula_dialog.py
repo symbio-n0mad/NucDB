@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout
 
 from ..db import NucDB
 from ..plotting.data import fields, formula_errors, formula_field
-from ..plotting.formula import CONSTANTS, FUNCTIONS, FormulaError
+from ..plotting.formula import CONSTANTS, FUNCTIONS, PRECEDENCE_NOTE, FormulaError
 from ..plotting.store import Formula, PlotStore
 
 ERROR_COLOR = "#b00020"
@@ -52,7 +52,8 @@ class FormulaEditor(QDialog):
             "Rechenzeichen: + − * / // % ** (oder ^), Vergleiche == != &lt; &lt;= &gt; &gt;=, and, or, not, "
             "<i>a</i> if <i>Bedingung</i> else <i>b</i>. Funktionen: " + ", ".join(FUNCTIONS)
             + ". Konstanten: " + ", ".join(CONSTANTS) + ". Kategorien als Text vergleichen, z. B. "
-            "even_odd == \"gg\" oder decay == \"α\". Fehlt eine benutzte Größe, fällt das Nuklid weg.")
+            "even_odd == \"gg\" oder decay == \"α\". Fehlt eine benutzte Größe, fällt das Nuklid weg.<br>"
+            + _esc(PRECEDENCE_NOTE))
         help_.setWordWrap(True)
         help_.setTextFormat(Qt.TextFormat.RichText)
         lay.addWidget(help_)

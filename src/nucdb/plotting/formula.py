@@ -39,6 +39,11 @@ FUNCTIONS: dict[str, Any] = {
     "sin": math.sin, "cos": math.cos, "tan": math.tan, "atan": math.atan, "sinh": math.sinh,
     "cosh": math.cosh, "tanh": math.tanh, "cbrt": lambda x: math.copysign(abs(x) ** (1 / 3), x),
 }
+#: Hinweis zur Rangfolge (Editor-Hilfe, Tooltips, Handbuch)
+PRECEDENCE_NOTE = ("Klammern sind erlaubt und klären die Reihenfolge. Ohne Klammern bindet and stärker als or: "
+                   "a or b and c bedeutet a or (b and c); not bindet am stärksten, Vergleiche stärker als "
+                   "and/or. Magische Zahlen: z_magic, n_magic, a_magic, doubly_magic (1 = ja), "
+                   "z. B. (z_magic or n_magic) and not stable.")
 #: Konstanten
 CONSTANTS: dict[str, float] = {"pi": math.pi, "e": math.e, "ln2": math.log(2)}
 

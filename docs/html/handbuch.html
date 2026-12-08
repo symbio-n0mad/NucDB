@@ -139,7 +139,8 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 Datenbank</em> ersetzt er den Wert derselben Quelle (im Änderungsprotokoll alt → neu). Mit Ziel
 <em>Overlay</em> ersetzt er einen eigenen Wert; ein zentraler Wert bleibt dagegen stehen und wird von
 deinem eigenen (bevorzugten) Wert in allen Tools übersteuert.</p>
-<p><strong>Nuklidkarte (Strg+K):</strong> NucDB liefert keine Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
+<p><strong>Externe Nuklidkarte (Strg+K, orangefarbener Knopf in der Werkzeugleiste):</strong> NucDB liefert keine
+Nuklidkarte mit. Eine eigene (z. B. als PDF-Scan)
 lässt sich anzeigen; die Seite wird einmalig in Kacheln zerlegt (Benutzer-Cache
 <code>~/.cache/nucdb/charts/</code>). Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe: ein großes Quadrat
 aus haarfeinen Linien mit einem neongrünen Ring und schwarzem Punkt in der Mitte, darüber das
@@ -246,6 +247,14 @@ sinnvoll ist, entscheidet der Benutzer: Jede Kombination ist erlaubt.</p>
 <td>Protonenüberschuss Z − N (Gegenstück zu <code>n_minus_z</code>)</td>
 </tr>
 <tr>
+<td><code>z_magic</code>, <code>n_magic</code>, <code>a_magic</code></td>
+<td>1, wenn Z, N bzw. A eine magische Zahl ist (2, 8, 20, 28, 50, 82, 126), sonst 0</td>
+</tr>
+<tr>
+<td><code>doubly_magic</code></td>
+<td>1, wenn Z und N beide magisch sind (z. B. O-16, Ca-48, Sn-132, Pb-208)</td>
+</tr>
+<tr>
 <td><code>even_odd</code></td>
 <td>Klasse gerade/ungerade: gg, gu, ug, uu (erster Buchstabe Z, zweiter N), nur als Farbe</td>
 </tr>
@@ -279,7 +288,48 @@ Bereiche für Z, N und A (<code>82-92</code>, <code>82-</code> ab 82, <code>-20<
 markiert und ignoriert.</p>
 <p><strong>Verbinden:</strong> Linien zwischen Isotopen (gleiches Z), Isotonen (gleiches N) oder Isobaren (gleiches
 A), nach X sortiert und am rechten Ende beschriftet. Ohne Farbgröße bekommt jede Gruppe eine eigene
-Farbe.</p>
+Farbe. Außerdem:</p>
+<table>
+<thead>
+<tr>
+<th>Auswahl</th>
+<th><code>--connect</code></th>
+<th>Gruppen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>magische Zahlen</td>
+<td><code>magic</code></td>
+<td>Isotope mit magischem Z und Isotone mit magischem N (doppelt magische Nuklide liegen auf zwei Linien)</td>
+</tr>
+<tr>
+<td>stabile Nuklide</td>
+<td><code>stable</code></td>
+<td>eine Linie durch alle stabilen Nuklide (radioaktive grau)</td>
+</tr>
+<tr>
+<td>gleicher Protonenüberschuss</td>
+<td><code>z_minus_n</code></td>
+<td>gleiches Z − N</td>
+</tr>
+<tr>
+<td>gleicher Neutronenüberschuss</td>
+<td><code>n_minus_z</code></td>
+<td>gleiches N − Z</td>
+</tr>
+<tr>
+<td>gleiches N/Z</td>
+<td><code>n_over_z</code></td>
+<td>gleiches Verhältnis N/Z (als Bruch, z. B. 3/2)</td>
+</tr>
+</tbody>
+</table>
+<p>Bei sehr vielen Gruppen (über 40, z. B. N/Z) werden Gruppen mit nur einem Punkt nicht beschriftet.</p>
+<p><strong>Magische Zahlen (Schalter):</strong> Hilfslinien bei 2, 8, 20, 28, 50, 82, 126 auf Achsen N oder Z und in
+jedem Plot die doppelt magischen Nuklide hervorgehoben: in Punktplots ein Stern, in der Nuklidkarte
+(Raster) ein Rahmen um das Kästchen, im Histogramm ein Dreieck an der Achse – jeweils mit Namen und
+als Eintrag „doppelt magisch“ in der Legende.</p>
 <p><strong>Ausgleichsgerade:</strong> kleinste Quadrate in den geplotteten Koordinaten, bei logarithmischer Achse also
 über lg x bzw. lg y. „Über alle Punkte“ zeigt Formel und R² im Bild, „je Gruppe“ eine Gerade je
 verbundener Gruppe ab drei Punkten. Die Geraden stehen auch im Kopf der <code>.dat</code>-Datei und in der
@@ -294,7 +344,12 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
   nicht alles in eine Farbe drücken; Pfeile an der Farbleiste zeigen Werte außerhalb.</li>
 <li><strong>Im Editor:</strong> Die Maus zeigt die Werte des Punkts. <strong>Klick</strong> auf einen Punkt markiert das Nuklid
   rot und zeigt im <strong>Datenfeld</strong> rechts alle Werte mit Quelle, Zerfallswege und die stärksten
-  γ-Linien. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
+  γ-Linien. <strong>Strg+Klick</strong> nimmt ein Nuklid zur Auswahl hinzu (oder wieder heraus).
+  <strong>„Auswahl …“</strong> über dem Datenfeld öffnet einen kleinen Dialog: ein Nuklid (<code>C-12</code>) oder eine Liste
+  (<code>Sn-132, Pb-208, Ca-48</code>, auch mit Semikolon oder Leerzeichen getrennt; leer hebt die Auswahl auf).
+  Alle Nuklide der Auswahl werden markiert (das gezeigte rot, die übrigen orange); das Datenfeld zeigt
+  eines davon, <strong>◀ ▶</strong> blättern durch die Liste. Die Auswahl bleibt beim Wechsel des Plots erhalten;
+  fehlt ein Nuklid im aktuellen Plot, steht „nicht im Plot“ daneben. Dort lassen sich Werte bearbeiten (Doppelklick oder „Bearbeiten …“) und hinzufügen;
   „Im Editor öffnen“ springt zum Reiter „Nuklide“. <strong>Mausrad</strong> zoomt um den Mauszeiger
   (Umschalt: nur X, Strg: nur Y), <strong>Ziehen</strong> verschiebt, „Home“ in der Werkzeugleiste stellt die
   Ausgangsansicht wieder her. Lupe und Verschieben der Werkzeugleiste gehen weiterhin.</li>
@@ -333,7 +388,11 @@ Einheit und auf Wunsch die logarithmische Achse. Der Dialog prüft beim Tippen u
 Eigene Größen dürfen andere eigene Größen benutzen und stehen dann in allen Listen, in Bedingungen
 und in der Kommandozeile zur Verfügung.</p>
 <p><strong>Bedingung:</strong> Eine Formel als Filter, z. B. <code>q_alpha_kev &gt; 0 and a % 4 == 0</code> oder
-<code>branch_alpha &gt; 50</code>. Nur Nuklide, für die sie wahr ist, werden geplottet.</p>
+<code>branch_alpha &gt; 50</code>. Nur Nuklide, für die sie wahr ist, werden geplottet. <strong>Klammern</strong> sind erlaubt
+und machen die Reihenfolge eindeutig. Ohne Klammern gilt die übliche Rangfolge: <code>not</code> bindet am
+stärksten, dann <code>and</code>, dann <code>or</code> – <code>a or b and c</code> bedeutet also <code>a or (b and c)</code>; Vergleiche
+(<code>&lt;</code>, <code>==</code> …) binden stärker als <code>and</code>/<code>or</code>. Beispiel mit magischen Zahlen:
+<code>(z_magic or n_magic) and not stable</code>.</p>
 <p><strong>Eigene Vorlagen:</strong> „Als Vorlage speichern …“ merkt sich die ganze Auswahl (Achsen, auch Formeln,
 Filter, Bedingung, Verbinden, Ausgleichsgerade). Eigene Vorlagen stehen mit ★ in der Vorlagenliste und
 lassen sich wieder löschen.</p>

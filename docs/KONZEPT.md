@@ -312,6 +312,11 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    nach Kategorie, Export als Klassentabelle), Kategorien als Achse mit fester Streuung; dazu
    Zielhilfe beim Kalibrieren der Nuklidkarte (`chartviewer.paint_reticle`, 128 px, im Fenster gezeichnet
    mit Standard-Fadenkreuz darüber: Qubes OS leitet nur Standard-Cursor weiter, eigene Cursorbilder nicht).
+   **Teil D (2026-12-08):** Größen `z_magic`, `n_magic`, `a_magic`, `doubly_magic`; Schalter „Magische Zahlen“
+   hebt doppelt magische Nuklide in jedem Plot hervor (`render._doubly_magic`); Verbinden nach magischen
+   Zahlen, stabil, Z − N, N − Z, N/Z (`data.group_keys`, ein Nuklid kann in mehreren Gruppen stehen);
+   Mehrfachauswahl im Plot-Tab („Auswahl …“, ◀ ▶, Strg+Klick; `set_highlight(..., marked)`); Hinweis
+   zur Rangfolge (`formula.PRECEDENCE_NOTE`); Knopf „Externe Nuklidkarte“ farbig abgesetzt.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
    - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
      `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,

@@ -16,6 +16,7 @@ import csv
 import math
 import zlib
 from dataclasses import dataclass, field, replace
+from fractions import Fraction
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
@@ -108,6 +109,16 @@ def decay_share(db: NucDB, n: Nuclide, category: str) -> float | None:
 #: Klassen gerade/ungerade (erster Buchstabe Z, zweiter N), Reihenfolge der Legende
 EVEN_ODD = {"gg": "Z gerade, N gerade", "gu": "Z gerade, N ungerade", "ug": "Z ungerade, N gerade",
             "uu": "Z ungerade, N ungerade"}
+
+
+def is_magic(v: int) -> bool:
+    """Ist die Zahl magisch (abgeschlossene Schale, :data:``MAGIC_NUMBERS``)?"""
+    return v in MAGIC_NUMBERS
+
+
+def doubly_magic(n: Nuclide) -> bool:
+    """Z und N beide magisch (z. B. He-4, O-16, Ca-40, Ca-48, Sn-132, Pb-208)."""
+    return is_magic(n.z) and is_magic(n.n)
 
 
 def even_odd(n: Nuclide) -> str:
@@ -241,6 +252,10 @@ _BUILTIN: list[Field] = [
     Field("n_over_z", "N/Z", lambda _d, n: n.n / n.z if n.z else None),
     Field("isomer", "Isomerzustand", lambda _d, n: n.isomer, integer=True),
     Field("stable", "Stabil (1 = ja, 0 = nein)", lambda _d, n: int(n.stable), integer=True),
+    Field("z_magic", "Z magisch (1 = ja, 0 = nein)", lambda _d, n: int(is_magic(n.z)), integer=True),
+    Field("n_magic", "N magisch (1 = ja, 0 = nein)", lambda _d, n: int(is_magic(n.n)), integer=True),
+    Field("a_magic", "A magisch (1 = ja, 0 = nein)", lambda _d, n: int(is_magic(n.a)), integer=True),
+    Field("doubly_magic", "Doppelt magisch (Z und N, 1 = ja)", lambda _d, n: int(doubly_magic(n)), integer=True),
     Field("even_odd", "Gerade/ungerade (Z, N)", lambda _d, n: even_odd(n), categorical=True),
     Field("b_a_mev", "Bindungsenergie pro Nukleon B/A", _scaled("binding_energy_per_nucleon_kev", 1000.0), "MeV",
           quantity="binding_energy_per_nucleon_kev"),
@@ -280,6 +295,7 @@ _BUILTIN: list[Field] = [
 GROUPS = ("Kern", "Massen und Energien", "Zerfall", "Neutronen", "Weitere", "Eigene Formeln", "Ausdrücke")
 _GROUP_OF = {
     **dict.fromkeys(("z", "n", "a", "n_minus_z", "z_minus_n", "n_over_z", "isomer", "stable", "even_odd",
+                     "z_magic", "n_magic", "a_magic", "doubly_magic",
                      "abundance_percent", "level_energy_kev"), "Kern"),
     **dict.fromkeys(("b_a_mev", "mass_excess_mev", "q_alpha_mev", "inv_sqrt_q_alpha", "z_over_sqrt_q_alpha",
                      "s_n_mev", "s_2n_mev", "s_p_mev", "s_2p_mev", "mass_u", "mass_excess_kev",
@@ -404,7 +420,10 @@ def _jitter(name: str) -> float:
 #: Filter "hat Zerfallsart" (Kategorien wie bei der Einfärbung)
 DECAY_FILTERS = [k for k in DECAY_CATEGORIES if k not in ("stabil", "unbekannt")]
 #: Linien zwischen Nukliden mit gleichem Z, N oder A
-CONNECT = {"z": "Isotope (gleiches Z)", "n": "Isotone (gleiches N)", "a": "Isobare (gleiches A)"}
+CONNECT = {"z": "Isotope (gleiches Z)", "n": "Isotone (gleiches N)", "a": "Isobare (gleiches A)",
+           "magic": "magische Zahlen (Isotope mit magischem Z, Isotone mit magischem N)",
+           "stable": "stabile Nuklide", "z_minus_n": "gleicher Protonenüberschuss Z − N",
+           "n_minus_z": "gleicher Neutronenüberschuss N − Z", "n_over_z": "gleiches N/Z"}
 #: Ausgleichsgerade über alle Punkte oder je Gruppe (Gruppen wie bei ``connect``)
 FITS = {"all": "über alle Punkte", "groups": "je Gruppe"}
 
@@ -442,13 +461,45 @@ def _in_range(v: int, r: Range | None) -> bool:
     return r is None or ((r[0] is None or v >= r[0]) and (r[1] is None or v <= r[1]))
 
 
-def group_key(n: Nuclide, connect: str) -> int:
-    return {"z": n.z, "n": n.n, "a": n.a}[connect]
+def group_keys(n: Nuclide, connect: str) -> list[Any]:
+    """Gruppen, zu denen ein Nuklid beim Verbinden gehört (keine, eine oder – bei "magic" – zwei)."""
+    if connect in ("z", "n", "a"):
+        return [{"z": n.z, "n": n.n, "a": n.a}[connect]]
+    if connect == "z_minus_n":
+        return [n.z - n.n]
+    if connect == "n_minus_z":
+        return [n.n - n.z]
+    if connect == "n_over_z":
+        return [Fraction(n.n, n.z)] if n.z else []
+    if connect == "stable":
+        return [0] if n.stable else []
+    if connect == "magic":
+        return ([(0, n.z)] if is_magic(n.z) else []) + ([(1, n.n)] if is_magic(n.n) else [])
+    raise KeyError(connect)
 
 
-def group_label(key: int, connect: str) -> str:
+def group_key(n: Nuclide, connect: str) -> Any:
+    """Erste Gruppe des Nuklids (None: gehört zu keiner)."""
+    keys = group_keys(n, connect)
+    return keys[0] if keys else None
+
+
+def group_label(key: Any, connect: str) -> str:
     if connect == "z":
         return elements.symbol(key) if 0 < key <= elements.MAX_Z else f"Z = {key}"
+    if connect == "magic":
+        axis, m = key
+        if axis == 0:
+            return f"Z = {m}" + (f" ({elements.symbol(m)})" if 0 < m <= elements.MAX_Z else "")
+        return f"N = {m}"
+    if connect == "stable":
+        return "stabil"
+    if connect == "z_minus_n":
+        return f"Z − N = {key}"
+    if connect == "n_minus_z":
+        return f"N − Z = {key}"
+    if connect == "n_over_z":
+        return f"N/Z = {key}"
     return f"{connect.upper()} = {key}"
 
 
@@ -595,6 +646,10 @@ class PlotData:
     def __len__(self) -> int:
         return len(self.names)
 
+    def doubly_magic(self) -> list[int]:
+        """Indizes der doppelt magischen Nuklide (Hervorhebung bei „Magische Zahlen“)."""
+        return [i for i, n in enumerate(self.nuclides) if doubly_magic(n)]
+
     def index(self, name: str) -> int | None:
         try:
             return self.names.index(name)
@@ -718,16 +773,18 @@ def _add_sources(db: NucDB, n: Nuclide, f: Field, fs: dict[str, Field], out: set
 # ----------------------------------------------------------------------------------------------
 # Gruppen und Ausgleichsgeraden
 # ----------------------------------------------------------------------------------------------
-def groups(data: PlotData, connect: str | None = None) -> dict[int, list[int]]:
-    """Indizes der Punkte je Gruppe (gleiches Z, N oder A), innerhalb der Gruppe nach X sortiert."""
+def groups(data: PlotData, connect: str | None = None) -> dict[Any, list[int]]:
+    """Indizes der Punkte je Gruppe (z. B. gleiches Z, N oder A, siehe :data:``CONNECT``), innerhalb der
+    Gruppe nach X (dann Y) sortiert. Ein Nuklid kann in keiner oder mehreren Gruppen stehen."""
     connect = connect or data.spec.connect
     if not connect:
         return {}
-    res: dict[int, list[int]] = {}
+    res: dict[Any, list[int]] = {}
     for i, n in enumerate(data.nuclides):
-        res.setdefault(group_key(n, connect), []).append(i)
+        for k in group_keys(n, connect):
+            res.setdefault(k, []).append(i)
     for idx in res.values():
-        idx.sort(key=lambda i: data.x[i])
+        idx.sort(key=lambda i: (data.x[i], data.y[i]))
     return dict(sorted(res.items()))
 
 

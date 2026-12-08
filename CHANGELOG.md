@@ -23,6 +23,14 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   automatisch (Freedman–Diaconis) oder fest, logarithmisch bei log. X, gestapelt nach einer Kategorie;
   Export als Klassentabelle. **Kategorien als Achse** (Zerfallsart, gerade/ungerade) mit fester
   Streuung. Neue Vorlagen `halflife_hist`, `decay_count`, `halflife_by_decay`.
+- **Plots, magische Zahlen und Auswahl:** neue Größen `z_magic`, `n_magic`, `a_magic`, `doubly_magic`
+  (1/0, auch in Bedingungen und eigenen Größen). Der Schalter „Magische Zahlen“ hebt in jedem Plot die
+  doppelt magischen Nuklide hervor (Stern, Rahmen im Raster, Dreieck im Histogramm). „Verbinden“ auch
+  nach magischen Zahlen, stabilen Nukliden, gleichem Z − N, N − Z oder N/Z (`--connect magic|stable|
+  z_minus_n|n_minus_z|n_over_z`). Mehrfachauswahl im Plot-Tab: „Auswahl …“ nimmt ein Nuklid oder eine
+  Liste (`C-12, Sn-132, Pb-208`), alle werden markiert, ◀ ▶ wählt, welches das Datenfeld zeigt;
+  Strg+Klick fügt hinzu bzw. entfernt. Hinweis zu Klammern und Rangfolge (and vor or) in der Hilfe.
+- Knopf „Nuklidkarte“ heißt jetzt **„Externe Nuklidkarte“** und ist farblich abgesetzt.
 - **Nuklidkarte:** Beim Kalibrieren folgt dem Mauszeiger eine Zielhilfe (großes Quadrat aus
   haarfeinen Linien, neongrüner Ring mit schwarzem Punkt in der Mitte), darüber das Standard-Fadenkreuz.
   Sie wird im Fenster gezeichnet, weil z. B. Qubes OS eigene Cursorbilder nicht anzeigt.
