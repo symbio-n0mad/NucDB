@@ -21,7 +21,7 @@ def selftest() -> int:
         import pymupdf
 
         from nucdb.gui.chartviewer import build_tiles
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
             pdf = Path(tmp) / "t.pdf"
             doc = pymupdf.open()
             doc.new_page(width=200, height=100).insert_text((20, 50), "NucDB")

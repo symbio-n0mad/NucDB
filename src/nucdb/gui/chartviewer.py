@@ -164,12 +164,24 @@ def build_tiles(pdf: Path, out_dir: Path, page_no: int = 0, render: bool = False
             progress("Kacheln fertig.", -1)
             del img
             gc.collect()       # Dateien freigeben, bevor der Temp-Ordner gelöscht wird (Windows)
+            _drop_vips_cache()
     except BaseException:
+        _drop_vips_cache()
         shutil.rmtree(out_dir, ignore_errors=True)     # keine halbe Pyramide zurücklassen
         raise
     (out_dir / "source.json").write_text(json.dumps({"pdf": str(Path(pdf).resolve()), "page": page_no + 1,
                                                      "render": render}, ensure_ascii=False))
     return out_dir / f"{pdf.stem}.dzi"
+
+
+def _drop_vips_cache() -> None:
+    """libvips-Operationscache leeren: er hält geladene Dateien (die .v-Streifen) offen, unter Windows
+    lassen sie sich dann nicht löschen und bleiben im Kachelordner liegen."""
+    import pyvips
+
+    keep = pyvips.cache_get_max()
+    pyvips.cache_set_max(0)
+    pyvips.cache_set_max(keep)
 
 
 def _main_image(page):

@@ -99,6 +99,19 @@ def test_build_tiles_in_cache_not_next_to_pdf(tmp_path):
     assert cv.ready_dzi(pdf) is None
 
 
+def test_build_tiles_render_leaves_no_strips(tmp_path):
+    """Gerenderte Streifen (.v) werden nach dem Kacheln gelöscht – unter Windows hielt der
+    libvips-Cache sie offen, sie blieben im Kachelordner liegen."""
+    if cv.missing_build_modules():
+        pytest.skip("pymupdf/pyvips fehlen")
+    pdf = tmp_path / "karte.pdf"
+    _make_pdf(pdf)
+    out = tmp_path / "tiles"
+    dzi = cv.build_tiles(pdf, out, render=True, progress=lambda *_: None)
+    assert dzi.is_file()
+    assert list(out.rglob("*.v")) == []
+
+
 def test_chart_window_open_calibrate_jump(qapp, tmp_path):
     if cv.missing_build_modules():
         pytest.skip("pymupdf/pyvips fehlen")
