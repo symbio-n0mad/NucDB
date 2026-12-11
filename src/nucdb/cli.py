@@ -234,7 +234,8 @@ def cmd_plot(args) -> int:
         try:
             from .plotting.render import save_figure
         except ImportError:
-            print("Fehler: Bilder brauchen matplotlib (pip install 'nucdb[plot]'); "
+            from .install import install_hint
+            print(f"Fehler: Bilder brauchen matplotlib ({install_hint('plot')}); "
                   "Daten gehen ohne: -o datei.csv oder .dat", file=sys.stderr)
             return 2
         save_figure(data, out, size=(args.width, args.height), dpi=args.dpi)
@@ -358,7 +359,8 @@ def cmd_editor(args) -> int:
     try:
         from .gui.app import main as gui_main
     except ImportError as e:  # PySide6 fehlt
-        print(f"Der Editor braucht PySide6: pip install 'nucdb[gui]' ({e})", file=sys.stderr)
+        from .install import install_hint
+        print(f"Der Editor braucht PySide6 ({e}). Nachinstallieren:\n  {install_hint('gui')}", file=sys.stderr)
         return 2
     argv = ([args.db] if args.db else []) + (["--curation", args.curation] if args.curation else [])
     return gui_main(argv + (["--no-overlay"] if args.no_overlay else []))

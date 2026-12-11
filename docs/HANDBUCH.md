@@ -13,11 +13,17 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.
 
 | Zweck | Befehl |
 |---|---|
-| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"` |
-| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"` |
+| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` |
+| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` |
 | Plots als Bild ohne Editor | Extra `plot` (matplotlib) |
-| eigene Nuklidkarte (große Bild-PDF) | Extra `chart` (pymupdf, pyvips) |
+| eigene Nuklidkarte (große Bild-PDF) | `pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows) |
 | Entwicklung | `python3 -m venv .venv && .venv/bin/pip install -e '.[dev,gui,chart]'` |
+
+NucDB liegt **nicht auf PyPI**: `pip install 'nucdb[chart]'` allein findet nichts. Extras immer mit
+derselben Quelle nachinstallieren, aus der NucDB installiert wurde (Git-URL wie oben oder
+Quellordner, z. B. `pip install -e ".[chart]"`), und mit dem Python der richtigen Umgebung
+(Windows: `py -m pip …` bzw. `.venv\Scripts\python -m pip …`). Fehlt ein Extra, zeigt NucDB den
+passenden Befehl zum Kopieren an.
 
 Fertige Pakete (Wheel) und die Datenbank allein als ZIP liegen bei jedem
 [Release](https://github.com/symbio-n0mad/NucDB/releases).

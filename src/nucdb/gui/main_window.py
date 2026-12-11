@@ -287,7 +287,10 @@ class MainWindow(QMainWindow):
             from .plot_tab import PlotTab
         except ImportError as e:                       # matplotlib fehlt
             self.plot_tab = None
-            return QLabel(f"Plots brauchen matplotlib (pip install 'nucdb[gui]'): {e}")
+            from ..install import install_hint
+            lbl = QLabel(f"Plots brauchen matplotlib ({e}). Nachinstallieren:\n\n{install_hint('gui')}")
+            lbl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            return lbl
         self.plot_tab = PlotTab(self.db)
         self.plot_tab.nuclide_activated.connect(self.select_nuclide)       # „Im Editor öffnen“
         self.plot_tab.panel.edit_requested.connect(self.edit_value)

@@ -62,11 +62,11 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
 <tbody>
 <tr>
 <td>nur Lese-API und Kommandozeile (keine Abhängigkeiten)</td>
-<td><code>pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"</code></td>
+<td><code>pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"</code></td>
 </tr>
 <tr>
 <td>mit Editor und Plots</td>
-<td><code>pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.3.0"</code></td>
+<td><code>pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"</code></td>
 </tr>
 <tr>
 <td>Plots als Bild ohne Editor</td>
@@ -74,7 +74,7 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
 </tr>
 <tr>
 <td>eigene Nuklidkarte (große Bild-PDF)</td>
-<td>Extra <code>chart</code> (pymupdf, pyvips)</td>
+<td><code>pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"</code> (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows)</td>
 </tr>
 <tr>
 <td>Entwicklung</td>
@@ -82,6 +82,11 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
 </tr>
 </tbody>
 </table>
+<p>NucDB liegt <strong>nicht auf PyPI</strong>: <code>pip install 'nucdb[chart]'</code> allein findet nichts. Extras immer mit
+derselben Quelle nachinstallieren, aus der NucDB installiert wurde (Git-URL wie oben oder
+Quellordner, z. B. <code>pip install -e ".[chart]"</code>), und mit dem Python der richtigen Umgebung
+(Windows: <code>py -m pip …</code> bzw. <code>.venv\Scripts\python -m pip …</code>). Fehlt ein Extra, zeigt NucDB den
+passenden Befehl zum Kopieren an.</p>
 <p>Fertige Pakete (Wheel) und die Datenbank allein als ZIP liegen bei jedem
 <a href="https://github.com/symbio-n0mad/NucDB/releases">Release</a>.</p>
 <h2 id="2-welche-datenbank-geladen-wird">2. Welche Datenbank geladen wird</h2>

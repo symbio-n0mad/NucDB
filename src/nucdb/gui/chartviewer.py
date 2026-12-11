@@ -987,8 +987,13 @@ class ChartWindow(QMainWindow):
             return
         missing = missing_build_modules()
         if missing:
-            QMessageBox.warning(self, "Nuklidkarte", "Zum einmaligen Aufbereiten der PDF fehlen: "
-                                f"{', '.join(missing)}.\n\npip install 'nucdb[chart]'")
+            from ..install import install_hint
+            box = QMessageBox(QMessageBox.Icon.Warning, "Nuklidkarte",
+                              f"Zum einmaligen Aufbereiten der PDF fehlen: {', '.join(missing)}.\n\n"
+                              f"Nachinstallieren (Befehl lässt sich markieren und kopieren):\n\n"
+                              f"{install_hint('chart')}", parent=self)
+            box.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            box.exec()
             return
         dlg = QProgressDialog("Nuklidkarte wird einmalig aufbereitet …", None, 0, 100, self)
         dlg.setWindowTitle("Nuklidkarte")

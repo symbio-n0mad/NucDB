@@ -43,10 +43,10 @@ nucdb show Co-60
 nucdb find 609.3 --tol 1.5
 nucdb convert "3.8235 d" 1/h
 nucdb validate
-nucdb plot ba -o ba.png      # Plot als Bild (pip install 'nucdb[plot]') …
+nucdb plot ba -o ba.png      # Plot als Bild (Extra plot) …
 nucdb plot chart_decay -o karte.dat   # … oder als Daten (CSV/gnuplot, ohne matplotlib)
 nucdb plot --list            # Vorlagen und plotbare Größen
-nucdb editor                 # Oberfläche, braucht: pip install 'nucdb[gui]'
+nucdb editor                 # Oberfläche, braucht das Extra gui
 ```
 
 ## Plots
@@ -72,7 +72,7 @@ einer echten Quelle übernehmen.
 **Eigene Nuklidkarte:** NucDB liefert keine Nuklidkarte mit (Urheber- und Datenbankrecht). Eine
 eigene (z. B. die Karlsruher Nuklidkarte als PDF) lässt sich im Editor unter „Externe Nuklidkarte“ (Strg+K)
 oder mit `nucdb-chart karte.pdf` anzeigen – auch riesige Scans flüssig, weil die Seite einmalig in
-Kacheln zerlegt wird (`pip install 'nucdb[chart]'`, Kacheln im Benutzer-Cache). Nach dem Kalibrieren
+Kacheln zerlegt wird (Extra `chart`, Kacheln im Benutzer-Cache). Nach dem Kalibrieren
 (je Streifen der Karte zwei Nuklide anklicken) springt die Karte zum gewählten Nuklid, und ein Klick
 in die Karte öffnet das Nuklid im Editor.
 

@@ -396,6 +396,12 @@ verlinkbar.
 Entscheidungen (2026-11-30): Die Doku bleibt **deutsch**. Programmpakete sind ein Komfort für die
 eigenen Systeme, kein Verteilungsziel, und werden **nicht signiert**.
 
+Für später (2026-12-11): **Datenbank aus dem Netz** – optional, wenn keine Datenbank gefunden wird,
+das Datenbank-ZIP des GitHub-Releases (`nucdb-data-<version>.zip`) laden, mit `SHA256SUMS` prüfen
+und in den Benutzer-Datenordner entpacken (nur Standardbibliothek). Ebenso anbieten, eine
+vorhandene Datenbank zu **aktualisieren** (Datenstand im `manifest.json` mit dem neuesten Release
+vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
+
 ## 13. Spezifikation 1.3 (2026-12-01)
 
 - Anlass: ActivityPartitioner will Mengen als Masse annehmen („1 g U-238“, ROADMAP dort) und braucht

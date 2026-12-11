@@ -49,7 +49,8 @@ def _xlrd():
     try:
         import xlrd  # noqa: PLC0415
     except ImportError as e:  # pragma: no cover
-        raise RuntimeError("Für den PGAA-Import wird 'xlrd' benötigt: pip install 'nucdb[import]'") from e
+        from ..install import install_hint
+        raise RuntimeError(f"Für den PGAA-Import wird 'xlrd' benötigt: {install_hint('import')}") from e
     return xlrd
 
 

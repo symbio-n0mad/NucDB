@@ -5,6 +5,10 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Fehlende Extras (Windows):** Hinweise schlugen `pip install 'nucdb[chart]'` vor – NucDB liegt
+  nicht auf PyPI, das fand nichts. Jetzt nennt NucDB den Befehl für genau diese Installation
+  (laufender Python-Interpreter, Quellordner bzw. Git-URL der Installation; `nucdb.install`), im
+  Dialog zum Kopieren markierbar. Gilt für Nuklidkarte, Editor, Plots und PGAA-Import.
 - **Plots erweitert:** abgeleitete Größen Z − N, gerade/ungerade (gg/gu/ug/uu), λ, lg T½, Anteil
   und partielle Halbwertszeit je Zerfallsart (α, β⁻, β⁺/EC, SF), Qα in MeV, 1/√Qα, Z/√Qα,
   Separationsenergien Sₙ, S₂ₙ, Sₚ, S₂ₚ (aus den Massenexzessen). Filter nach Zerfallsart,
