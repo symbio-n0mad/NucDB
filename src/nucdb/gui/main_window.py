@@ -110,10 +110,20 @@ class MainWindow(QMainWindow):
             btn.setObjectName("externalChartButton")
             btn.setStyleSheet(CHART_BUTTON_STYLE)
         tb.addSeparator()
+        act_db = QAction("Datenbank …", self)
+        act_db.setToolTip("Mitgelieferte Datenbank, NucOffice-Datenordner oder eigenen Ordner wählen")
+        act_db.triggered.connect(self._choose_database)
+        tb.addAction(act_db)
+        from .dbchoice import describe
         info = QLabel()
-        info.setText(f"  Daten {self.db.data_version} · Schema {self.db.schema_version}"
+        info.setText(f"  Datenbank: {describe(self.db.location)} · Daten {self.db.data_version} · Schema {self.db.schema_version}"
                      + ("" if self.curation is None else f" · Kuration: {self.curation.location}"))
         tb.addWidget(info)
+
+    def _choose_database(self) -> None:
+        from .dbchoice import DatabaseDialog
+        if DatabaseDialog(self.db.location, self).exec():
+            QMessageBox.information(self, "NucDB", "Die Datenbank wird beim nächsten Start des Editors geöffnet.")
 
     def _build_nuclide_tab(self) -> QWidget:
         split = QSplitter()

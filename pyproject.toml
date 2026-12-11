@@ -25,6 +25,8 @@ dev = ["pytest>=8"]
 import = ["xlrd>=2"]
 # nur zum Erzeugen der HTML-Doku (tools/build_docs.py)
 docs = ["markdown>=3.5"]
+# nur zum Bauen einer eigenen Programmdatei (tools/make_exe.py); wird nicht veröffentlicht
+bundle = ["pyinstaller>=6.6"]
 # nur zum Bauen eines Releases (tools/make_release.py)
 release = ["build>=1.2"]
 

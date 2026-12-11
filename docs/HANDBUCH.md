@@ -40,6 +40,11 @@ Ohne Angabe sucht NucDB in dieser Reihenfolge (Spezifikation 2):
 Mit `--db ORDNER` (Kommandozeile) bzw. `NucDB(ordner)` wählt man eine bestimmte Datenbank, z. B.
 eine lokale mit Prompt-Gammas. `nucdb info` zeigt, welche geladen ist.
 
+Im Editor wählt **„Datenbank …“** in der Werkzeugleiste zwischen *Automatisch* (Reihenfolge oben),
+*Mitgeliefert*, *NucOffice-Datenordner* (nur wählbar, wenn NucOffice installiert ist) und einem
+*eigenen Ordner*. Die Wahl wird gemerkt und gilt ab dem nächsten Start; ein Ordner beim Aufruf
+(`nucdb-editor ORDNER`) hat Vorrang. Die Werkzeugleiste zeigt, welche Datenbank offen ist.
+
 **Ergänzungsdatenbank (Overlay):** Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
 von der zentralen Datenbank im Benutzerordner (Linux `~/.local/share/nucdb-user/`) und gelten für
 alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und sind als „eigener
@@ -342,7 +347,31 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   trifft den Atlas-Wert 13,4 b). Sr-88 fehlt (R-Matrix mit Untergrund, nicht umgesetzt).
   Direkt nachschlagen: `python -m nucdb.importers.endf <archiv> Co-59 Au-197`.
 
-## 8. Release
+## 8. Eigene Programmdatei (ohne Python)
+
+Wer den Editor ohne Python-Installation nutzen will, baut sich daraus selbst eine Programmdatei.
+Veröffentlicht werden keine – nur der Quellcode.
+
+```
+python -m venv .venv
+.venv/bin/python -m pip install -e ".[gui,chart,bundle]"      # Windows: .venv\Scripts\python …
+.venv/bin/python tools/make_exe.py                            # --no-chart: ohne Nuklidkarte
+```
+
+Ergebnis: Ordner `dist/NucDB-Editor/` mit `NucDB-Editor` bzw. `NucDB-Editor.exe` und ein ZIP
+daneben (≈ 420 MB entpackt, ≈ 250 MB gepackt). Enthalten sind Editor, Plots, Nuklidkarte, die
+mitgelieferte Datenbank und die HTML-Doku, keine Kommandozeile. Gebaut wird für das System, auf dem
+man baut (Windows-Programm nur unter Windows). Die Datei ist nicht signiert; Windows warnt beim
+ersten Start (SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).
+
+Die Programmdatei findet ihre Datenbank selbst (Abschnitt 2): ohne NucOffice die eingepackte, mit
+NucOffice dessen Datenordner; andere über „Datenbank …“. Prüfen ohne Fenster:
+`NucDB-Editor --selftest` (Datenbank, NucOffice, Nuklidkarte samt Probe-Kachelung).
+
+Weitergabe: NucDB steht unter GPL, PyMuPDF unter AGPL, die Daten unter DATA-LICENSE.md – Quellcode
+und Lizenzen gehören dazu.
+
+## 9. Release
 
 1. Version in `pyproject.toml` und `src/nucdb/__init__.py` setzen, `CHANGELOG.md` ergänzen;
    bei Formatänderungen auch Spezifikation und `SCHEMA_VERSION` (Semver-Regel der Spezifikation).
@@ -351,7 +380,7 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 3. Commit, Tag `vX.Y.Z` und Push. Der Workflow `.github/workflows/release.yml` baut dasselbe auf
    GitHub und legt das Release mit den Dateien und dem Abschnitt aus `CHANGELOG.md` an.
 
-## 9. Lizenz und Quellen
+## 10. Lizenz und Quellen
 
 Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:
 

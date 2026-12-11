@@ -50,6 +50,16 @@ def default_overlay_dir() -> Path:
     return _user_data_root() / "nucdb-user"
 
 
+def nucoffice_database() -> Path | None:
+    """Datenbank im NucOffice-Datenordner (Benutzer vor System), falls NucOffice installiert ist."""
+    return next((c for c in nucoffice_candidates() if is_database(c)), None)
+
+
+def packaged_database() -> Path | None:
+    """Mit dem Paket (bzw. Programmpaket) mitgelieferte Grunddatenbank."""
+    return PACKAGE_DATA if is_database(PACKAGE_DATA) else None
+
+
 def is_database(path: Path) -> bool:
     return (Path(path) / MANIFEST).is_file()
 

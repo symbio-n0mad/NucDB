@@ -380,7 +380,7 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 | Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
 | Hilfe (10) | ❌ keine Menüleiste (nur Werkzeugleiste) | Menüleiste mit Help/Hilfe: Kurzanleitung (F1), Dokumentation (HTML aus dem Paket), Über (Paketversion, Spezifikation, Datenstand, Quellen/CC BY 4.0) |
 | HTML-Doku (11) | 🟡 Handbuch, Spezifikation, Integration als HTML (`tools/build_docs.py`), keine Formeln | auf Sphinx + MyST umstellen (einheitlich mit den Tools, `autodoc` für die Lese-API) oder `build_docs.py` um MathJax erweitern; neues Kapitel „Physik und Rechenwege“ |
-| Programmpaket (12) | ❌ | Editor + CLI als AppImage/Windows-Zip mit Grunddatenbank (≈ 32 MB JSON); Nuklidkarten-Extra (pymupdf, pyvips) gesondert prüfen |
+| Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |
 
 Formel-Kapitel (Kandidaten), jeweils mit Umsetzung im Code und Beispiel: Einheiten und
 Jahresdefinitionen (`nucdb.units`), Zerfallskonstante und Halbwertszeit mit Unsicherheit,

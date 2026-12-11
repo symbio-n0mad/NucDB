@@ -5,6 +5,11 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Eigene Programmdatei:** `tools/make_exe.py` (Extra `bundle`, PyInstaller) baut den Editor mit Plots,
+  Nuklidkarte und mitgelieferter Datenbank als Ordner + ZIP, ohne Python. `NucDB-Editor --selftest`.
+  Programmdateien werden nicht veröffentlicht.
+- **Datenbank wählen im Editor:** „Datenbank …“ – automatisch, mitgeliefert, NucOffice oder eigener
+  Ordner (gemerkt, ab nächstem Start). Lese-API: `locate.packaged_database()`, `nucoffice_database()`.
 - **Fehlende Extras (Windows):** Hinweise schlugen `pip install 'nucdb[chart]'` vor – NucDB liegt
   nicht auf PyPI, das fand nichts. Jetzt nennt NucDB den Befehl für genau diese Installation
   (laufender Python-Interpreter, Quellordner bzw. Git-URL der Installation; `nucdb.install`), im

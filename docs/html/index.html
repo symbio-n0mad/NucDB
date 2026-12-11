@@ -37,8 +37,9 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#5-plots">5. Plots</a></li>
 <li><a href="#6-lese-api-kurzuberblick">6. Lese-API (Kurzüberblick)</a></li>
 <li><a href="#7-pflege-der-zentralen-datenbank">7. Pflege der zentralen Datenbank</a></li>
-<li><a href="#8-release">8. Release</a></li>
-<li><a href="#9-lizenz-und-quellen">9. Lizenz und Quellen</a></li>
+<li><a href="#8-eigene-programmdatei-ohne-python">8. Eigene Programmdatei (ohne Python)</a></li>
+<li><a href="#9-release">9. Release</a></li>
+<li><a href="#10-lizenz-und-quellen">10. Lizenz und Quellen</a></li>
 </ul>
 </div>
 </nav>
@@ -99,6 +100,10 @@ passenden Befehl zum Kopieren an.</p>
 </ol>
 <p>Mit <code>--db ORDNER</code> (Kommandozeile) bzw. <code>NucDB(ordner)</code> wählt man eine bestimmte Datenbank, z. B.
 eine lokale mit Prompt-Gammas. <code>nucdb info</code> zeigt, welche geladen ist.</p>
+<p>Im Editor wählt <strong>„Datenbank …“</strong> in der Werkzeugleiste zwischen <em>Automatisch</em> (Reihenfolge oben),
+<em>Mitgeliefert</em>, <em>NucOffice-Datenordner</em> (nur wählbar, wenn NucOffice installiert ist) und einem
+<em>eigenen Ordner</em>. Die Wahl wird gemerkt und gilt ab dem nächsten Start; ein Ordner beim Aufruf
+(<code>nucdb-editor ORDNER</code>) hat Vorrang. Die Werkzeugleiste zeigt, welche Datenbank offen ist.</p>
 <p><strong>Ergänzungsdatenbank (Overlay):</strong> Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
 von der zentralen Datenbank im Benutzerordner (Linux <code>~/.local/share/nucdb-user/</code>) und gelten für
 alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und sind als „eigener
@@ -474,7 +479,24 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   trifft den Atlas-Wert 13,4 b). Sr-88 fehlt (R-Matrix mit Untergrund, nicht umgesetzt).
   Direkt nachschlagen: <code>python -m nucdb.importers.endf &lt;archiv&gt; Co-59 Au-197</code>.</li>
 </ul>
-<h2 id="8-release">8. Release</h2>
+<h2 id="8-eigene-programmdatei-ohne-python">8. Eigene Programmdatei (ohne Python)</h2>
+<p>Wer den Editor ohne Python-Installation nutzen will, baut sich daraus selbst eine Programmdatei.
+Veröffentlicht werden keine – nur der Quellcode.</p>
+<pre><code>python -m venv .venv
+.venv/bin/python -m pip install -e &quot;.[gui,chart,bundle]&quot;      # Windows: .venv\Scripts\python …
+.venv/bin/python tools/make_exe.py                            # --no-chart: ohne Nuklidkarte
+</code></pre>
+<p>Ergebnis: Ordner <code>dist/NucDB-Editor/</code> mit <code>NucDB-Editor</code> bzw. <code>NucDB-Editor.exe</code> und ein ZIP
+daneben (≈ 420 MB entpackt, ≈ 250 MB gepackt). Enthalten sind Editor, Plots, Nuklidkarte, die
+mitgelieferte Datenbank und die HTML-Doku, keine Kommandozeile. Gebaut wird für das System, auf dem
+man baut (Windows-Programm nur unter Windows). Die Datei ist nicht signiert; Windows warnt beim
+ersten Start (SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).</p>
+<p>Die Programmdatei findet ihre Datenbank selbst (Abschnitt 2): ohne NucOffice die eingepackte, mit
+NucOffice dessen Datenordner; andere über „Datenbank …“. Prüfen ohne Fenster:
+<code>NucDB-Editor --selftest</code> (Datenbank, NucOffice, Nuklidkarte samt Probe-Kachelung).</p>
+<p>Weitergabe: NucDB steht unter GPL, PyMuPDF unter AGPL, die Daten unter DATA-LICENSE.md – Quellcode
+und Lizenzen gehören dazu.</p>
+<h2 id="9-release">9. Release</h2>
 <ol>
 <li>Version in <code>pyproject.toml</code> und <code>src/nucdb/__init__.py</code> setzen, <code>CHANGELOG.md</code> ergänzen;
    bei Formatänderungen auch Spezifikation und <code>SCHEMA_VERSION</code> (Semver-Regel der Spezifikation).</li>
@@ -483,7 +505,7 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
 <li>Commit, Tag <code>vX.Y.Z</code> und Push. Der Workflow <code>.github/workflows/release.yml</code> baut dasselbe auf
    GitHub und legt das Release mit den Dateien und dem Abschnitt aus <code>CHANGELOG.md</code> an.</li>
 </ol>
-<h2 id="9-lizenz-und-quellen">9. Lizenz und Quellen</h2>
+<h2 id="10-lizenz-und-quellen">10. Lizenz und Quellen</h2>
 <p>Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:</p>
 <blockquote>
 <p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
