@@ -253,43 +253,24 @@ class MainWindow(QMainWindow):
         return w
 
     def _build_peak_tab(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        row = QHBoxLayout()
-        self.peak_energy = QLineEdit()
-        self.peak_energy.setPlaceholderText("Energie, z. B. 609.3 oder 1,4608 MeV")
-        self.peak_tol = QLineEdit("1.0")
-        self.peak_tol.setMaximumWidth(80)
-        self.peak_minhl = QLineEdit()
-        self.peak_minhl.setPlaceholderText("min. T½, z. B. 1 h")
-        self.peak_minhl.setMaximumWidth(160)
-        b = QPushButton("Suchen")
-        b.clicked.connect(self.peak_search)
-        self.peak_energy.returnPressed.connect(self.peak_search)
-        for x in (QLabel("Energie:"), self.peak_energy, QLabel("± keV:"), self.peak_tol, self.peak_minhl, b):
-            row.addWidget(x)
-        row.addStretch()
-        lay.addLayout(row)
-        cols = [Column("erwartet keV", lambda m: _g(m.energy_kev, 8), lambda m: m.energy_kev, align_right=True),
-                Column("Δ keV", lambda m: f"{m.delta_kev:+.3f}", lambda m: abs(m.delta_kev), align_right=True),
-                Column("Nuklid", lambda m: getattr(m.line, "nuclide", None) or getattr(m.line, "origin", None)
-                       or "—"),
-                Column("Art", lambda m: {"decay": "Linie", "single_escape": "Single-Escape",
-                                         "double_escape": "Double-Escape", "special": "Sonderlinie"}.get(m.kind, m.kind)
-                       + (f" ({m.line.kind})" if m.kind == "special" else "")),
-                Column("Intensität %", lambda m: _pct(getattr(m.line, "intensity", None)),
-                       lambda m: getattr(m.line, "intensity", None) or -1.0, align_right=True),
-                Column("Bewertung", lambda m: f"{m.score:.3g}", lambda m: m.score, align_right=True),
-                Column("Quelle", lambda m: m.line.source),
-                Column("Herkunft", lambda m: _origin(m.line))]
-        self.peak_view, self.peak_model, _ = make_table(cols, self)
-        self.peak_view.doubleClicked.connect(lambda _i: self._jump_from_peak())
-        lay.addWidget(self.peak_view, 1)
-        hint = QLabel("Doppelklick öffnet das Nuklid. Sortiert nach Bewertung (Intensität × Nähe). "
-                      "Prompt-Gammas werden hier nie gemischt.")
-        hint.setWordWrap(True)
-        lay.addWidget(hint)
-        return w
+        """Peak-Suche (eigenes Modul): Doppelklick öffnet das Nuklid, Auswahl lässt die Nuklidkarte folgen."""
+        from .peak_tab import PeakTab
+        self.peak_tab = PeakTab(self.db, self)
+        self.peak_tab.nuclide_activated.connect(self.select_nuclide)
+        self.peak_tab.nuclide_selected.connect(self._peak_selected)
+        self.peak_tab.mark_requested.connect(self._mark_in_chart)
+        self.peak_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
+        return self.peak_tab
+
+    def _peak_selected(self, name: str) -> None:
+        if self.chart is not None and self.chart.isVisible() and self.chart_follow.isChecked():
+            self.chart.show_nuclide(name)
+
+    def _mark_in_chart(self, nuclides: list) -> None:
+        self.open_chart(nuclides[0] if nuclides else None)
+        n = self.chart.mark_nuclides(nuclides)
+        self.statusBar().showMessage(f"{n} von {len(nuclides)} Nukliden in der Nuklidkarte markiert"
+                                     if nuclides else "Markierungen entfernt", 8000)
 
     def _build_plot_tab(self) -> QWidget:
         """Plots (B/A, Massenexzess, Nuklidkarte N–Z, freie X/Y-Wahl); braucht matplotlib."""
@@ -557,12 +538,6 @@ class MainWindow(QMainWindow):
         if m is not None and m.daughter and self.db.has_nuclide(m.daughter):
             self.select_nuclide(m.daughter)
 
-    def _jump_from_peak(self) -> None:
-        m = selected_row(self.peak_view)
-        nuc = getattr(m.line, "nuclide", None) if m is not None else None
-        if nuc:
-            self.select_nuclide(nuc)
-
     def _jump_from_overlay(self) -> None:
         e = selected_row(self.ov_view)
         if e is not None and self.db.has_nuclide(e.nuclide):
@@ -781,33 +756,13 @@ class MainWindow(QMainWindow):
             self._guard(lambda: remove_overlay_entry(self.db.user, e), "Eigener Eintrag gelöscht")
 
     # ------------------------------------------------------------------------------------
-    # Peak-Suche
-    # ------------------------------------------------------------------------------------
-    def peak_search(self) -> None:
-        try:
-            e = units.parse_quantity(self.peak_energy.text(), "energy", default_unit="keV").value
-            tol = units.parse_quantity(self.peak_tol.text() or "1", "energy", default_unit="keV").value
-            mh = self.peak_minhl.text().strip()
-            min_hl = units.parse_quantity(mh, "half_life").value if mh else None
-        except ValueError as ex:
-            self.statusBar().showMessage(str(ex), 8000)
-            return
-        QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            res = self.db.find_gammas(e, tol, min_half_life_s=min_hl)
-        finally:
-            QGuiApplication.restoreOverrideCursor()
-        self.peak_model.set_rows(res)
-        self.peak_view.resizeColumnsToContents()
-        self.statusBar().showMessage(f"{len(res)} Treffer bei {e:g} ± {tol:g} keV", 8000)
-
-    # ------------------------------------------------------------------------------------
     # Neu laden
     # ------------------------------------------------------------------------------------
     def reload(self) -> None:
         self.db.reload()
         if self.curation is not None:
             self.curation.central.reload()
+        self.peak_tab.reset()
         self.refresh_all()
         self.statusBar().showMessage("Neu geladen", 4000)
 
@@ -819,6 +774,7 @@ class MainWindow(QMainWindow):
 
     def _check_external(self) -> None:
         if self.db.reload_if_changed():
+            self.peak_tab.reset()
             self.refresh_all()
             self.statusBar().showMessage("Ergänzungsdatenbank wurde von einem anderen Programm geändert – "
                                          "neu geladen", 8000)

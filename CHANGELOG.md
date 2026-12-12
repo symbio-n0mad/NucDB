@@ -5,6 +5,18 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Peak-Suche erweitert (Editor):** mehrere Energien auf einmal (Nuklide, die mehrere Peaks erklären,
+  zuerst; Ansicht nach Nuklid mit Gegenprobe der stärksten weiteren Linien), Suchfenster ±, nur
+  darüber, nur darunter oder Bereich, Toleranz in keV, % oder × FWHM. Wählbare Listen: γ, Röntgen,
+  511 keV je β⁺-Strahler, Sonderlinien, Escape-Peaks, α, β⁻/β⁺ (Endpunkt oder Mittelenergie),
+  Konversions- und Auger-Elektronen, Prompt-γ und Aktivierungslinien (immer als eigene Liste
+  gekennzeichnet). Filter: Intensität, Energieunsicherheit, T½, A, Z (auch Elementsymbol), N,
+  Grundzustand/Isomer, Zerfallsart, nur eigene Einträge, beliebige Größen und Formeln aus dem
+  Plot-Tab, Nuklidgruppen (Zerfallsreihen, natürliche, Spalt-/Aktivierungsprodukte, Kette ab Nuklid,
+  eigene Liste). Live-Suche, Voreinstellungen, letzter Zustand bleibt erhalten, Export als CSV oder in
+  die Zwischenablage, alle Treffer in der Nuklidkarte markieren. Neues Modul `nucdb.peaksearch`
+  (nicht Teil der Lese-API); Spezifikation unverändert.
+
 - **Eigene Programmdatei:** `tools/make_exe.py` (Extra `bundle`, PyInstaller) baut den Editor mit Plots,
   Nuklidkarte und mitgelieferter Datenbank als Ordner + ZIP, ohne Python. `NucDB-Editor --selftest`.
   Programmdateien werden nicht veröffentlicht.

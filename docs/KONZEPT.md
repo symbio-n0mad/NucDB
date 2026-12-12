@@ -317,6 +317,17 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    Zahlen, stabil, Z − N, N − Z, N/Z (`data.group_keys`, ein Nuklid kann in mehreren Gruppen stehen);
    Mehrfachauswahl im Plot-Tab („Auswahl …“, ◀ ▶, Strg+Klick; `set_highlight(..., marked)`); Hinweis
    zur Rangfolge (`formula.PRECEDENCE_NOTE`); Knopf „Externe Nuklidkarte“ farbig abgesetzt.
+   **Etappe 6d – Peak-Suche erweitert (2026-12-12):** Modul `nucdb.peaksearch` (Standardbibliothek,
+   bewusst nicht Teil der Lese-API; `find_gammas` bleibt die zugesagte Schnittstelle) und Editor-Tab
+   `gui/peak_tab.py`. Wählbare Listen (γ, Röntgen, 511 je β⁺-Strahler, Sonderlinien, Escape-Peaks, α,
+   β⁻/β⁺ nach Endpunkt- oder Mittelenergie, Konversions-/Auger-Elektronen, Prompt-γ, Aktivierungslinien;
+   Prompt/NAA immer als eigene Liste gekennzeichnet), Fenster ±/nur +/nur −/Bereich, Toleranz in keV, %
+   oder × FWHM, mehrere Peaks mit Rangfolge nach erklärten Peaks, Kernfilter (T½, A, Z, N, Zustand,
+   Zerfallsart, nur eigene Einträge, beliebige Größen/Formeln aus dem Plot-Tab), Nuklidgruppen
+   (U/Th/Np-Reihen aus den Zerfallswegen, natürliche, Spalt-/Aktivierungsprodukte, Kette ab Nuklid, eigene
+   Liste), Ansicht nach Nuklid mit Gegenprobe, Live-Suche, Voreinstellungen und letzter Zustand
+   (QSettings), CSV/Zwischenablage, Mehrfachmarkierung in der Nuklidkarte (`ChartWindow.mark_nuclides`).
+   Spezifikation unverändert.
 7. **Etappe 7 – HTML-Doku, Release, Umstellung der Konsumenten** (plotSPE, radonlab, ActivityPartitioner).
    - **NucDB-Seite erledigt (2026-11-29, v1.3.0):** Handbuch `docs/HANDBUCH.md` als HTML-Startseite,
      `CHANGELOG.md`, `python -m nucdb`, Release-Werkzeug `tools/make_release.py` (Versionen, Tests,

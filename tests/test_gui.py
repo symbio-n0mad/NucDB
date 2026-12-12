@@ -20,6 +20,14 @@ def qapp():
     return QApplication.instance() or QApplication([])
 
 
+@pytest.fixture(autouse=True)
+def _peak_settings(tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from nucdb.gui.peak_tab import PeakTab
+    ini = str(tmp_path / "peak.ini")
+    monkeypatch.setattr(PeakTab, "settings", staticmethod(lambda: QSettings(ini, QSettings.Format.IniFormat)))
+
+
 @pytest.fixture()
 def win(qapp, db, dbdir, tmp_path):
     w = MainWindow(db, Curation(tmp_path / "curation", dbdir))
@@ -40,9 +48,76 @@ def test_browse_and_search(win):
 
 
 def test_peak_search(win):
-    win.peak_energy.setText("609,3")
-    win.peak_search()
-    assert any(getattr(m.line, "nuclide", None) == "Bi-214" for m in win.peak_model.rows)
+    t = win.peak_tab
+    t.energy.setText("609,3")
+    t.search()
+    assert any(h.nuclide == "Bi-214" for h in t.model.rows)
+
+
+def test_peak_search_multi_filters_tree_export(win, tmp_path):
+    t = win.peak_tab
+    t.energy.setText("609.3; 1764.5; 1332.5")
+    t.search()
+    assert t.model.rows[0].nuclide == "Bi-214" and t.model.rows[0].peaks_explained == 2
+    t.z_hi.setText("Co")
+    t.search()
+    assert {h.nuclide for h in t.model.rows} == {"Co-60"}
+    assert "aktiv" in t.toggle.text()
+    t.z_hi.setText("xyz")                       # ungültig: rot markiert, Filter ignoriert
+    t.search()
+    assert t.z_hi.styleSheet()
+    t.z_hi.clear()
+    t.search()
+    t.view_mode.setCurrentIndex(1)
+    assert t.tree.topLevelItem(0).text(0) == "Bi-214"
+    rows = t.current_rows()
+    assert rows[0][0] == "Nuklid / Linie" and any("Gegenprobe" in r[0] for r in rows)
+    out = tmp_path / "x.csv"
+    t.export_csv(str(out))
+    assert "Bi-214" in out.read_text(encoding="utf-8-sig")
+    t.copy_results()
+
+
+def test_peak_search_modes_lists_presets(win):
+    t = win.peak_tab
+    t.energy.setText("1170")
+    t.mode.setCurrentIndex(t.mode.findData("plus"))
+    t.tol.setText("5")
+    t.search()
+    assert {h.nuclide for h in t.model.rows} == {"Co-60"}
+    t.mode.setCurrentIndex(t.mode.findData("minus"))
+    t.search()
+    assert t.model.rows == []
+    t.mode.setCurrentIndex(t.mode.findData("both"))
+    t.energy.setText("2223")
+    t.tol_unit.setCurrentIndex(t.tol_unit.findData("%"))
+    t.tol.setText("0.1")
+    t.list_checks["prompt"].setChecked(True)
+    t.search()
+    assert [h.list_key for h in t.model.rows] == ["prompt"]
+    t.save_preset("NAA", include_energy=False)
+    t.reset_filters()
+    assert not t.list_checks["prompt"].isChecked() and t.energy.text() == "2223"
+    t.apply_preset("NAA")
+    assert t.list_checks["prompt"].isChecked() and t.energy.text() == "2223"
+    t.delete_preset("NAA")
+    assert "NAA" not in t.presets()
+    t.add_extra_row("z", "20", "")
+    st = t.get_state()
+    assert st["extra"] == [["z", "20", ""]]
+    t.set_state(st)
+    assert len(t._extra_rows) == 1
+
+
+def test_peak_search_restores_last_state(qapp, db, dbdir, tmp_path):
+    w = MainWindow(db, Curation(tmp_path / "curation", dbdir))
+    w.peak_tab.energy.setText("609.3")
+    w.peak_tab.a_lo.setText("200")
+    w.peak_tab.search()
+    w.close()
+    w2 = MainWindow(db, Curation(tmp_path / "curation", dbdir))
+    assert w2.peak_tab.energy.text() == "609.3" and w2.peak_tab.a_lo.text() == "200"
+    w2.close()
 
 
 def test_add_own_gamma_via_dialog(win, db):
@@ -94,3 +169,11 @@ def test_own_decays_via_dialog(win, db):
 
 def test_parse_decays_unknown_fraction():
     assert parse_decays("At-218 ? B-") == [("At-218", None, "B-")]
+
+
+def test_chart_mark_nuclides_without_map(qapp):
+    from nucdb.gui.chartviewer import ChartWindow
+    cw = ChartWindow(None)
+    assert cw.mark_nuclides(["Co-60", "Bi-214"]) == 0      # ohne Karte: gemerkt, später nachgeholt
+    assert cw._mark_names == ["Co-60", "Bi-214"]
+    cw.close()

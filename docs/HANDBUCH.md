@@ -80,8 +80,8 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`).
   sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
   mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte. Werte lassen sich mit Doppelklick
   oder „Bearbeiten …“ ändern (siehe unten).
-- **Peak-Suche:** Linien bei einer Energie mit Bewertung, auch Escape-Peaks, 511/1022 keV und
-  Pb-Röntgenfluoreszenz.
+- **Peak-Suche:** Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
+  siehe unten.
 - **Plots:** siehe Abschnitt 5.
 - **Eigene Einträge:** alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank.
 - **Quellen** und **Änderungsprotokoll**.
@@ -112,6 +112,65 @@ Abschnitt übernommen, die Kalibrierung gleicht über alle Punkte aus und wird d
 **Einzelne Kalibrierpunkte löschen:** Rechtsklick auf den Punkt oder „Kalibrierpunkte …“ (Liste mit
 Anzeigen und Löschen). „Kalibrierung löschen“ entfernt alle Punkte nach einer Rückfrage. Nach dem Kalibrieren (je Streifen der Karte zwei Nuklide anklicken)
 folgt die Karte dem gewählten Nuklid, und ein Klick in die Karte wählt das Nuklid im Editor.
+
+### Peak-Suche
+
+**Eingabe:** eine oder mehrere Energien (Standard keV, auch `1,4608 MeV`), getrennt durch `;`,
+Leerzeichen oder „, “ (Komma mit Leerzeichen; `609,3` bleibt eine Zahl). Enter sucht sofort; mit
+„Live“ sucht der Editor bei jeder Änderung kurz verzögert von selbst.
+
+**Suchfenster:** `±` (beidseitig), `+` (nur Linien oberhalb: E ≤ Linie ≤ E + Toleranz), `−` (nur
+unterhalb) oder *Bereich von–bis*. Bei `+`/`−` bedeutet eine leere Toleranz oder `∞`: ohne Grenze.
+Die Toleranz lässt sich in keV, in % der Energie oder als Vielfaches der Detektor-FWHM angeben.
+
+**Mehrere Peaks:** Nuklide, die mehrere der gesuchten Peaks erklären, stehen oben (Spalte „Peaks
+erklärt“). Die Ansicht *nach Nuklid* fasst die Treffer je Nuklid zusammen und zeigt zur
+**Gegenprobe** die stärksten weiteren Linien, die man im Spektrum ebenfalls sehen müsste.
+
+**Filter** (Knopf „Filter“ klappt den Bereich ein und aus und zeigt die Zahl aktiver Filter):
+
+- *Linien:* γ, Röntgen, 511 keV je β⁺-Strahler, Sonderlinien (511/1022 keV, Pb-Röntgen …),
+  Escape-Peaks, α, β⁻, β⁺ (Endpunkt- oder Mittelenergie), Konversions- und Auger-Elektronen,
+  Prompt-γ (n,γ) und Aktivierungslinien (NAA). Prompt-Gammas und Aktivierungslinien sind standardmäßig
+  aus und stehen immer als eigene Liste in der Tabelle; sie werden nie als Zerfallslinie ausgegeben.
+  Dazu Intensität von–bis (%), „Linien ohne Intensität ausblenden“ und eine Höchstgrenze für die
+  Energieunsicherheit.
+- *Kern:* T½ von–bis (mit Einheit, auch `∞`), A, Z (Zahl oder Elementsymbol), N, nur Grundzustände
+  oder nur Isomere, Zerfallsart (α, β⁻, β⁺/EC, IT, SF), nur eigene Einträge. Bei Prompt-Gammas zählt
+  das Target, bei Aktivierungslinien das Produkt. Sonderlinien gehören zu keinem Kern und entfallen,
+  sobald ein Kern- oder Gruppenfilter gesetzt ist.
+- *Nuklidgruppe:* U-238-, U-235-, Th-232-, Np-237-Reihe (aus den Zerfallswegen), natürliche
+  Radionuklide, häufige Spalt- und Aktivierungsprodukte, Zerfallskette ab einem Nuklid oder eine eigene
+  Liste (eintippen oder aus einer Textdatei laden), jeweils „nur diese“ oder „ausschließen“.
+- *Weitere Eigenschaften:* beliebig viele Bereiche für jede Größe aus dem Plot-Tab, auch Ausdrücke
+  (z. B. `q_alpha_kev` von 4000, `b_a_mev` bis 8).
+
+Ungültige Eingaben werden rot markiert und bei der Suche übergangen.
+
+**Voreinstellungen:** „Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
+„Filter zurücksetzen“ stellt den Standard her. Der letzte Zustand wird beim nächsten Start
+wiederhergestellt.
+
+**Ergebnis:** Doppelklick öffnet das Nuklid. Ist die Nuklidkarte offen und „Nuklidkarte folgt“ an,
+springt sie zum gewählten Treffer. „In Nuklidkarte markieren“ rahmt alle gefundenen Nuklide magenta
+ein. „Kopieren“ (Tabulator-getrennt) und „CSV …“ (Semikolon, UTF-8) exportieren die aktuelle Ansicht.
+
+**Eigene Prompt-Gammas und Aktivierungslinien:** Die mitgelieferte Datenbank enthält keine (Lizenz
+der Quelle). Eigene Linien kommen in die Ergänzungsdatenbank (Linux `~/.local/share/nucdb-user/`,
+Windows `%LOCALAPPDATA%\nucdb-user\`) als Datei `prompt_gamma.json` bzw. `activation_gamma.json`
+im Format der Spezifikation (Abschnitte 4.9 und 4.10), zum Beispiel:
+
+```json
+{"format": "nucdb/prompt_gamma", "schema_version": "1.3.0",
+ "records": [
+  {"target": "Fe-56", "product": "Fe-57", "element": "Fe", "energy_kev": 7631.1,
+   "sigma_partial_b": 0.653, "source": "user"}
+ ]}
+```
+
+Danach „Neu laden“ (F5). Die Linien erscheinen als eigene Einträge in der Peak-Suche und in allen
+Tools, die die Lese-API verwenden. Wer die lizenzierten PGAA-Daten hat, baut stattdessen eine lokale
+Datenbank (`nucdb build db-local --src db-source --local`, Abschnitt 2).
 
 ## 5. Plots
 

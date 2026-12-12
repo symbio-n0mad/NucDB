@@ -51,6 +51,7 @@ OVERVIEW_MAX = 1024    # Übersichtsstufe, die immer im Speicher liegt
 #: eigenes Cursorbild: Qubes OS (und manche Fernzugriffe) zeigen nur Standard-Cursor an.
 CALIBRATION_CURSOR_SIZE = 128
 NEON_GREEN = QColor(57, 255, 20)
+MARK_MAGENTA = QColor(255, 40, 200)
 LABEL_BG = QColor(0, 0, 0, 215)          # Hintergrund der Beschriftungen (Kontrast auf jeder Karte)
 POINT_HIT_PX = 12                        # Rechtsklick so nah an einem Kalibrierpunkt trifft ihn
 CALIBRATION = "calibration.json"
@@ -573,6 +574,7 @@ class TileViewer(QWidget):
         self._drag = None
         self._press = None
         self.marker: tuple[QPointF, QPointF, str] | None = None   # Mitte, Halbgröße, Text
+        self.marks: list[tuple[QPointF, QPointF, str]] = []        # weitere Markierungen (Peak-Suche)
         self.points: list[tuple[QPointF, int, str]] = []          # Kalibrierpunkte (Punkt, Abschnitt, Nuklid)
         self.show_point_names = False        # Namen an den Kalibrierpunkten (beim Kalibrieren)
         self._pending_center: tuple[QPointF, float | None] | None = None
@@ -631,6 +633,11 @@ class TileViewer(QWidget):
 
     def set_marker(self, center: QPointF | None, half: QPointF | None = None, text: str = "") -> None:
         self.marker = None if center is None else (center, half or QPointF(0, 0), text)
+        self.update()
+
+    def set_marks(self, marks: list[tuple[QPointF, QPointF, str]]) -> None:
+        """Mehrere Nuklide zugleich markieren (Rahmen in Magenta, z. B. Treffer der Peak-Suche)."""
+        self.marks = list(marks)
         self.update()
 
     def to_image(self, pos: QPointF) -> QPointF:
@@ -715,6 +722,17 @@ class TileViewer(QWidget):
             p.drawEllipse(s, 7, 7)
             label = f"{name} · {seg}" if self.show_point_names and name else str(seg)
             draw_label(p, s + QPointF(10, -10), label, col.lighter(160))
+        for c, half, text in self.marks:
+            s = self.to_screen(c)
+            hw, hh = max(6.0, half.x() * self.scale), max(6.0, half.y() * self.scale)
+            r = QRectF(s.x() - hw, s.y() - hh, 2 * hw, 2 * hh)
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(QColor(0, 0, 0, 200), 4))
+            p.drawRect(r)
+            p.setPen(QPen(MARK_MAGENTA, 2))
+            p.drawRect(r)
+            if text and hw >= 14:
+                draw_label(p, QPointF(r.left(), r.top() - 4), text, MARK_MAGENTA.lighter(130), size=9)
         if self.marker is not None:
             c, half, text = self.marker
             s = self.to_screen(c)
@@ -1061,6 +1079,8 @@ class ChartWindow(QMainWindow):
         if self._pending_jump:
             name, self._pending_jump = self._pending_jump, None
             self.show_nuclide(name)
+        if self._mark_names:
+            self.mark_nuclides(self._mark_names)
 
     def _zoom_text(self, s: float) -> None:
         self.zoom.setText(f"{s * 100:.1f} %   ·   {self._size}")
@@ -1249,6 +1269,32 @@ class ChartWindow(QMainWindow):
         self.viewer.center_on(pt, max(current, 80 / max(cw, 1e-9)))
         self.goto.setText(names.normalize(name))
         return True
+
+    _mark_names: list[str] = []
+
+    def mark_nuclides(self, names_: list[str]) -> int:
+        """Mehrere Nuklide markieren (leere Liste: Markierungen entfernen). Liefert die Zahl der
+        eingezeichneten; ohne Karte/Kalibrierung 0 (wird nachgeholt, sobald eine Karte geladen ist)."""
+        self._mark_names = list(names_)
+        if self.viewer is None:
+            return 0
+        marks = []
+        for name in self._mark_names:
+            try:
+                nid = names.parse(names.normalize(name))
+            except ValueError:
+                continue
+            pt = self.calibration.to_image(nid.a - nid.z, nid.z)
+            if pt is None:
+                continue
+            cw, ch = self.calibration.cell_size(nid.a - nid.z, nid.z)
+            marks.append((pt, QPointF(cw / 2, ch / 2), names.normalize(name)))
+        self.viewer.set_marks(marks)
+        if self._mark_names and not marks:
+            self.statusBar().showMessage("Karte ist noch nicht kalibriert („Kalibrieren“).", 8000)
+        elif marks:
+            self.statusBar().showMessage(f"{len(marks)} Nuklide markiert (Magenta).", 8000)
+        return len(marks)
 
     def closeEvent(self, e):  # noqa: N802
         if self.viewer is not None:
