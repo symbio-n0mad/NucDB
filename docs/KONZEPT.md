@@ -450,7 +450,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Alle neuen Niveau- und Prompt-Daten kommen nur nach `db-local/` (gitignore), nie in `src/nucdb/data`, Releases oder Programmpakete.
 - Eigene Quellen `ENSDF-LEVELS` und `EGAF` mit `redistributable: false`. `validate --distributable` sperrt sie, ein Test sichert das ab.
 - Veröffentlicht wird nur Code. Bleibt die Lizenz offen, holt sich jeder Benutzer die Daten selbst (`nucdb fetch levels`, `nucdb fetch egaf`).
-- Lizenz klären: Anfrage an IAEA-NDS und NNDC entwerfen, abschicken würdest du sie. Bisher fand sich keine ausdrückliche Lizenz.
+- Lizenz klären: Anfrage an IAEA-NDS und NNDC entwerfen, abschicken würdest du sie. Für LiveChart sind inzwischen Nutzungsbedingungen gefunden (Abschnitt 16), für EGAF nicht.
 
 ### Schritt 1: Niveaus an den Gammalinien
 - Start- und Endniveau aus dem vorhandenen LiveChart-Cache lesen (bei rund 74 % der Zeilen vorhanden), kein Download nötig.
@@ -484,9 +484,9 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit, Push nur auf Anweisung.
 - Prüffälle: Co-60, Cs-137/Ba-137m, Eu-152, ein α-Strahler, dazu H(n,γ) 2223 keV und Fe(n,γ).
 
-### Von dir zu entscheiden
-- Die veröffentlichte Datenbank (v1.4.0) enthält bereits ENSDF-Zerfallsdaten samt Tochterniveaus bei α und β. Vorschlag: unverändert lassen und in die Lizenzanfrage aufnehmen. Einverstanden?
-- Soll Schritt 4 vorgezogen werden?
+### Entscheidungen (2026-12-16)
+- Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
+- Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
 ## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden, noch nicht begonnen)
 
@@ -497,12 +497,10 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Tab „Eigene Einträge“ erscheint nur, wenn es welche gibt; über das Menü ist er immer erreichbar.
 - Reihenfolge: Schritte 1 bis 5 vor den Niveauschemata (Abschnitt 14), eigene PDFs (Schritt 6) danach.
 
-### Schritt 1: Neutron reparieren
-- Ursache: `MainWindow.show_nuclide` ruft `db.element(0)` auf; die Elementliste beginnt bei Z = 1, also `KeyError`. Die Anzeige bricht ab, bevor die Daten erscheinen.
-- Behebung in der GUI: fehlendes Element abfangen wie in `nuclide_panel.py`, als Namen „Neutron“ aus `nucdb.elements` zeigen. `db.elements()` bleibt bei Z = 1 bis 118, damit sich für andere Tools nichts ändert.
-- Vorhanden, nur nicht angezeigt: T½ 609,8 s, Masse, Qβ⁻ 782,347 keV, Spin, Zerfall n → H-1 (β⁻, 100 %).
-- Wirklich fehlend: die β⁻-Linie. LiveChart hat sie (Endpunkt 781,92 keV, Mittel 301,37 keV, 100 %), aber `livechart_fetch.py` überspringt Z = 0. Ausnahme entfernen, `1n_bm.csv` holen, Datenbank neu bauen, Datenstand erhöhen. Der Importer liest die Datei schon richtig.
-- Tests: jedes Nuklid der Liste lässt sich ohne Fehler anzeigen; `db.betas("n-1")` liefert genau eine Linie; der Neubau ändert sonst nichts.
+### Schritt 1: Neutron reparieren (erledigt 2026-12-16)
+- Anzeige: `element_of()` in `gui/nuclide_panel.py` liefert auch für Z = 0 einen Namen. `db.elements()` bleibt bei Z = 1 bis 118, für andere Tools ändert sich nichts.
+- Daten: `livechart_fetch.py` **und** `livechart.py` schlossen Z = 0 aus; beides behoben. Der Neubau ergab genau eine neue Zeile (β⁻, Endpunkt 781,92 keV, Mittel 301,37 keV, 100 %), sonst keine geänderten Messwerte. Datenstand 2026.12.1.
+- Tests: ein Nuklid je Element samt Neutron wird im Editor und im Datenfeld der Plots angezeigt; Import der Neutronlinie.
 
 ### Schritt 2: Menüleiste, schlanke Werkzeugleiste
 
@@ -613,3 +611,29 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - 1, 2, 3, 4, 5, dann Abschnitt 14, dann 6. Je Schritt Tests, Handbuch, `CHANGELOG.md` und ein eigener Commit. Push und Tags nur auf Anweisung.
 - Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
 - Nach Schritt 5 ist ein Release sinnvoll (Paket 1.5.0, Spezifikation 1.4). Danach können die anderen Tools auf die Quellenwahl umstellen.
+
+## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16)
+
+Grundregel (entschieden 2026-12-16): Was sich nicht belegen lässt, bleibt lokal (`redistributable: false`). Keine Rechtsberatung, nur der Stand der gefundenen Texte.
+
+| Quelle | Gefunden | Einschätzung |
+|---|---|---|
+| ENSDF über IAEA LiveChart | Die API-Anleitung verlinkt `nucleus.iaea.org/Pages/Others/Terms-Of-Use.aspx`: Inhalte dürfen angepasst, kopiert und in kommerziellen und nichtkommerziellen Produkten genutzt werden, mit Nennung der IAEA und ohne Anschein einer Empfehlung. Rechte Dritter bleiben vorbehalten. Die Copyright-Seite der Nuclear Data Section (nur als Suchzitat gesehen, Abruf gesperrt) erlaubt die Wiedergabe mit Quellenangabe, verbietet aber Gebühren für die Daten. | Weitergabe erlaubt, kostenlos und mit Nennung |
+| DDEP (LNHB/CEA) | Keine Nutzungsbedingungen: weder auf lnhb.fr noch in den Lara-Dateien noch im Impressum der Monographie BIPM-5 Band 8. LNHB beansprucht Copyright an der Lara-Anwendung. Die CC-BY-Regel der BIPM-Website lässt sich den Lara-Dateien nicht zuordnen. | **fraglich** |
+| NUBASE2020, AME2020 | Artikel unter CC BY 3.0 (laut `sources.json`, hier nicht erneut geprüft) | unkritisch |
+| ENDF/B-VIII.1, CIAAW, CODATA, XDB | nicht erneut geprüft; σ-Werte selbst berechnet, sonst einzelne Zahlenwerte | unkritisch |
+
+- **Fehler in eigener Sache:** `DATA-LICENSE.md` stellt die gesamten Daten unter CC BY 4.0. Das können wir nur für den eigenen Anteil (Auswahl, Aufbau, Berechnungen) zusagen; für die Quelldaten gelten deren Bedingungen. Bei DDEP steht „Frei zugänglich, Zitat erforderlich“, ein Beleg für die Erlaubnis zur Weitergabe fehlt.
+- Öffentlich sind die DDEP-Daten im Repository (seit 2026-11-24), im Release v1.4.0 (Wheel, Quellpaket, Daten-ZIP) und in den Tags v1.1.0 und v1.2.0.
+
+### Folgen ohne DDEP (Probebau)
+- Keine Halbwertszeit geht verloren; 196 ändern sich, 21 davon um mehr als 1 % (At-215 63 %, Rn-217 10 %, Pd-107 9 %).
+- 15 Nuklide ohne Gammalinien (u. a. Cl-36, Sr-89, Tc-99, Rn-222, Po-210, Po-214, Po-218), 13 ohne Alphalinien (u. a. Po-213 bis Po-216, Bi-214, Pu-241). Ursache sind vermutlich die Importgrenzen für ENSDF (T½ ≥ 1 s, Intensität ≥ 0,1 %); dann lassen sich die Linien von dort nachladen.
+- Wichtige Linien bleiben, mit kleinen Abweichungen: Cs-137 85,10 → 85,1 %, Eu-152 (122 keV) 28,41 → 28,53 %, K-40 10,34 → 10,66 %.
+
+### Vorschlag
+1. DDEP auf `redistributable: false` setzen und nur noch in lokale Datenbanken bauen. ENSDF für die kurzlebigen Glieder der Zerfallsreihen nachladen.
+2. `DATA-LICENSE.md`, `sources.json`, Manifest, README, Handbuch, Spezifikation und Quellenvermerke berichtigen.
+3. Release 1.4.1 ohne DDEP, danach die Tools umstellen (Nuc-LSC Studio hängt an v1.4.0) und die Dateien des Releases v1.4.0 entfernen.
+4. Beim LNHB schriftlich um Erlaubnis fragen. Kommt sie, wird DDEP wieder verteilt.
+5. Die Git-Historie nur umschreiben, falls das LNHB es verlangt: Das bricht alle Installationen, die auf Tags oder Commits verweisen.
