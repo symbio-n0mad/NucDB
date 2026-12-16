@@ -179,10 +179,12 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 
 ## 3b. Entscheidungen (2026-11-20, Runde 3) – Design steht in `NUCDB-SPEC.md` v0.3
 
-- G1 **DDEP bevorzugt**, sonst ENSDF/LiveChart (Feld `decay_source` je Nuklid).
+- G1 **DDEP bevorzugt**, sonst ENSDF/LiveChart (Feld `decay_source` je Nuklid). *Seit 2026-12-16 nur noch in
+  lokalen Datenbanken, siehe Abschnitt 16.*
 - G2 **Overlay** für Nutzereinträge, gemeinsam für alle Tools. Von Beginn an wird eine
   **umfangreiche Offline-DB** mitgeliefert.
-- G3 Daten unter **CC BY 4.0**, Code unter GPL-3.0.
+- G3 Daten unter **CC BY 4.0**, Code unter GPL-3.0. *Berichtigt 2026-12-16: CC BY 4.0 nur für den eigenen
+  Anteil, siehe Abschnitt 16.*
 - G4 PGAA-Excel **auf Eis**: Die Quelle bekommt `redistributable: false`, `db-source/` steht in
   `.gitignore`, und `prompt_gamma.json` bleibt in der verteilten DB vorerst leer
   (freie Alternative prüfen: IAEA EGAF).
@@ -623,13 +625,20 @@ Grundregel (entschieden 2026-12-16): Was sich nicht belegen lässt, bleibt lokal
 | NUBASE2020, AME2020 | Artikel unter CC BY 3.0 (laut `sources.json`, hier nicht erneut geprüft) | unkritisch |
 | ENDF/B-VIII.1, CIAAW, CODATA, XDB | nicht erneut geprüft; σ-Werte selbst berechnet, sonst einzelne Zahlenwerte | unkritisch |
 
-- **Fehler in eigener Sache:** `DATA-LICENSE.md` stellt die gesamten Daten unter CC BY 4.0. Das können wir nur für den eigenen Anteil (Auswahl, Aufbau, Berechnungen) zusagen; für die Quelldaten gelten deren Bedingungen. Bei DDEP steht „Frei zugänglich, Zitat erforderlich“, ein Beleg für die Erlaubnis zur Weitergabe fehlt.
+- **Fehler in eigener Sache (inzwischen berichtigt):** `DATA-LICENSE.md` stellte die gesamten Daten unter CC BY 4.0. Das können wir nur für den eigenen Anteil (Auswahl, Aufbau, Berechnungen) zusagen; für die Quelldaten gelten deren Bedingungen. Bei DDEP stand „Frei zugänglich, Zitat erforderlich“, ein Beleg für die Erlaubnis zur Weitergabe fehlt.
 - Öffentlich sind die DDEP-Daten im Repository (seit 2026-11-24), im Release v1.4.0 (Wheel, Quellpaket, Daten-ZIP) und in den Tags v1.1.0 und v1.2.0.
 
-### Folgen ohne DDEP (Probebau)
+### Folgen ohne DDEP (Probebau vor dem Nachladen aus ENSDF)
 - Keine Halbwertszeit geht verloren; 196 ändern sich, 21 davon um mehr als 1 % (At-215 63 %, Rn-217 10 %, Pd-107 9 %).
 - 15 Nuklide ohne Gammalinien (u. a. Cl-36, Sr-89, Tc-99, Rn-222, Po-210, Po-214, Po-218), 13 ohne Alphalinien (u. a. Po-213 bis Po-216, Bi-214, Pu-241). Ursache sind vermutlich die Importgrenzen für ENSDF (T½ ≥ 1 s, Intensität ≥ 0,1 %); dann lassen sich die Linien von dort nachladen.
-- Wichtige Linien bleiben, mit kleinen Abweichungen: Cs-137 85,10 → 85,1 %, Eu-152 (122 keV) 28,41 → 28,53 %, K-40 10,34 → 10,66 %.
+- Wichtige Linien bleiben, mit kleinen Abweichungen: Cs-137 85,01 → 85,1 %, Eu-152 (122 keV) 28,41 → 28,53 %, K-40 10,34 → 10,66 %.
+
+### Umsetzung (2026-12-16)
+- Punkte 1 und 2 sind erledigt, Datenstand 2026.12.2: DDEP steht auf `redistributable: false` und wird nur mit `--local` gebaut. Die Testdaten sind durch erfundene Werte im Lara-Format ersetzt.
+- Nachgeladen aus ENSDF: die kurzlebigen Glieder der vier Reihen. Hätte ein Nuklid nur Linien unter 0,1 %, bleiben die stärksten (244 Linien). Ohne Gammalinien bleiben gegenüber v1.4.0 nur Cm-248 und Po-218 (ENSDF nennt keine), ohne Alphalinien keines.
+- `decay_source` ist jetzt auch bei ENSDF gesetzt (2354 Nuklide).
+- Ohne DDEP-Zweige folgt `db.chain()` ohne Schwelle den Clusterzerfällen aus NUBASE und vermischt die Reihen. Die Peak-Suche nutzt deshalb `nucdb.series`, ebenso später die Ansicht der Zerfallsreihen.
+- Offen: Punkte 3 bis 5. Seit v1.4.0 sind neue Funktionen dazugekommen, deshalb ist das nächste Release nach Semver **1.5.0**, nicht 1.4.1. Betroffen sind plotSPE und NucLab_LSC (Tag v1.4.0) und radonEYE (v1.2.0).
 
 ### Vorschlag
 1. DDEP auf `redistributable: false` setzen und nur noch in lokale Datenbanken bauen. ENSDF für die kurzlebigen Glieder der Zerfallsreihen nachladen.

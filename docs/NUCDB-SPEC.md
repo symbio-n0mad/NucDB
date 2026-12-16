@@ -1,7 +1,7 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.3** · Stand 2026-12-01 · umgesetzt ab `nucdb` 1.4.0
-Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: CC BY 4.0 · Code: GPL-3.0-or-later
+**Version der Spezifikation: 1.3** · Stand 2026-12-16 · umgesetzt ab `nucdb` 1.4.0
+Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
 ActivityPartitioner, das geplante LSC-Tool und NucOffice. Es kann in diesen Projekten direkt als
@@ -22,8 +22,8 @@ Dateien auch ohne das Paket `nucdb` lesen kann.
   **eigenen Datei** und werden nie zusammen mit Zerfallslinien geladen.
 - Jeder Wert und jede Linie nennt seine **Quelle**.
 - Eine **umfangreiche Offline-Datenbank wird mitgeliefert**: alle 4454 Nuklide aus NUBASE2020 mit
-  Massen (AME2020), Halbwertszeiten und Zerfallsarten sowie Zerfallsstrahlung (DDEP, wo evaluiert,
-  vollständig; sonst ENSDF ab 0,1 % Intensität), dazu die Standardatomgewichte der Elemente (CIAAW).
+  Massen (AME2020), Halbwertszeiten und Zerfallsarten sowie Zerfallsstrahlung (ENSDF ab 0,1 %
+  Intensität, Ausnahmen in 4.1), dazu die Standardatomgewichte der Elemente (CIAAW).
 - Eigene Einträge der Nutzer liegen in einer **Ergänzungsdatenbank** (Overlay, Abschnitt 8).
   Sie gilt für alle Tools gemeinsam. Die zentrale Datenbank bleibt dabei unverändert.
 
@@ -133,8 +133,9 @@ Jede Datei hat diesen Aufbau:
 ### 4.1 `manifest.json`
 
 ```json
-{"format": "nucdb/manifest", "schema_version": "1.3.0", "data_version": "2026.12.0",
- "created_at": "2026-11-20T12:00:00Z", "license": "CC-BY-4.0",
+{"format": "nucdb/manifest", "schema_version": "1.3.0", "data_version": "2026.12.2",
+ "created_at": "2026-12-16T12:00:00Z",
+ "license": "CC-BY-4.0 (nur NucDB-Anteil); Quelldaten: Bedingungen je Quelle in sources.json",
  "import": {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"], "min_half_life_s": 1},
  "source_priority": ["DDEP", "ENSDF-LiveChart", "NUBASE2020", "AME2020"],
  "files": {"nuclides.json": {"sha256": "…", "records": 3340}}}
@@ -142,9 +143,15 @@ Jede Datei hat diesen Aufbau:
 
 - `data_version` steigt bei jeder Datenänderung, Muster `JJJJ.MM.n`.
 - `import.min_intensity` ist die Intensitätsschwelle, ab der Strahlung importiert wurde; sie gilt
-  für die Quellen in `min_intensity_sources` (ENSDF). DDEP-Daten werden vollständig übernommen,
-  Beta-Zweige immer. `min_half_life_s`: ENSDF-Strahlung nur für Nuklide mit T½ ≥ 1 s.
-- `source_priority`: Reihenfolge der Quellen, falls die `decay_source` eines Nuklids für eine
+  für die Quellen in `min_intensity_sources` (ENSDF). Beta-Zweige werden immer übernommen. Hätte ein
+  Nuklid durch die Schwelle keine einzige Gamma- bzw. Alphalinie, bleiben seine stärksten Linien (ab 1 % der
+  stärksten) trotzdem erhalten, z. B. Po-210 803 keV mit 0,00122 %.
+  `min_half_life_s`: ENSDF-Strahlung nur für Nuklide mit T½ ≥ 1 s; die Glieder der vier Zerfallsreihen sind
+  immer dabei (Po-214, At-217 …).
+- `license`: Freitext. Eine gemeinsame Lizenz für alle Daten gibt es nicht, maßgeblich ist `license` je
+  Quelle in `sources.json`.
+- `source_priority`: Rangfolge der Quellen; sie darf Quellen nennen, die in der Datenbank nicht vorkommen
+  (DDEP nur in lokalen Datenbanken, 4.12). Sie gilt, falls die `decay_source` eines Nuklids für eine
   Datenart keine Daten hat (4.5).
 
 ### 4.2 `sources.json`
@@ -156,7 +163,7 @@ Felder je Quelle:
 - `license`: Lizenz bzw. Nutzungsbedingungen
 - `citation`: der fertige Zitiertext
 - `redistributable`: `true`/`false`. Quellen mit `false` kommen nur in lokale Builds, **nie in
-  die verteilte Datenbank**. Das betrifft derzeit die PGAA-Excel-Files.
+  die verteilte Datenbank**. Das betrifft derzeit DDEP und die PGAA-Excel-Files (4.12).
 - `file_name`, `file_sha256`, `retrieved_at`, `notes`
 
 ### 4.3 `quantities.json`
@@ -170,7 +177,7 @@ Anfängliche Größen:
 | `mass_u` | u | AME2020; Isomere: NUBASE2020 (aus dem Massenexzess, seit 1.3). Zahlenwert = Molmasse in g/mol (6) |
 | `mass_excess_kev` | keV | AME2020 / NUBASE2020 |
 | `binding_energy_per_nucleon_kev` | keV | AME2020 |
-| `half_life_s` | s | DDEP, sonst NUBASE2020 |
+| `half_life_s` | s | NUBASE2020 (lokale Datenbanken: DDEP, wo evaluiert) |
 | `level_energy_kev` | keV | NUBASE2020 (Isomere) |
 | `spin_parity` | text | NUBASE2020 |
 | `abundance_percent` | % | NUBASE2020 / IUPAC |
@@ -211,10 +218,9 @@ Beispiel (Zahlenwerte nur zur Veranschaulichung):
 
 ```json
 {"name": "Co-60", "z": 27, "a": 60, "isomer": 0, "stable": false,
- "decay_source": "DDEP",
+ "decay_source": "ENSDF-LiveChart",
  "values": {
-   "half_life_s": [{"value": 166344192, "unc": 12096, "source": "DDEP", "preferred": true},
-                   {"value": 166338000, "unc": 24000, "source": "NUBASE2020"}],
+   "half_life_s": [{"value": 166349180.1, "unc": 18934.2, "source": "NUBASE2020", "preferred": true}],
    "mass_u": [{"value": 59.933816299, "unc": 4.6e-8, "source": "AME2020", "preferred": true}]}}
 ```
 
@@ -222,10 +228,10 @@ Beispiel (Zahlenwerte nur zur Veranschaulichung):
   „beobachtungsstabile“ Nuklide, für die nur vermutete Zerfälle (`branching_flag: "?"`) bekannt sind,
   gelten als stabil; Ketten enden dort.
 - Optionale Felder: `nubase_state`, `discovery_year`, `isomer_order_uncertain` (NUBASE), `ddep_reference`
-  (Evaluator und Jahr), `ensdf_reference` (ENSDF-Bearbeiter und Stand).
+  (Evaluator und Jahr, nur in lokalen Datenbanken), `ensdf_reference` (ENSDF-Bearbeiter und Stand).
 - `decay_source`: die **bevorzugte Quelle für alle Zerfallsdaten dieses Nuklids**, also
-  Zerfallsarten und alle `decay_*`-Linien. Vorgabe ist DDEP, sofern evaluiert, sonst
-  ENSDF-LiveChart. Linien aus anderen Quellen bleiben zum Vergleich gespeichert, die API liefert
+  Zerfallsarten und alle `decay_*`-Linien. Vorgabe ist ENSDF-LiveChart,
+  in lokalen Datenbanken DDEP, sofern evaluiert. Das Feld fehlt bei Nukliden ohne Strahlungsdaten. Linien aus anderen Quellen bleiben zum Vergleich gespeichert, die API liefert
   sie aber nur auf Anfrage.
   Hat die `decay_source` für eine Datenart (z. B. Alpha-Linien) keine Daten, nimmt die API die
   erste vorhandene Quelle nach `manifest.source_priority`, sonst alphabetisch.
@@ -261,7 +267,7 @@ Aktivitäten rechnen, verwenden **immer** `effective_branching`.
 
 ### 4.6a `isomer_feeding.json`
 
-NUBASE und DDEP nennen als Tochter nur den Grundzustand (Mo-99 → Tc-99 100 %). Welcher Anteil
+NUBASE (und DDEP) nennen als Tochter nur den Grundzustand (Mo-99 → Tc-99 100 %). Welcher Anteil
 tatsächlich im **Isomer** der Tochter landet, steht hier:
 
 - `parent`, `mode` (Zerfallsart laut Quelle), `isomer` (z. B. `Tc-99m`),
@@ -280,7 +286,7 @@ Overlay wird nichts aufgeteilt. Wer die Dateien ohne `nucdb` liest, muss diese A
 vornehmen.
 
 Die Rohdaten in `decay_modes.json` sehen deshalb anders aus als das Ergebnis von `decay_modes()`.
-Beispiel Th-234: DDEP nennt β⁻ → Pa-234 mit `branching` 1,0 (100 %). Nach der Aufteilung liefert
+Beispiel Th-234: NUBASE nennt β⁻ → Pa-234 mit `branching` 1,0 (100 %). Nach der Aufteilung liefert
 `decay_modes()` β⁻ → Pa-234m mit `effective_branching` 0,9933 und β⁻ → Pa-234 mit nur noch 0,0067.
 Für Aktivitäts- und Kettenrechnungen immer `effective_branching` verwenden.
 
@@ -303,11 +309,11 @@ Gammalinien werden vom angeregten Tochterkern ausgesandt (`origin`), gehören ab
 genannten Nuklids (`nuclide`). Linien aus dem Zerfall von Folgenukliden stehen bei diesen, nie bei
 der Mutter (Sr-90 hat keine Gammas; die 2186 keV gehören zu Y-90).
 
-**Quellen der Zerfallsstrahlung:** DDEP (Lara-Dateien) liefert für die rund 250 dort evaluierten
+**Quellen der Zerfallsstrahlung:** Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
+In **lokalen** Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
 Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide haben
 `decay_source: "DDEP"`. Beta- und Elektronendaten fehlen in DDEP; für sie greift die Rückfallregel
-(4.5) auf ENSDF. Alle anderen Nuklide bekommen ihre Strahlung aus ENSDF (IAEA LiveChart), ihre
-Zerfallsarten aus NUBASE2020. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.
+(4.5) auf ENSDF. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.
 
 ### 4.8 `special_lines.json`
 
@@ -363,7 +369,7 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.
 
 ### 4.12 Lokale Datenbanken und nicht weitergebbare Quellen
 
-- Quellen mit `redistributable: false` (derzeit `PGAA-XLS`, außerdem `user` im Overlay) dürfen
+- Quellen mit `redistributable: false` (derzeit `DDEP` und `PGAA-XLS`, außerdem `user` im Overlay) dürfen
   **nie** in die verteilte Datenbank (`src/nucdb/data`, Releases, NucOffice-Verteilung).
 - Für den eigenen Gebrauch gibt es eine **lokale Datenbank** = verteilte Daten + nicht weitergebbare
   Quellen: `nucdb build db-local --src db-source --local`. Der Ordner `db-local/` steht in
@@ -547,6 +553,7 @@ db.find_prompt_gammas(2223.2, tol_kev=1.0)
 db.activation_gammas(element="Al")             # NAA-Daten (nur lokale Datenbanken, sonst leer)
 db.chain("Rn-222")                             # Kette mit Verzweigungen bis zu stabilen Nukliden
 db.chain("Th-232", min_branching=1e-6, include_unknown=False)   # ohne extrem seltene/unbekannte Zweige
+                                               # (empfohlen, sonst führt z. B. Ra-226 über ¹⁴C-Emission zu Pb-212)
 db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)  # endet an Bi-209 (T½ ≥ 10¹⁵ a), seit 1.2
 db.nuclide("Bi-209").practically_stable()       # True: stabil oder T½ ≥ PRACTICALLY_STABLE_S (seit 1.2)
 u = db.nuclide("U-238")                         # seit 1.3:
@@ -621,3 +628,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.1 | 2026-11-24 | Eigene Linien im Overlay schreiben (`add_gamma`, `add_emission`, `remove_*`, `emissions`), Sperre gegen gleichzeitiges Schreiben (`OverlayLockedError`), `overlay_changed()`/`reload_if_changed()`. Format unverändert, voll kompatibel zu 1.0 |
 | 1.2 | 2026-11-26 | Nach Rückmeldung eines Konsumenten: eigene Zerfallswege auch für zentrale Nuklide (`db.user.set_decays`/`remove_decays`/`decays`/`has_own_decays`), sie ersetzen alle zentralen Zweige des Nuklids (8). Ketten an „praktisch stabilen“ Nukliden beenden: `chain(stable_above_s=…)`, `Chain.practically_stable`, `Nuclide.practically_stable()`, Konstante `PRACTICALLY_STABLE_S` (10¹⁵ a). Th-234-Beispiel in 4.6a. Format unverändert, voll kompatibel zu 1.1 |
 | 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |
+| 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |

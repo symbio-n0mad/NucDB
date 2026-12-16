@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.3** (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-01
+**Zu NucDB-Spezifikation 1.3** (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-16
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -9,6 +9,26 @@ Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
 > und 10), dann hier „Für alle Tools“ und den Abschnitt deines Tools. Die Umstellung ist eine
 > Änderung am Programm und läuft nach den Regeln des jeweiligen Projekts (in plotSPE: als Auftrag
 > durch die Werkstatt).
+
+---
+
+## 0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)
+
+NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht belegt ist. Format und
+Lese-API bleiben gleich. Zu tun ist:
+
+- **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Sobald das nächste Release da ist,
+  darauf verweisen, auch in Programmpaketen, die `nucdb/data` mitliefern.
+- **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
+- **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
+  (Beispiele in 2.3 und 4).
+- **Texte und Abfragen**, die „DDEP“ fest nennen, auf `source` des Wertes umstellen. Das Feld
+  `ddep_reference` gibt es nur noch in lokalen Datenbanken; mit `fields.get(…)` lesen.
+- **Ketten immer mit Schwelle** abfragen: `db.chain(name, min_branching=1e-6, include_unknown=False)`. Ohne
+  Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
+  dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool
+  (`physics/chain.py`, `analysis/detect.py`) und plotSPE: `_chain_of` in `core/nuclides.py` übergibt zwar
+  `include_unknown=False`, aber kein `min_branching` und würde z. B. Po-212 der Ra-226-Kette zuordnen.
 
 ---
 
@@ -64,11 +84,12 @@ db = NucDB(pfad_aus_einstellungen) # wenn der Nutzer eine andere Datenbank gewä
 
 ### 1.4 Quellen nennen (Pflicht)
 
-Die Daten stehen unter **CC BY 4.0** und verlangen Namensnennung. Jedes Tool, das Werte anzeigt
+Alle Quellen verlangen eine Nennung, und jede hat eigene Bedingungen (`DATA-LICENSE.md`); unter CC BY 4.0
+steht nur der eigene Anteil von NucDB. Nicht den Eindruck erwecken, die IAEA empfehle das Tool. Jedes Tool, das Werte anzeigt
 oder exportiert, nennt in „Über …“ oder der Hilfe:
 
-> Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
-> und ENDF/B-VIII.1 (NNDC).
+> Nukliddaten: NucDB, nach ENSDF (IAEA LiveChart of Nuclides), NUBASE2020, AME2020 und
+> ENDF/B-VIII.1 (NNDC).
 
 Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.
 
@@ -116,7 +137,8 @@ die Quelle des einzelnen Wertes mit ausgeben.
 
 ### 1.8 Lizenz
 
-NucDB (Code) steht unter **GPL-3.0-or-later**, die Daten unter **CC BY 4.0**. Entschieden
+NucDB (Code) steht unter **GPL-3.0-or-later**, für die Daten
+gelten die Bedingungen je Quelle (`DATA-LICENSE.md`). Entschieden
 (2026-11-24): **alle Tools stehen unter der GPL**.
 
 - **plotSPE** wechselt von MIT auf GPL-3.0-or-later; der Autor (Sebastian von Döllen) hat
@@ -194,13 +216,16 @@ NucDB. Die GUI und alle Aufrufer von `plotspe.core.nuclides` bleiben unveränder
 
 ### 2.3 Was sich an Zahlen ändert
 
-113 der 117 heutigen Linien sind identisch. Die Unterschiede sind neue DDEP-Evaluationen (2025):
+Alle 117 Linien (≥ 0,5 %) aus NucDB 1.4.0 sind weiterhin vorhanden, jetzt aus ENSDF. 93 Intensitäten stimmen auf
+2 % überein. Die größten Abweichungen:
 
-| Nuklid | bisher (plotSPE) | NucDB (DDEP 2025) |
+| Nuklid | NucDB 1.4.0 (DDEP) | ab Datenstand 2026.12.2 (NUBASE2020, ENSDF) |
 |---|---|---|
-| K-40 | T½ 1,2504·10⁹ a; 1460,822 keV 10,55 % | 1,2522·10⁹ a; 10,34 % |
-| Pb-212 | T½ 10,64 h; 115,2/238,6/300,1 keV 0,624/43,6/3,18 % | 10,630 h; 0,586/43,26/3,238 % |
-| Cd-109 | 461,9 d | 461,885 d (DDEP gibt 1,2646 a an) |
+| K-40 | T½ 1,2522·10⁹ a; 1460,8 keV 10,34 % | 1,248·10⁹ a; 10,66 % |
+| Pb-212 | T½ 10,630 h; 115,2/238,6/300,1 keV 0,586/43,26/3,238 % | 10,627 h; 0,596/43,6/3,30 % |
+| Cd-109 | T½ 461,885 d; 88,03 keV 3,66 % | 461,3 d; 3,644 % |
+| Ac-228 | 911,2/969,0 keV 26,2/15,9 % | 25,8/15,8 %; schwache Linien bis 12 % kleiner |
+| Y-88 | 2734 keV 0,608 % | 0,715 % |
 
 Golden-Tests, die diese Werte enthalten, müssen nach der Umstellung bewusst neu eingefroren werden.
 
@@ -299,15 +324,16 @@ Ziel: Keine fest eingetragenen Halbwertszeiten mehr.
   ```python
   from nucdb import NucDB
   _db = NucDB()
-  RN222_HALF_LIFE_H = _db.nuclide("Rn-222").half_life("h")   # DDEP: 3,8232(8) d
+  RN222_HALF_LIFE_H = _db.nuclide("Rn-222").half_life("h")   # NUBASE2020: 3,82150(20) d
   RN222_LAMBDA = _db.nuclide("Rn-222").decay_constant("1/h")
-  PB212_HALF_LIFE_H = _db.nuclide("Pb-212").half_life("h")   # DDEP 2025: 10,630(7) h
+  PB212_HALF_LIFE_H = _db.nuclide("Pb-212").half_life("h")   # NUBASE2020: 10,627(6) h
   PB212_LAMBDA = _db.nuclide("Pb-212").decay_constant("1/h")
   ```
-- Die Werte ändern sich leicht (Rn-222: 3,8235 → 3,8232 d; Pb-212: 10,64 → 10,630 h). Tests und
+- Die Werte ändern sich leicht (Rn-222: 3,8235 → 3,8215 d; Pb-212: 10,64 → 10,627 h; mit NucDB bis
+  1.4.0 waren es 3,8232 d und 10,630 h). Tests und
   Texte, die die Zahlen nennen (`decay.py`, `buildup.py`), anpassen.
 - Für spätere Auswertungen stehen Alpha-Energien der Folgeprodukte bereit: `db.alphas("Po-218")`,
-  `db.chain("Rn-222")`, `db.chain("Rn-220")`.
+  `db.chain("Rn-222", min_branching=1e-6, include_unknown=False)`, ebenso für `Rn-220`.
 
 ---
 
@@ -317,7 +343,8 @@ Ziel: Keine fest eingetragenen Halbwertszeiten mehr.
   `mean_energy_kev`, `intensity` (pro Zerfall), `transition` (`A` erlaubt, `1U`, `2U`, `3U` …
   unique-verboten, `1NU` nicht-unique) für die Spektrenform; bei β⁺ zusätzlich `ec_intensity`.
 - Konversions- und Auger-Elektronen: `db.electrons(name)` (`type` `CE`/`AU`, `shell`).
-- Alphas: `db.alphas(name)`; Ketten und Gleichgewicht: `db.chain(...)` mit `effective_branching`.
+- Alphas: `db.alphas(name)`; Ketten und Gleichgewicht: `db.chain(...)` mit Schwelle (0) und
+  `effective_branching`.
 
 ---
 

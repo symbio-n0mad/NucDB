@@ -14,8 +14,8 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 
 Status: Paket 1.4.0, Spezifikation 1.3; Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release); die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
 Datenbank enthält alle 4454 Nuklide aus NUBASE2020 mit Massen (AME2020), Halbwertszeiten,
-Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (DDEP, wo evaluiert,
-sonst ENSDF über die IAEA LiveChart-API), thermische Einfangquerschnitte (ENDF/B-VIII.1) und die
+Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (ENSDF über die IAEA
+LiveChart-API), thermische Einfangquerschnitte (ENDF/B-VIII.1) und die
 Standardatomgewichte der Elemente (CIAAW).
 
 ## Beispiel
@@ -27,7 +27,7 @@ db = NucDB()                                   # findet die Datenbank selbst
 co = db.nuclide("60Co")
 co.half_life("a"), co.decay_constant("1/h")
 db.find_gammas(1332.5, tol_kev=1.0)            # Peak-Identifikation (ohne Prompt-Gammas)
-db.chain("Rn-222")                             # Zerfallskette
+db.chain("Rn-222", min_branching=1e-6, include_unknown=False)   # Zerfallskette ohne seltenste Zweige
 db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)   # endet an Bi-209
 
 units.parse_quantity("5,27 a", kind="half_life").value   # -> Sekunden
@@ -86,4 +86,5 @@ python3 -m venv .venv
 
 ## Lizenz
 
-Code: GPL-3.0-or-later (`LICENSE`). Daten: CC BY 4.0, mit Nennung der Primärquellen (`DATA-LICENSE.md`).
+Code: GPL-3.0-or-later (`LICENSE`). Daten: eigener Anteil CC BY 4.0; für die übernommenen
+Quelldaten gelten die Bedingungen der jeweiligen Quelle (`DATA-LICENSE.md`).

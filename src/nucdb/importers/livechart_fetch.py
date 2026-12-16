@@ -32,13 +32,18 @@ def code(z: int, a: int) -> str:
 
 
 def targets_from_db(db_path: Path, min_half_life_s: float = 1.0) -> list[tuple[int, int, set[str]]]:
-    """(Z, A, Strahlungsarten) für alle Massenketten mit einem Zustand mit T½ ≥ Grenze."""
+    """(Z, A, Strahlungsarten) für alle Massenketten mit einem Zustand mit T½ ≥ Grenze.
+
+    Die Glieder der vier Zerfallsreihen sind unabhängig von ihrer Halbwertszeit dabei (Po-214, At-217 …).
+    """
+    from .. import series
     from ..db import NucDB
     db = NucDB(db_path, overlay=False)
+    in_series = {n for root in series.SERIES.values() if db.has_nuclide(root) for n in series.members(db, root)}
     want: dict[tuple[int, int], set[str]] = {}
     for n in db.nuclides(stable=False):
         t = n.half_life_s
-        if t is None or t < min_half_life_s:
+        if t is None or (t < min_half_life_s and n.name not in in_series):
             continue
         types = want.setdefault((n.z, n.a), {"g", "x", "e"})
         for m in db.decay_modes(n.name, all_sources=True):

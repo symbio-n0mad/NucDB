@@ -658,7 +658,7 @@ class PlotData:
 
     @property
     def credit(self) -> str:
-        """Quellenvermerk (Daten CC BY 4.0), z. B. für die Bildunterschrift."""
+        """Quellenvermerk (Pflicht laut DATA-LICENSE.md), z. B. für die Bildunterschrift."""
         src = ", ".join(self.sources)
         return f"Daten: NucDB {self.data_version}" + (f" ({src})" if src else "")
 

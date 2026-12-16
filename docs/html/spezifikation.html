@@ -75,8 +75,8 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-spezifikation-der-nukliddatenbank">NucDB – Spezifikation der Nukliddatenbank</h1>
-<p><strong>Version der Spezifikation: 1.3</strong> · Stand 2026-12-01 · umgesetzt ab <code>nucdb</code> 1.4.0
-Projekt: NucDB (<code>github.com/symbio-n0mad/NucDB</code>) · Daten: CC BY 4.0 · Code: GPL-3.0-or-later</p>
+<p><strong>Version der Spezifikation: 1.3</strong> · Stand 2026-12-16 · umgesetzt ab <code>nucdb</code> 1.4.0
+Projekt: NucDB (<code>github.com/symbio-n0mad/NucDB</code>) · Daten: je Quelle (4.2, <code>DATA-LICENSE.md</code>) · Code: GPL-3.0-or-later</p>
 <p>Dieses Dokument richtet sich an <strong>Konsumenten</strong> der Datenbank: plotSPE, plotRDE/radonlab,
 ActivityPartitioner, das geplante LSC-Tool und NucOffice. Es kann in diesen Projekten direkt als
 Umsetzungsvorgabe eingelesen werden. Es beschreibt das Format vollständig, sodass ein Tool die
@@ -95,8 +95,8 @@ NucDB zu nutzen, steht in <a href="integration.html"><code>NUCDB-INTEGRATION.md<
   <strong>eigenen Datei</strong> und werden nie zusammen mit Zerfallslinien geladen.</li>
 <li>Jeder Wert und jede Linie nennt seine <strong>Quelle</strong>.</li>
 <li>Eine <strong>umfangreiche Offline-Datenbank wird mitgeliefert</strong>: alle 4454 Nuklide aus NUBASE2020 mit
-  Massen (AME2020), Halbwertszeiten und Zerfallsarten sowie Zerfallsstrahlung (DDEP, wo evaluiert,
-  vollständig; sonst ENSDF ab 0,1 % Intensität), dazu die Standardatomgewichte der Elemente (CIAAW).</li>
+  Massen (AME2020), Halbwertszeiten und Zerfallsarten sowie Zerfallsstrahlung (ENSDF ab 0,1 %
+  Intensität, Ausnahmen in 4.1), dazu die Standardatomgewichte der Elemente (CIAAW).</li>
 <li>Eigene Einträge der Nutzer liegen in einer <strong>Ergänzungsdatenbank</strong> (Overlay, Abschnitt 8).
   Sie gilt für alle Tools gemeinsam. Die zentrale Datenbank bleibt dabei unverändert.</li>
 </ul>
@@ -297,8 +297,9 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 </tbody>
 </table>
 <h3 id="41-manifestjson">4.1 <code>manifest.json</code></h3>
-<pre><code class="language-json">{&quot;format&quot;: &quot;nucdb/manifest&quot;, &quot;schema_version&quot;: &quot;1.3.0&quot;, &quot;data_version&quot;: &quot;2026.12.0&quot;,
- &quot;created_at&quot;: &quot;2026-11-20T12:00:00Z&quot;, &quot;license&quot;: &quot;CC-BY-4.0&quot;,
+<pre><code class="language-json">{&quot;format&quot;: &quot;nucdb/manifest&quot;, &quot;schema_version&quot;: &quot;1.3.0&quot;, &quot;data_version&quot;: &quot;2026.12.2&quot;,
+ &quot;created_at&quot;: &quot;2026-12-16T12:00:00Z&quot;,
+ &quot;license&quot;: &quot;CC-BY-4.0 (nur NucDB-Anteil); Quelldaten: Bedingungen je Quelle in sources.json&quot;,
  &quot;import&quot;: {&quot;min_intensity&quot;: 0.001, &quot;min_intensity_sources&quot;: [&quot;ENSDF-LiveChart&quot;], &quot;min_half_life_s&quot;: 1},
  &quot;source_priority&quot;: [&quot;DDEP&quot;, &quot;ENSDF-LiveChart&quot;, &quot;NUBASE2020&quot;, &quot;AME2020&quot;],
  &quot;files&quot;: {&quot;nuclides.json&quot;: {&quot;sha256&quot;: &quot;…&quot;, &quot;records&quot;: 3340}}}
@@ -306,9 +307,15 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <ul>
 <li><code>data_version</code> steigt bei jeder Datenänderung, Muster <code>JJJJ.MM.n</code>.</li>
 <li><code>import.min_intensity</code> ist die Intensitätsschwelle, ab der Strahlung importiert wurde; sie gilt
-  für die Quellen in <code>min_intensity_sources</code> (ENSDF). DDEP-Daten werden vollständig übernommen,
-  Beta-Zweige immer. <code>min_half_life_s</code>: ENSDF-Strahlung nur für Nuklide mit T½ ≥ 1 s.</li>
-<li><code>source_priority</code>: Reihenfolge der Quellen, falls die <code>decay_source</code> eines Nuklids für eine
+  für die Quellen in <code>min_intensity_sources</code> (ENSDF). Beta-Zweige werden immer übernommen. Hätte ein
+  Nuklid durch die Schwelle keine einzige Gamma- bzw. Alphalinie, bleiben seine stärksten Linien (ab 1 % der
+  stärksten) trotzdem erhalten, z. B. Po-210 803 keV mit 0,00122 %.
+  <code>min_half_life_s</code>: ENSDF-Strahlung nur für Nuklide mit T½ ≥ 1 s; die Glieder der vier Zerfallsreihen sind
+  immer dabei (Po-214, At-217 …).</li>
+<li><code>license</code>: Freitext. Eine gemeinsame Lizenz für alle Daten gibt es nicht, maßgeblich ist <code>license</code> je
+  Quelle in <code>sources.json</code>.</li>
+<li><code>source_priority</code>: Rangfolge der Quellen; sie darf Quellen nennen, die in der Datenbank nicht vorkommen
+  (DDEP nur in lokalen Datenbanken, 4.12). Sie gilt, falls die <code>decay_source</code> eines Nuklids für eine
   Datenart keine Daten hat (4.5).</li>
 </ul>
 <h3 id="42-sourcesjson">4.2 <code>sources.json</code></h3>
@@ -319,7 +326,7 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <li><code>license</code>: Lizenz bzw. Nutzungsbedingungen</li>
 <li><code>citation</code>: der fertige Zitiertext</li>
 <li><code>redistributable</code>: <code>true</code>/<code>false</code>. Quellen mit <code>false</code> kommen nur in lokale Builds, <strong>nie in
-  die verteilte Datenbank</strong>. Das betrifft derzeit die PGAA-Excel-Files.</li>
+  die verteilte Datenbank</strong>. Das betrifft derzeit DDEP und die PGAA-Excel-Files (4.12).</li>
 <li><code>file_name</code>, <code>file_sha256</code>, <code>retrieved_at</code>, <code>notes</code></li>
 </ul>
 <h3 id="43-quantitiesjson">4.3 <code>quantities.json</code></h3>
@@ -352,7 +359,7 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <tr>
 <td><code>half_life_s</code></td>
 <td>s</td>
-<td>DDEP, sonst NUBASE2020</td>
+<td>NUBASE2020 (lokale Datenbanken: DDEP, wo evaluiert)</td>
 </tr>
 <tr>
 <td><code>level_energy_kev</code></td>
@@ -416,10 +423,9 @@ ergänzen fehlende Werte aus den PGAA-Listen; die CIAAW-Werte haben Vorrang.</p>
 <h3 id="45-nuclidesjson">4.5 <code>nuclides.json</code></h3>
 <p>Beispiel (Zahlenwerte nur zur Veranschaulichung):</p>
 <pre><code class="language-json">{&quot;name&quot;: &quot;Co-60&quot;, &quot;z&quot;: 27, &quot;a&quot;: 60, &quot;isomer&quot;: 0, &quot;stable&quot;: false,
- &quot;decay_source&quot;: &quot;DDEP&quot;,
+ &quot;decay_source&quot;: &quot;ENSDF-LiveChart&quot;,
  &quot;values&quot;: {
-   &quot;half_life_s&quot;: [{&quot;value&quot;: 166344192, &quot;unc&quot;: 12096, &quot;source&quot;: &quot;DDEP&quot;, &quot;preferred&quot;: true},
-                   {&quot;value&quot;: 166338000, &quot;unc&quot;: 24000, &quot;source&quot;: &quot;NUBASE2020&quot;}],
+   &quot;half_life_s&quot;: [{&quot;value&quot;: 166349180.1, &quot;unc&quot;: 18934.2, &quot;source&quot;: &quot;NUBASE2020&quot;, &quot;preferred&quot;: true}],
    &quot;mass_u&quot;: [{&quot;value&quot;: 59.933816299, &quot;unc&quot;: 4.6e-8, &quot;source&quot;: &quot;AME2020&quot;, &quot;preferred&quot;: true}]}}
 </code></pre>
 <ul>
@@ -427,10 +433,10 @@ ergänzen fehlende Werte aus den PGAA-Listen; die CIAAW-Werte haben Vorrang.</p>
   „beobachtungsstabile“ Nuklide, für die nur vermutete Zerfälle (<code>branching_flag: "?"</code>) bekannt sind,
   gelten als stabil; Ketten enden dort.</li>
 <li>Optionale Felder: <code>nubase_state</code>, <code>discovery_year</code>, <code>isomer_order_uncertain</code> (NUBASE), <code>ddep_reference</code>
-  (Evaluator und Jahr), <code>ensdf_reference</code> (ENSDF-Bearbeiter und Stand).</li>
+  (Evaluator und Jahr, nur in lokalen Datenbanken), <code>ensdf_reference</code> (ENSDF-Bearbeiter und Stand).</li>
 <li><code>decay_source</code>: die <strong>bevorzugte Quelle für alle Zerfallsdaten dieses Nuklids</strong>, also
-  Zerfallsarten und alle <code>decay_*</code>-Linien. Vorgabe ist DDEP, sofern evaluiert, sonst
-  ENSDF-LiveChart. Linien aus anderen Quellen bleiben zum Vergleich gespeichert, die API liefert
+  Zerfallsarten und alle <code>decay_*</code>-Linien. Vorgabe ist ENSDF-LiveChart,
+  in lokalen Datenbanken DDEP, sofern evaluiert. Das Feld fehlt bei Nukliden ohne Strahlungsdaten. Linien aus anderen Quellen bleiben zum Vergleich gespeichert, die API liefert
   sie aber nur auf Anfrage.
   Hat die <code>decay_source</code> für eine Datenart (z. B. Alpha-Linien) keine Daten, nimmt die API die
   erste vorhandene Quelle nach <code>manifest.source_priority</code>, sonst alphabetisch.
@@ -462,7 +468,7 @@ angegebenen Tochter führt. Beim Hauptzweig werden die Teilzweige mit anderer To
 Information (<code>informational</code>) und zählen in Ketten nicht doppelt. Konsumenten, die Ketten oder
 Aktivitäten rechnen, verwenden <strong>immer</strong> <code>effective_branching</code>.</p>
 <h3 id="46a-isomer_feedingjson">4.6a <code>isomer_feeding.json</code></h3>
-<p>NUBASE und DDEP nennen als Tochter nur den Grundzustand (Mo-99 → Tc-99 100 %). Welcher Anteil
+<p>NUBASE (und DDEP) nennen als Tochter nur den Grundzustand (Mo-99 → Tc-99 100 %). Welcher Anteil
 tatsächlich im <strong>Isomer</strong> der Tochter landet, steht hier:</p>
 <ul>
 <li><code>parent</code>, <code>mode</code> (Zerfallsart laut Quelle), <code>isomer</code> (z. B. <code>Tc-99m</code>),</li>
@@ -479,7 +485,7 @@ zum Grundzustand wird um <code>fraction</code> verkleinert, und ein zusätzliche
 Overlay wird nichts aufgeteilt. Wer die Dateien ohne <code>nucdb</code> liest, muss diese Aufteilung selbst
 vornehmen.</p>
 <p>Die Rohdaten in <code>decay_modes.json</code> sehen deshalb anders aus als das Ergebnis von <code>decay_modes()</code>.
-Beispiel Th-234: DDEP nennt β⁻ → Pa-234 mit <code>branching</code> 1,0 (100 %). Nach der Aufteilung liefert
+Beispiel Th-234: NUBASE nennt β⁻ → Pa-234 mit <code>branching</code> 1,0 (100 %). Nach der Aufteilung liefert
 <code>decay_modes()</code> β⁻ → Pa-234m mit <code>effective_branching</code> 0,9933 und β⁻ → Pa-234 mit nur noch 0,0067.
 Für Aktivitäts- und Kettenrechnungen immer <code>effective_branching</code> verwenden.</p>
 <h3 id="47-zerfallsstrahlung-decay_json">4.7 Zerfallsstrahlung (<code>decay_*.json</code>)</h3>
@@ -516,11 +522,11 @@ Nuklid geführt, so wie in DDEP und ENSDF.</p>
 <p>Gammalinien werden vom angeregten Tochterkern ausgesandt (<code>origin</code>), gehören aber zum Zerfall des
 genannten Nuklids (<code>nuclide</code>). Linien aus dem Zerfall von Folgenukliden stehen bei diesen, nie bei
 der Mutter (Sr-90 hat keine Gammas; die 2186 keV gehören zu Y-90).</p>
-<p><strong>Quellen der Zerfallsstrahlung:</strong> DDEP (Lara-Dateien) liefert für die rund 250 dort evaluierten
+<p><strong>Quellen der Zerfallsstrahlung:</strong> Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
+In <strong>lokalen</strong> Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
 Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide haben
 <code>decay_source: "DDEP"</code>. Beta- und Elektronendaten fehlen in DDEP; für sie greift die Rückfallregel
-(4.5) auf ENSDF. Alle anderen Nuklide bekommen ihre Strahlung aus ENSDF (IAEA LiveChart), ihre
-Zerfallsarten aus NUBASE2020. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.</p>
+(4.5) auf ENSDF. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.</p>
 <h3 id="48-special_linesjson">4.8 <code>special_lines.json</code></h3>
 <p>Diese Linien gehören zu keinem Nuklid, tauchen aber in Spektren auf. Felder:</p>
 <ul>
@@ -603,7 +609,7 @@ pro Zerfall stehen weiterhin in <code>decay_gamma.json</code>. Python: <code>db.
 Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.</p>
 <h3 id="412-lokale-datenbanken-und-nicht-weitergebbare-quellen">4.12 Lokale Datenbanken und nicht weitergebbare Quellen</h3>
 <ul>
-<li>Quellen mit <code>redistributable: false</code> (derzeit <code>PGAA-XLS</code>, außerdem <code>user</code> im Overlay) dürfen
+<li>Quellen mit <code>redistributable: false</code> (derzeit <code>DDEP</code> und <code>PGAA-XLS</code>, außerdem <code>user</code> im Overlay) dürfen
   <strong>nie</strong> in die verteilte Datenbank (<code>src/nucdb/data</code>, Releases, NucOffice-Verteilung).</li>
 <li>Für den eigenen Gebrauch gibt es eine <strong>lokale Datenbank</strong> = verteilte Daten + nicht weitergebbare
   Quellen: <code>nucdb build db-local --src db-source --local</code>. Der Ordner <code>db-local/</code> steht in
@@ -855,6 +861,7 @@ db.find_prompt_gammas(2223.2, tol_kev=1.0)
 db.activation_gammas(element=&quot;Al&quot;)             # NAA-Daten (nur lokale Datenbanken, sonst leer)
 db.chain(&quot;Rn-222&quot;)                             # Kette mit Verzweigungen bis zu stabilen Nukliden
 db.chain(&quot;Th-232&quot;, min_branching=1e-6, include_unknown=False)   # ohne extrem seltene/unbekannte Zweige
+                                               # (empfohlen, sonst führt z. B. Ra-226 über ¹⁴C-Emission zu Pb-212)
 db.chain(&quot;Np-237&quot;, stable_above_s=PRACTICALLY_STABLE_S)  # endet an Bi-209 (T½ ≥ 10¹⁵ a), seit 1.2
 db.nuclide(&quot;Bi-209&quot;).practically_stable()       # True: stabil oder T½ ≥ PRACTICALLY_STABLE_S (seit 1.2)
 u = db.nuclide(&quot;U-238&quot;)                         # seit 1.3:
@@ -977,6 +984,11 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <td>1.3</td>
 <td>2026-12-01</td>
 <td>Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): <code>mass_u</code> auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder <code>atomic_weight_interval_u</code>, <code>atomic_weight_notes</code>), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2</td>
+</tr>
+<tr>
+<td>1.3 (Text)</td>
+<td>2026-12-16</td>
+<td>Nur Text und Daten, Format und <code>schema_version</code> unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9)</td>
 </tr>
 </tbody>
 </table><footer>Erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code>.</footer></main>

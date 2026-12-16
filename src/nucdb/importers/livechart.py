@@ -2,7 +2,7 @@
 
 Die CSV-Antworten lädt :mod:`nucdb.importers.livechart_fetch` in einen Zwischenspeicher; dieser
 Importer liest nur diesen Ordner. Übernommen werden Gamma-, Röntgen-, Alpha-, Beta⁻-, Beta⁺- und
-Elektronenlinien. Halbwertszeiten und Zerfallsarten kommen weiterhin aus NUBASE bzw. DDEP.
+Elektronenlinien. Halbwertszeiten und Zerfallsarten kommen aus NUBASE (in lokalen Datenbanken DDEP).
 
 Konventionen:
 
@@ -11,6 +11,8 @@ Konventionen:
   einem Isomer der Datenbank zugeordnet; nicht zuordenbare Zeilen entfallen (gezählt).
 * Linien mit bekannter Intensität unter ``MIN_INTENSITY`` (0,1 %) entfallen, Linien ohne
   Intensitätsangabe bleiben erhalten. Bei Beta-Zweigen gilt die Schwelle nicht.
+* Hätte ein Nuklid dadurch gar keine Gamma- bzw. Alphalinie, bleiben seine stärksten schwachen Linien
+  (ab ``WEAK_FRACTION`` der stärksten), z. B. Po-210 803 keV oder Cl-36 511 keV.
 * β⁺: LiveChart gibt die EC-Energie an; die Endpunktenergie ist E_EC − 2 m_e c².
 * Offensichtliche Quellfehler werden verworfen: mittlere β-Energie > Endpunkt (vermerkt),
   negative Endpunktenergien (Rh-114).
@@ -34,6 +36,7 @@ from .livechart_fetch import code
 
 SOURCE = "ENSDF-LiveChart"
 MIN_INTENSITY = 0.001
+WEAK_FRACTION = 0.01
 
 SOURCE_RECORD = {
     "key": SOURCE,
@@ -41,7 +44,9 @@ SOURCE_RECORD = {
     "publisher": "IAEA Nuclear Data Section; ENSDF: International Network of Nuclear Structure and Decay "
                  "Data Evaluators, NNDC/BNL",
     "url": "https://www-nds.iaea.org/relnsd/vcharthtml/api_v0_guide.html",
-    "license": "Frei zugänglich, Zitat erforderlich",
+    "license": "IAEA Terms of Use (https://nucleus.iaea.org/Pages/Others/Terms-Of-Use.aspx): Nutzung und Weitergabe "
+               "mit Nennung der IAEA, ohne Anschein einer Empfehlung durch die IAEA; Rechte Dritter vorbehalten. Die "
+               "Nuclear Data Section untersagt, für die Daten Gebühren zu verlangen",
     "redistributable": True,
     "citation": "ENSDF via IAEA LiveChart of Nuclides, https://www-nds.iaea.org/livechart/ "
                 "(Evaluatoren und Stand je Nuklid im Feld 'ensdf_reference')",
@@ -123,10 +128,22 @@ class _StateMap:
         return None
 
 
-def _common(row: dict, rec: dict, *, threshold: bool = True) -> dict | None:
-    if threshold and rec.get("intensity") is not None and rec["intensity"] < MIN_INTENSITY:
-        return None
-    return rec
+def _is_weak(rec: dict) -> bool:
+    return rec.get("intensity") is not None and rec["intensity"] < MIN_INTENSITY
+
+
+def _strongest_weak(kind: str, lines: list[dict], weak: list[dict]) -> list[dict]:
+    """Schwache Linien, die bleiben, weil ihr Nuklid sonst keine Gamma- bzw. Alphalinie hätte."""
+    if kind not in ("decay_gamma", "decay_alpha"):
+        return []
+
+    def nuclear(r: dict) -> bool:                     # Röntgenlinien ersetzen keine Gammalinie
+        return kind == "decay_alpha" or r.get("radiation") in ("G", "ANN")
+    weak = [r for r in weak if nuclear(r) and r["intensity"] > 0]
+    if not weak or any(nuclear(r) for r in lines):
+        return []
+    limit = WEAK_FRACTION * max(r["intensity"] for r in weak)
+    return [r for r in weak if r["intensity"] >= limit]
 
 
 def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
@@ -208,10 +225,6 @@ def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
             continue
         if r.get("decay"):
             rec["decay_mode"] = r["decay"].strip()
-        if kind != "decay_beta":
-            rec = _common(r, rec)
-            if rec is None:
-                continue
         out.append((kind, rec, r))
     return out
 
@@ -284,6 +297,7 @@ def run(root: Path, src_dir: Path) -> dict:
     by_code = {code(n.z, n.a): (n.z, n.a) for n in db.nuclides()}
 
     out: dict[str, list[dict]] = defaultdict(list)
+    weak: dict[tuple[str, str], list[dict]] = defaultdict(list)
     refs: dict[str, str] = {}
     unmatched: Counter = Counter()
     files = sorted(src_dir.glob("*.csv"))
@@ -299,9 +313,22 @@ def run(root: Path, src_dir: Path) -> dict:
             if name is None:
                 unmatched[f"{stem}@{raw.get('p_energy')}"] += 1
                 continue
+            if kind != "decay_beta" and _is_weak(rec):
+                weak[kind, name].append({"nuclide": name, **rec})
+                continue
             out[kind].append({"nuclide": name, **rec})
             if name not in refs and raw.get("ensdf_authors"):
                 refs[name] = f"{raw['ensdf_authors'].strip()} (ENSDF, Stand {raw.get('ensdf_publication_cut-off', '').strip()})"
+
+    by_nuclide: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for kind, recs in out.items():
+        for r in recs:
+            by_nuclide[kind, r["nuclide"]].append(r)
+    n_weak = 0
+    for (kind, name), lines in weak.items():
+        keep = _strongest_weak(kind, by_nuclide.get((kind, name), []), lines)
+        out[kind].extend(keep)
+        n_weak += len(keep)
 
     feed: list[dict] = []
     for stem_za in sorted({by_code[p.stem.rpartition("_")[0]] for p in files if p.stem.rpartition("_")[0] in by_code}):
@@ -314,15 +341,18 @@ def run(root: Path, src_dir: Path) -> dict:
     for k in ("decay_gamma", "decay_alpha", "decay_beta", "decay_electron"):
         if k not in out:
             counts[k] = common.replace_records(root, k, SOURCE, [])
-    # ENSDF-Bearbeiter je Nuklid vermerken
+    # ENSDF-Bearbeiter je Nuklid vermerken; decay_source nur, wo noch keine bevorzugte Quelle steht (DDEP)
+    with_lines = {r["nuclide"] for recs in out.values() for r in recs}
     from ..fileformat import read_file, write_file
     head, recs = read_file(root / "nuclides.json")
     for r in recs:
         if r["name"] in refs:
             r["ensdf_reference"] = refs[r["name"]]
+        if r["name"] in with_lines and not r.get("decay_source"):
+            r["decay_source"] = SOURCE
     write_file(root / "nuclides.json", "nuclides", recs)
     summary = (f"ENSDF/LiveChart: {len(files)} Dateien, Gamma/Röntgen {counts['decay_gamma']}, Alpha "
                f"{counts['decay_alpha']}, Beta {counts['decay_beta']}, Elektronen {counts['decay_electron']}; "
-               f"{sum(unmatched.values())} Zeilen ohne passenden Mutterzustand; {n_feed} Isomer-Fütterungen")
+               f"{sum(unmatched.values())} Zeilen ohne passenden Mutterzustand; {n_feed} Isomer-Fütterungen; {n_weak} schwache Linien behalten")
     common.log_import(root, SOURCE, summary)
     return {"counts": counts, "unmatched": unmatched, "summary": summary}

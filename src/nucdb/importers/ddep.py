@@ -42,8 +42,9 @@ SOURCE_RECORD = {
     "title": "Decay Data Evaluation Project (DDEP) – Recommended Data",
     "publisher": "Laboratoire National Henri Becquerel (LNHB), CEA; veröffentlicht unter der Ägide des BIPM",
     "url": "https://www.lnhb.fr/nuclear-data/nuclear-data-table/",
-    "license": "Frei zugänglich, Zitat erforderlich",
-    "redistributable": True,
+    # Weder auf lnhb.fr noch in den Dateien stehen Nutzungsbedingungen (Stand 2026-12-16, KONZEPT 16)
+    "license": "Keine Nutzungsbedingungen veröffentlicht, Weitergabe ungeklärt: nur für lokale Datenbanken",
+    "redistributable": False,
     "citation": "Decay Data Evaluation Project (DDEP), recommended data, LNHB/CEA, "
                 "https://www.lnhb.fr/nuclear-data/nuclear-data-table/ (Lara-Dateien)",
     "notes": "Jahr = 365.2422 d (aus den Sekundenangaben bestätigt). Evaluationsjahr je Nuklid im "

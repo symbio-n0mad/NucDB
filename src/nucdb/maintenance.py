@@ -16,6 +16,9 @@ from .physics import ELECTRON_MASS_KEV, PAIR_THRESHOLD_KEV
 
 BUILTIN_SOURCE = "NucDB"
 
+#: Nur der eigene Anteil steht unter CC BY 4.0, für die Quelldaten gelten deren Bedingungen (DATA-LICENSE.md)
+DATA_LICENSE = "CC-BY-4.0 (nur NucDB-Anteil); Quelldaten: Bedingungen je Quelle in sources.json"
+
 #: Quellen, die schon das Grundgerüst braucht
 BASE_SOURCES = [
     {
@@ -133,7 +136,7 @@ def update_manifest(root: str | Path, *, data_version: str | None = None, **extr
     mp = root / MANIFEST
     manifest = read_json(mp) if mp.is_file() else {}
     manifest.update({"format": "nucdb/manifest", "schema_version": schema.SCHEMA_VERSION})
-    manifest.setdefault("license", "CC-BY-4.0")
+    manifest["license"] = DATA_LICENSE
     manifest["import"] = {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"],
                           "min_half_life_s": 1}
     manifest.setdefault("source_priority", ["DDEP", "ENSDF-LiveChart", "NUBASE2020", "AME2020"])
@@ -156,20 +159,20 @@ def update_manifest(root: str | Path, *, data_version: str | None = None, **extr
     return manifest
 
 
-#: Reihenfolge der Importer beim vollständigen Aufbau: (Name, Modul, Unterordner der Rohdaten)
+#: Reihenfolge der Importer beim vollständigen Aufbau: (Name, Modul, Unterordner der Rohdaten).
+#: DDEP muss vor LiveChart laufen, damit ``decay_source`` dort DDEP bleibt.
 BUILD_STEPS = [
     ("ciaaw", "nucdb.importers.ciaaw", "ciaaw"),
     ("amdc2020", "nucdb.importers.amdc2020", "amdc2020"),
     ("ddep", "nucdb.importers.ddep", "ddep"),
     ("livechart", "nucdb.importers.livechart", "livechart"),
     ("endf", "nucdb.importers.endf", "endf-b8.1"),
-]
-
-
-#: Zusätzliche Schritte nur für lokale Datenbanken (Quellen mit redistributable: false)
-LOCAL_STEPS = [
     ("pgaa", "nucdb.importers.pgaa_xls", "."),
 ]
+
+
+#: Schritte nur für lokale Datenbanken (Quellen mit redistributable: false)
+LOCAL_ONLY = frozenset({"ddep", "pgaa"})
 
 
 def build_all(root: str | Path, src_root: str | Path, *, data_version: str | None = None,
@@ -178,7 +181,7 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
     """Datenbank vollständig neu aus den Rohdaten aufbauen (Grundgerüst + alle Importer).
 
     Der Zielordner wird zuerst geleert (nur ``*.json``), damit keine Reste alter Importe bleiben.
-    Mit ``local=True`` kommen die nicht weitergebbaren Quellen dazu (PGAA-Excel). Eine solche
+    Mit ``local=True`` kommen die nicht weitergebbaren Quellen dazu (DDEP, PGAA-Excel). Eine solche
     Datenbank darf nicht nach ``src/nucdb/data`` und nicht ins Repository.
     Zum Schluss wird der Kurationsordner ``curation`` (Korrekturen aus dem Editor) angewandt; in
     eine weitergebbare Datenbank nur Einträge aus weitergebbaren Quellen.
@@ -193,7 +196,9 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
     for p in root.glob("*.json"):
         p.unlink()
     create_base(root, data_version=data_version)
-    for name, module, sub in BUILD_STEPS + (LOCAL_STEPS if local else []):
+    for name, module, sub in BUILD_STEPS:
+        if name in LOCAL_ONLY and not local:
+            continue
         mod = importlib.import_module(module)
         src = src_root / sub
         if download and name != "pgaa":

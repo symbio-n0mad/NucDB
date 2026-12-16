@@ -30,6 +30,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </style></head>
 <body><div class="wrap"><nav><ul class="pages"><li><a href="handbuch.html">Handbuch</a></li><li><a href="spezifikation.html">Spezifikation</a></li><li><a href="integration.html">Einbindung in die Tools</a></li></ul><hr><div class="toc">
 <ul>
+<li><a href="#0-umstieg-auf-die-datenbank-ohne-ddep-ab-datenstand-2026122">0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)</a></li>
 <li><a href="#1-fur-alle-tools">1. Für alle Tools</a><ul>
 <li><a href="#11-abhangigkeit">1.1 Abhängigkeit</a></li>
 <li><a href="#12-pyinstaller-builds">1.2 PyInstaller-Builds</a></li>
@@ -61,7 +62,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-einbinden-anleitung-fur-die-tools">NucDB einbinden – Anleitung für die Tools</h1>
-<p><strong>Zu NucDB-Spezifikation 1.3</strong> (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-01</p>
+<p><strong>Zu NucDB-Spezifikation 1.3</strong> (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-16</p>
 <p>Diese Datei sagt jedem Tool, <strong>was es ändern muss</strong>, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt <a href="spezifikation.html"><code>NUCDB-SPEC.md</code></a>; beide Dateien gehören zusammen.</p>
 <blockquote>
@@ -70,6 +71,24 @@ und 10), dann hier „Für alle Tools“ und den Abschnitt deines Tools. Die Ums
 Änderung am Programm und läuft nach den Regeln des jeweiligen Projekts (in plotSPE: als Auftrag
 durch die Werkstatt).</p>
 </blockquote>
+<hr />
+<h2 id="0-umstieg-auf-die-datenbank-ohne-ddep-ab-datenstand-2026122">0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)</h2>
+<p>NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht belegt ist. Format und
+Lese-API bleiben gleich. Zu tun ist:</p>
+<ul>
+<li><strong>Versionsangabe anheben:</strong> Die Tags bis <code>v1.4.0</code> enthalten noch DDEP-Werte. Sobald das nächste Release da ist,
+  darauf verweisen, auch in Programmpaketen, die <code>nucdb/data</code> mitliefern.</li>
+<li><strong>Quellenvermerk</strong> durch den neuen Text in 1.4 ersetzen.</li>
+<li><strong>Erwartungswerte in Tests</strong> neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
+  (Beispiele in 2.3 und 4).</li>
+<li><strong>Texte und Abfragen</strong>, die „DDEP“ fest nennen, auf <code>source</code> des Wertes umstellen. Das Feld
+  <code>ddep_reference</code> gibt es nur noch in lokalen Datenbanken; mit <code>fields.get(…)</code> lesen.</li>
+<li><strong>Ketten immer mit Schwelle</strong> abfragen: <code>db.chain(name, min_branching=1e-6, include_unknown=False)</code>. Ohne
+  Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
+  dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool
+  (<code>physics/chain.py</code>, <code>analysis/detect.py</code>) und plotSPE: <code>_chain_of</code> in <code>core/nuclides.py</code> übergibt zwar
+  <code>include_unknown=False</code>, aber kein <code>min_branching</code> und würde z. B. Po-212 der Ra-226-Kette zuordnen.</li>
+</ul>
 <hr />
 <h2 id="1-fur-alle-tools">1. Für alle Tools</h2>
 <h3 id="11-abhangigkeit">1.1 Abhängigkeit</h3>
@@ -130,11 +149,12 @@ db = NucDB(pfad_aus_einstellungen) # wenn der Nutzer eine andere Datenbank gewä
   <code>UnknownNuclideError</code> (<code>KeyError</code>), <code>NuclideNameError</code>.</li>
 </ul>
 <h3 id="14-quellen-nennen-pflicht">1.4 Quellen nennen (Pflicht)</h3>
-<p>Die Daten stehen unter <strong>CC BY 4.0</strong> und verlangen Namensnennung. Jedes Tool, das Werte anzeigt
+<p>Alle Quellen verlangen eine Nennung, und jede hat eigene Bedingungen (<code>DATA-LICENSE.md</code>); unter CC BY 4.0
+steht nur der eigene Anteil von NucDB. Nicht den Eindruck erwecken, die IAEA empfehle das Tool. Jedes Tool, das Werte anzeigt
 oder exportiert, nennt in „Über …“ oder der Hilfe:</p>
 <blockquote>
-<p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
-und ENDF/B-VIII.1 (NNDC).</p>
+<p>Nukliddaten: NucDB, nach ENSDF (IAEA LiveChart of Nuclides), NUBASE2020, AME2020 und
+ENDF/B-VIII.1 (NNDC).</p>
 </blockquote>
 <p>Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.</p>
 <p>Die genauen Zitate liefert <code>db.source(key).citation</code>, die Quelle eines Wertes
@@ -179,7 +199,8 @@ die Quelle des einzelnen Wertes mit ausgeben.</p>
   ist die Datei leer, bis die Quelle freigegeben ist.</li>
 </ul>
 <h3 id="18-lizenz">1.8 Lizenz</h3>
-<p>NucDB (Code) steht unter <strong>GPL-3.0-or-later</strong>, die Daten unter <strong>CC BY 4.0</strong>. Entschieden
+<p>NucDB (Code) steht unter <strong>GPL-3.0-or-later</strong>, für die Daten
+gelten die Bedingungen je Quelle (<code>DATA-LICENSE.md</code>). Entschieden
 (2026-11-24): <strong>alle Tools stehen unter der GPL</strong>.</p>
 <ul>
 <li><strong>plotSPE</strong> wechselt von MIT auf GPL-3.0-or-later; der Autor (Sebastian von Döllen) hat
@@ -247,30 +268,41 @@ NucDB. Die GUI und alle Aufrufer von <code>plotspe.core.nuclides</code> bleiben 
    Die Linie erscheint danach in allen Tools als „eigener Eintrag“ (</code>line.user<code>) und kann mit</code>db.user.remove_gamma(nuklid, energie_kev)<code>wieder entfernt werden. Eigene Linien mit unbekannter
    Intensität (</code>None`) sind erlaubt; für die Zerfallskorrektur braucht eine Linie aber eine Intensität.</p>
 <h3 id="23-was-sich-an-zahlen-andert">2.3 Was sich an Zahlen ändert</h3>
-<p>113 der 117 heutigen Linien sind identisch. Die Unterschiede sind neue DDEP-Evaluationen (2025):</p>
+<p>Alle 117 Linien (≥ 0,5 %) aus NucDB 1.4.0 sind weiterhin vorhanden, jetzt aus ENSDF. 93 Intensitäten stimmen auf
+2 % überein. Die größten Abweichungen:</p>
 <table>
 <thead>
 <tr>
 <th>Nuklid</th>
-<th>bisher (plotSPE)</th>
-<th>NucDB (DDEP 2025)</th>
+<th>NucDB 1.4.0 (DDEP)</th>
+<th>ab Datenstand 2026.12.2 (NUBASE2020, ENSDF)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>K-40</td>
-<td>T½ 1,2504·10⁹ a; 1460,822 keV 10,55 %</td>
-<td>1,2522·10⁹ a; 10,34 %</td>
+<td>T½ 1,2522·10⁹ a; 1460,8 keV 10,34 %</td>
+<td>1,248·10⁹ a; 10,66 %</td>
 </tr>
 <tr>
 <td>Pb-212</td>
-<td>T½ 10,64 h; 115,2/238,6/300,1 keV 0,624/43,6/3,18 %</td>
-<td>10,630 h; 0,586/43,26/3,238 %</td>
+<td>T½ 10,630 h; 115,2/238,6/300,1 keV 0,586/43,26/3,238 %</td>
+<td>10,627 h; 0,596/43,6/3,30 %</td>
 </tr>
 <tr>
 <td>Cd-109</td>
-<td>461,9 d</td>
-<td>461,885 d (DDEP gibt 1,2646 a an)</td>
+<td>T½ 461,885 d; 88,03 keV 3,66 %</td>
+<td>461,3 d; 3,644 %</td>
+</tr>
+<tr>
+<td>Ac-228</td>
+<td>911,2/969,0 keV 26,2/15,9 %</td>
+<td>25,8/15,8 %; schwache Linien bis 12 % kleiner</td>
+</tr>
+<tr>
+<td>Y-88</td>
+<td>2734 keV 0,608 %</td>
+<td>0,715 %</td>
 </tr>
 </tbody>
 </table>
@@ -356,14 +388,15 @@ gemeinsame Ergänzungsdatenbank. Die Rechenlogik (<code>core.py</code>, <code>ch
   <code>python
   from nucdb import NucDB
   _db = NucDB()
-  RN222_HALF_LIFE_H = _db.nuclide("Rn-222").half_life("h")   # DDEP: 3,8232(8) d
+  RN222_HALF_LIFE_H = _db.nuclide("Rn-222").half_life("h")   # NUBASE2020: 3,82150(20) d
   RN222_LAMBDA = _db.nuclide("Rn-222").decay_constant("1/h")
-  PB212_HALF_LIFE_H = _db.nuclide("Pb-212").half_life("h")   # DDEP 2025: 10,630(7) h
+  PB212_HALF_LIFE_H = _db.nuclide("Pb-212").half_life("h")   # NUBASE2020: 10,627(6) h
   PB212_LAMBDA = _db.nuclide("Pb-212").decay_constant("1/h")</code></li>
-<li>Die Werte ändern sich leicht (Rn-222: 3,8235 → 3,8232 d; Pb-212: 10,64 → 10,630 h). Tests und
+<li>Die Werte ändern sich leicht (Rn-222: 3,8235 → 3,8215 d; Pb-212: 10,64 → 10,627 h; mit NucDB bis
+  1.4.0 waren es 3,8232 d und 10,630 h). Tests und
   Texte, die die Zahlen nennen (<code>decay.py</code>, <code>buildup.py</code>), anpassen.</li>
 <li>Für spätere Auswertungen stehen Alpha-Energien der Folgeprodukte bereit: <code>db.alphas("Po-218")</code>,
-  <code>db.chain("Rn-222")</code>, <code>db.chain("Rn-220")</code>.</li>
+  <code>db.chain("Rn-222", min_branching=1e-6, include_unknown=False)</code>, ebenso für <code>Rn-220</code>.</li>
 </ul>
 <hr />
 <h2 id="5-geplantes-lsc-tool">5. Geplantes LSC-Tool</h2>
@@ -372,7 +405,8 @@ gemeinsame Ergänzungsdatenbank. Die Rechenlogik (<code>core.py</code>, <code>ch
   <code>mean_energy_kev</code>, <code>intensity</code> (pro Zerfall), <code>transition</code> (<code>A</code> erlaubt, <code>1U</code>, <code>2U</code>, <code>3U</code> …
   unique-verboten, <code>1NU</code> nicht-unique) für die Spektrenform; bei β⁺ zusätzlich <code>ec_intensity</code>.</li>
 <li>Konversions- und Auger-Elektronen: <code>db.electrons(name)</code> (<code>type</code> <code>CE</code>/<code>AU</code>, <code>shell</code>).</li>
-<li>Alphas: <code>db.alphas(name)</code>; Ketten und Gleichgewicht: <code>db.chain(...)</code> mit <code>effective_branching</code>.</li>
+<li>Alphas: <code>db.alphas(name)</code>; Ketten und Gleichgewicht: <code>db.chain(...)</code> mit Schwelle (0) und
+  <code>effective_branching</code>.</li>
 </ul>
 <hr />
 <h2 id="6-nucoffice-optional">6. NucOffice (optional)</h2>

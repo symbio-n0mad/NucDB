@@ -15,7 +15,9 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
 - Entwickeln: `.venv/bin/pip install -e '.[dev]'`, Tests: `.venv/bin/pytest -q`.
 - `SCHEMA_VERSION` in `src/nucdb/schema.py` = Version der Spezifikation; beide zusammen ändern.
 - Datenbank neu bauen: `nucdb build src/nucdb/data --src db-source` (verteilt) bzw.
-  `nucdb build db-local --src db-source --local` (mit nicht weitergebbaren PGAA-Daten, nie ins Repo).
+  `nucdb build db-local --src db-source --local` (zusätzlich DDEP und PGAA, nie ins Repo).
+  Quellen ohne belegte Erlaubnis zur Weitergabe nur lokal (`redistributable: false`, `LOCAL_ONLY` in
+  `maintenance.py`); auch keine Auszüge als Testdaten. Begründung: `docs/KONZEPT.md` Abschnitt 16.
   Vor jeder Veröffentlichung: `nucdb validate src/nucdb/data --distributable`.
 - Spezifikation ist 1.3 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`

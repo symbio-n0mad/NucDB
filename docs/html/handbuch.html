@@ -468,8 +468,8 @@ nucdb formula list                  # bzw. remove vs
 nucdb plot meine_vorlage -o m.png   # eigene Vorlage aus dem Editor
 nucdb plot --kind hist --x half_life_s --logx --color decay -o t.png   # Histogramm (--bins N)
 </code></pre>
-<p>Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Die Daten stehen
-unter CC BY 4.0; der Vermerk sollte beim Weitergeben erhalten bleiben.</p>
+<p>Bilder und Datendateien tragen einen Quellenvermerk (Datenstand und Quellen). Er muss beim
+Weitergeben erhalten bleiben, weil die Quellen eine Nennung verlangen (<code>DATA-LICENSE.md</code>).</p>
 <p>In Python:</p>
 <pre><code class="language-python">from nucdb import NucDB
 from nucdb.plotting import PRESETS, PlotSpec, collect, write_table
@@ -508,7 +508,7 @@ haben keines.</p>
 <h2 id="7-pflege-der-zentralen-datenbank">7. Pflege der zentralen Datenbank</h2>
 <p>Nur für die Pflege im Repository (Rohdaten in <code>db-source/</code>, nicht im Repository):</p>
 <pre><code>nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
-nucdb build db-local --src db-source --local                # zusätzlich PGAA (nie weitergeben)
+nucdb build db-local --src db-source --local                # zusätzlich DDEP, PGAA (nie weitergeben)
 nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
@@ -519,8 +519,9 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   <code>--download</code> lädt sie): Standardatomgewichte für <code>elements.json</code>, bei Intervall-Elementen der
   gekürzte Wert. <code>validate</code> vergleicht sie mit Häufigkeit × Atommasse der Isotope und prüft, ob die
   Häufigkeiten je Element 100 % ergeben.</li>
-<li>Quellen mit <code>redistributable: false</code> gelangen nie in die verteilte Datenbank;
-  <code>validate --distributable</code> meldet sie als Fehler.</li>
+<li>Quellen mit <code>redistributable: false</code> (DDEP, PGAA) gelangen nie in die verteilte Datenbank;
+  <code>validate --distributable</code> meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
+  und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).</li>
 <li><strong>ENDF/B-VIII.1</strong> (<code>db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz</code>, 344 MB, NNDC; <code>--download</code>
   lädt es und prüft die SHA-1): Der Importer <code>nucdb.importers.endf</code> berechnet σ(n,γ) bei 0,0253 eV
   aus Datei 3 (MT=102) plus Resonanzbeitrag (MLBW, Reich-Moore, R-Matrix Limited), nur mit der
@@ -557,10 +558,12 @@ und Lizenzen gehören dazu.</p>
    GitHub und legt das Release mit den Dateien und dem Abschnitt aus <code>CHANGELOG.md</code> an.</li>
 </ol>
 <h2 id="10-lizenz-und-quellen">10. Lizenz und Quellen</h2>
-<p>Code: GPL-3.0-or-later. Daten: CC BY 4.0. Nennung in jedem Tool, das Werte anzeigt oder exportiert:</p>
+<p>Code: GPL-3.0-or-later. Daten: Der eigene Anteil von NucDB steht unter CC BY 4.0, für die übernommenen
+Werte gelten die Bedingungen der jeweiligen Quelle (<code>DATA-LICENSE.md</code>, <code>sources.json</code>). Nennung in jedem
+Tool, das Werte anzeigt oder exportiert:</p>
 <blockquote>
-<p>Nukliddaten: NucDB (CC BY 4.0), nach DDEP (LNHB), ENSDF (IAEA LiveChart), NUBASE2020, AME2020
-und ENDF/B-VIII.1 (NNDC).</p>
+<p>Nukliddaten: NucDB, nach ENSDF (IAEA LiveChart of Nuclides), NUBASE2020, AME2020 und
+ENDF/B-VIII.1 (NNDC).</p>
 </blockquote>
 <p>Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.</p><footer>Erzeugt aus <code>docs/HANDBUCH.md</code> mit <code>tools/build_docs.py</code>.</footer></main>
 </div></body></html>

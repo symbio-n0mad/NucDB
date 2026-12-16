@@ -1,5 +1,10 @@
-"""Importer DDEP (Lara) und ENSDF/LiveChart mit kleinen Auszügen der Originaldaten."""
+"""Importer DDEP (Lara) und ENSDF/LiveChart.
 
+Die Lara-Dateien sind hier nur im Format echt: Alle Zahlenwerte sind erfunden bzw. gerundet, weil die
+Weitergabe von DDEP-Daten ungeklärt ist (docs/KONZEPT.md, Abschnitt 16).
+"""
+
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -12,6 +17,39 @@ from nucdb.validate import validate
 
 DATA = Path(__file__).parent / "data"
 Y = units.YEAR_S
+
+
+
+def _lara(name, daughters, half_life, reference, lines):
+    """Lara-Datei im Originalformat; ``lines``: (E, u(E), I %, u(I), Typ, Ursprung, Parent)."""
+    head = [f"Nuclide ; {name} ", f"Daughter(s) ; {daughters} ; ", f"Half-life ({half_life[0]}) ; {half_life[1]} ; {half_life[2]}",
+            f"Reference ; {reference}", "Energy (keV) ; Ener. unc. (keV) ; Intensity (%) ; Int. unc. (%) ; Type ; Origin ; "
+            "Lvl. start ; Lvl. end ; Parent"]
+    return "\n".join(head + [f"{e} ; {ue} ; {i} ; {ui} ; {t} ; {o} ; 1 ; 0 ; {p}" for e, ue, i, ui, t, o, p in lines]) + "\n"
+
+
+LARA = {
+    "Co-60": _lara("Co-60", "(B-) ; Ni-60 ; 100", ("a", "5.25", "0.01"), "TESTLAB - 2000", [
+        ("7.5", "", "0.01", "0.001", "XKa1", "Ni", ""), ("1173.2", "0.1", "99.8", "0.1", "g", "Ni-60", ""),
+        ("1332.5", "0.1", "99.9", "0.1", "g", "Ni-60", "")]),
+    "Na-22": _lara("Na-22", "(B+, EC) ; Ne-22 ; 100", ("a", "2.6", "0.01"), "TESTLAB - 2000", [
+        ("511", "", "180", "1", "g511", "Ne-22", ""), ("1274.5", "0.1", "99.9", "0.1", "g", "Ne-22", "")]),
+    # α-Anteil in der Kopfzeile wie im Original fehlerhaft gekürzt (3 statt 36)
+    "Bi-212": _lara("Bi-212", "(B-) ; Po-212 ; 64 ;  ; (alpha) ; Tl-208 ; 3", ("h", "1.0", "0.01"), "TESTLAB - 2000", [
+        ("727", "0.1", "7", "0.1", "g", "Po-212", "Bi-212"), ("6050", "1", "25", "1", "a", "Bi-212", "Bi-212"),
+        ("9500", "1", "0.004", "0.001", "a*", "Po-212", "Bi-212"), ("8785", "1", "100", "", "a", "Po-212", "Po-212")]),
+    "Po-210": _lara("Po-210", "(alpha) ; Pb-206 ; 1", ("d", "138", "1"), "TESTLAB - 2000", [
+        ("803", "0.1", "0.001", "0.0001", "g", "Pb-206", ""), ("5304", "1", "99.999", "0.001", "a", "Po-210", "")]),
+    "Ra-226D": _lara("Ra-226 D", "(alpha) ; Rn-222 ; 1", ("a", "1600", "10"), "TESTLAB - 2000", [
+        ("186", "0.1", "3.5", "0.1", "g", "Rn-222", "")]),
+    "Sr-90": _lara("Sr-90", "(B-) ; Y-90 ; 100", ("a", "29", "0.1"), "TESTLAB - 2000", [
+        ("2186", "0.1", "0.000001", "", "g", "Zr-90", "Y-90")]),
+    "Y-90": _lara("Y-90", "(B-) ; Zr-90 ; 100", ("d", "2.7", "0.01"), "TESTLAB - 2000", [
+        ("2186", "0.1", "0.000001", "", "g", "Zr-90", "")]),
+    "Te-132": _lara("Te-132", "(B-) ; I-132 ; 100", ("d", "3.2", "0.01"), "TESTLAB - 2000", [
+        ("228", "0.1", "88", "1", "g", "I-132", "Te-132"), ("668", "0.1", "98", "1", "g", "Xe-132", "I-132"),
+        ("773", "0.1", "75", "1", "g", "Xe-132", "I-132")]),
+}
 
 
 def _n(name, z, a, iso=0, stable=False, **vals):
@@ -48,7 +86,11 @@ def root(tmp_path_factory):
     write_file(r / "nuclides.json", "nuclides", NUCLIDES)
     write_file(r / "decay_modes.json", "decay_modes", MODES)
     update_manifest(r)
-    ddep.run(r, DATA / "ddep")
+    lara = tmp_path_factory.mktemp("lara")
+    with zipfile.ZipFile(lara / ddep.ARCHIVE, "w") as z:
+        for name, text in LARA.items():
+            z.writestr(f"{name}.lara.txt", text)
+    ddep.run(r, lara)
     livechart.run(r, DATA / "livechart")
     update_manifest(r)
     return r
@@ -62,15 +104,15 @@ def db(root):
 def test_ddep_half_life_preferred_and_year(db):
     co = db.nuclide("Co-60")
     assert co.preferred("half_life_s").source == "DDEP"
-    assert co.half_life("a") == pytest.approx(5.2711)
+    assert co.half_life("a") == pytest.approx(5.25)
     assert co.decay_source == "DDEP"
-    assert co.fields["ddep_reference"].startswith("INEEL")
+    assert co.fields["ddep_reference"]== "TESTLAB - 2000"
 
 
 def test_ddep_gammas_and_xrays(db):
     g = {round(x.energy_kev, 3): x for x in db.gammas("Co-60")}
-    assert g[1332.492].intensity == pytest.approx(0.999826) and g[1332.492].radiation == "G"
-    assert g[1332.492].source == "DDEP"                       # nicht die ENSDF-Zeile
+    assert g[1332.5].intensity == pytest.approx(0.999) and g[1332.5].radiation == "G"
+    assert g[1332.5].source == "DDEP"                         # nicht die ENSDF-Zeile
     assert any(x.radiation == "XK" and x.xray_line == "Ka1" for x in g.values())
     ann = db.gammas("Na-22", radiation="ANN")
     assert ann and ann[0].energy_kev == pytest.approx(511.0)
@@ -78,15 +120,15 @@ def test_ddep_gammas_and_xrays(db):
 
 def test_ddep_alpha_branching_derived(db):
     modes = {m.mode: m for m in db.decay_modes("Bi-212")}
-    assert modes["B-"].branching == pytest.approx(0.6407)
-    assert modes["A"].branching == pytest.approx(0.3593) and modes["A"].fields["branching_flag"] == "~"
+    assert modes["B-"].branching == pytest.approx(0.64)
+    assert modes["A"].branching == pytest.approx(0.36) and modes["A"].fields["branching_flag"] == "~"
     assert db.decay_modes("Po-210")[0].branching == 1.0
 
 
 def test_ddep_excludes_progeny_lines(db):
     # Bi-212.lara enthält die 8785-keV-Linie von Po-212 (Parent Po-212) – gehört nicht zu Bi-212
     alphas = db.alphas("Bi-212")
-    assert not any(abs(a.energy_kev - 8785.17) < 0.01 for a in alphas)
+    assert not any(abs(a.energy_kev - 8785) < 1 for a in alphas)
     # β-verzögerte Alphas (a*) gehören dagegen zum Bi-212-Zerfall
     delayed = [a for a in alphas if a.get("beta_delayed")]
     assert delayed and all(a.energy_kev > 9000 for a in delayed)
@@ -139,7 +181,7 @@ def test_valid(root):
 def test_progeny_lines_belong_to_their_own_decay(db):
     # Sr-90.lara enthält die 2186-keV-Linie mit Parent Y-90: sie gehört zu Y-90, nicht zu Sr-90
     assert not db.gammas("Sr-90", radiation="G")
-    assert any(abs(g.energy_kev - 2186.254) < 0.001 for g in db.gammas("Y-90"))
+    assert any(abs(g.energy_kev - 2186) < 1 for g in db.gammas("Y-90"))
 
 
 def test_progeny_without_own_file_taken_from_mother_file(db):
@@ -147,9 +189,9 @@ def test_progeny_without_own_file_taken_from_mother_file(db):
     i132 = db.nuclide("I-132")
     assert i132.decay_source == "DDEP" and "Te-132" in i132.fields["ddep_reference"]
     top = max(db.gammas("I-132"), key=lambda g: g.intensity or 0)
-    assert top.energy_kev == pytest.approx(667.714) and top.intensity == pytest.approx(0.987)
+    assert top.energy_kev == pytest.approx(668) and top.intensity == pytest.approx(0.98)
     # Gammas von Te-132 selbst enthalten keine I-132-Linie
-    assert not any(abs(g.energy_kev - 667.714) < 0.01 for g in db.gammas("Te-132"))
+    assert not any(abs(g.energy_kev - 668) < 1 for g in db.gammas("Te-132"))
 
 
 def test_isomer_feeding_splits_branch(db):
@@ -167,3 +209,39 @@ def test_isomer_feeding_not_applied_to_user_entries(db, tmp_path):
     own = NucDB(db.location, overlay=tmp_path / "ov")
     own.user.add_value("Cs-137", "half_life_s", "30.05 a")      # Werte ändern die Zweige nicht
     assert {m.daughter for m in own.decay_modes("Cs-137")} == {"Ba-137", "Ba-137m"}
+
+
+def test_decay_source_per_nuclide(db):
+    assert db.nuclide("Co-60").decay_source == "DDEP"                  # DDEP bleibt bevorzugt
+    assert db.nuclide("H-3").decay_source == "ENSDF-LiveChart"
+    assert db.nuclide("Ni-60").decay_source is None
+
+
+def test_ddep_is_local_only(root):
+    assert [i for i in validate(root, distributable=True) if i.level == "error" and "DDEP" in i.message]
+    from nucdb.locate import PACKAGE_DATA
+    packaged = NucDB(PACKAGE_DATA, overlay=False)
+    assert "DDEP" not in packaged.sources()
+    assert not any("ddep_reference" in n.fields or n.decay_source == "DDEP" for n in packaged.nuclides())
+
+
+def test_strongest_weak_lines_kept_only_without_others():
+    g = [{"radiation": "G", "intensity": 1e-5}, {"radiation": "G", "intensity": 5e-8},
+         {"radiation": "G", "intensity": 0.0}, {"radiation": "XK", "intensity": 5e-4}]
+    assert livechart._strongest_weak("decay_gamma", [], g) == g[:1]
+    assert livechart._strongest_weak("decay_gamma", [{"radiation": "XK", "intensity": 0.2}], g) == g[:1]
+    assert livechart._strongest_weak("decay_gamma", [{"radiation": "G", "intensity": 0.5}], g) == []
+    assert livechart._strongest_weak("decay_electron", [], [{"intensity": 1e-5}]) == []
+
+
+def test_series_members_in_packaged_db():
+    from nucdb import series
+    from nucdb.importers.livechart_fetch import targets_from_db
+    from nucdb.locate import PACKAGE_DATA
+    db = NucDB(PACKAGE_DATA, overlay=False)
+    u238 = series.members(db, "U-238")
+    assert {"Pa-234m", "Po-214", "Pb-206"} <= set(u238)
+    assert not {"Pb-212", "Tl-208"} & set(u238)                       # nur über ¹⁴C-Emission von Ra-226 erreichbar
+    assert (84, 214) in {(z, a) for z, a, _t in targets_from_db(PACKAGE_DATA)}   # T½ < 1 s, aber Reihenglied
+    for name in ("Po-210", "Rn-222", "Tc-99", "Po-214"):
+        assert db.gammas(name, radiation="G"), name

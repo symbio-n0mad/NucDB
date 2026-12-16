@@ -2,13 +2,34 @@
 
 Der **Programmcode** von NucDB steht unter der GNU General Public License v3 (siehe `LICENSE`).
 
-Die **Datenbankdateien** (`src/nucdb/data/*.json` und daraus erzeugte Datenbank-Ordner) stehen
-unter der **Creative Commons Namensnennung 4.0 International (CC BY 4.0)**:
-<https://creativecommons.org/licenses/by/4.0/legalcode.de>
+Für die **Datenbankdateien** (`src/nucdb/data/*.json` und daraus erzeugte Datenbank-Ordner) gilt keine
+einheitliche Lizenz, denn die meisten Werte stammen aus fremden Quellen:
 
-Die Daten stammen aus den in `sources.json` aufgeführten Quellen. Wer die Daten weiterverwendet,
-nennt NucDB **und** die jeweiligen Primärquellen. Die fertigen Zitiertexte stehen im Feld
-`citation` in `sources.json`. Für jede Quelle gelten zusätzlich ihre eigenen Nutzungsbedingungen
-(Feld `license`).
+1. **Eigener Anteil von NucDB** – Auswahl, Aufbau, Zuordnung, berechnete Werte und eigene Einträge
+   (Quelle `NucDB`): **Creative Commons Namensnennung 4.0 International (CC BY 4.0)**,
+   <https://creativecommons.org/licenses/by/4.0/legalcode.de>.
+2. **Übernommene Quelldaten:** Es gelten die Bedingungen der jeweiligen Quelle. NucDB kann daran keine
+   Rechte einräumen. Sie stehen je Quelle in `sources.json` (Felder `license` und `citation`), und jeder
+   Wert nennt seine Quelle.
 
-Quellen mit `"redistributable": false` sind in der verteilten Datenbank nicht enthalten.
+## Wer die Daten weiterverwendet
+
+- nennt NucDB **und** die Primärquellen (Zitiertexte im Feld `citation`),
+- beachtet für **ENSDF über die IAEA LiveChart** die
+  [Nutzungsbedingungen der IAEA](https://nucleus.iaea.org/Pages/Others/Terms-Of-Use.aspx): Die IAEA ist als
+  Quelle zu nennen, und es darf nicht der Eindruck entstehen, sie empfehle das Produkt. Rechte Dritter
+  bleiben vorbehalten. Die Nuclear Data Section der IAEA verlangt außerdem, für die Daten selbst kein Geld
+  zu nehmen (<https://www-nds.iaea.org/copyright.html>).
+
+Die IAEA und die übrigen Herausgeber haben NucDB weder geprüft noch empfohlen.
+
+## Nicht enthaltene Quellen
+
+Quellen mit `"redistributable": false` sind in der verteilten Datenbank nicht enthalten. Das sind Quellen,
+deren Weitergabe nicht erlaubt oder nicht belegt ist, derzeit **DDEP** (LNHB/CEA) und die **PGAA-Listen**.
+Sie lassen sich nur in eine lokale Datenbank für den eigenen Gebrauch einlesen.
+
+## Frühere Versionen
+
+Bis einschließlich v1.4.0 enthielt die Datenbank Werte aus DDEP, und diese Datei stellte alle Daten unter
+CC BY 4.0. Diese Angabe war zu weit gefasst: Für die Quelldaten galt sie nie.

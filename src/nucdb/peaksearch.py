@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Iterable, Sequence
 
-from . import names
+from . import names, series
 from .db import NucDB
 from .models import Nuclide
 from .physics import ELECTRON_MASS_KEV, PAIR_THRESHOLD_KEV
@@ -54,8 +54,7 @@ SPECIAL_WEIGHT = NucDB.SPECIAL_WEIGHT
 UNKNOWN_INTENSITY = NucDB.UNKNOWN_INTENSITY
 
 #: Feste Nuklidgruppen. Ketten werden aus den Zerfallswegen der Datenbank berechnet.
-CHAIN_GROUPS = {"U-238-Reihe": "U-238", "U-235-Reihe": "U-235", "Th-232-Reihe": "Th-232",
-                "Np-237-Reihe": "Np-237"}
+CHAIN_GROUPS = series.SERIES
 PRIMORDIAL = ("K-40", "Rb-87", "La-138", "Sm-147", "Lu-176", "Re-187", "In-115", "Nd-144", "V-50")
 COSMOGENIC = ("H-3", "Be-7", "Be-10", "C-14", "Na-22", "Al-26", "Cl-36")
 FISSION_PRODUCTS = ("Kr-85", "Kr-88", "Sr-89", "Sr-90", "Y-90", "Y-91", "Zr-95", "Nb-95", "Mo-99", "Tc-99m",
@@ -282,7 +281,7 @@ class PeakSearcher:
         key = "chain:" + root
         if key not in self._groups:
             try:
-                self._groups[key] = frozenset(self.db.chain(root).nuclides)
+                self._groups[key] = frozenset(series.members(self.db, root))
             except (KeyError, ValueError):
                 self._groups[key] = frozenset()
         return self._groups[key]

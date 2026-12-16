@@ -5,6 +5,18 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **DDEP nicht mehr in der verteilten Datenbank:** Für die Weitergabe der DDEP-Werte (LNHB/CEA) ist keine Erlaubnis
+  belegt. Sie kommen nur noch in lokale Datenbanken (`nucdb build … --local`); auch der Auszug in den Testdaten ist
+  entfernt. Halbwertszeiten kommen jetzt aus NUBASE2020, Linien aus ENSDF: 196 Halbwertszeiten ändern sich, 21 davon um mehr
+  als 1 %. Intensitäten weichen teils ab (K-40 1460,8 keV: 10,34 → 10,66 %). Nur Cm-248 und Po-218 verlieren ihre
+  Gammalinien, weil ENSDF dort keine nennt. Datenstand 2026.12.2, Hinweise für Tools: `NUCDB-INTEGRATION.md` Abschnitt 0.
+- **Mehr aus ENSDF:** Die Glieder der vier Zerfallsreihen sind unabhängig von ihrer Halbwertszeit dabei (Po-214, At-217 …).
+  Hätte ein Nuklid nur Gamma- oder Alphalinien unter 0,1 %, bleiben die stärksten erhalten (244 Linien).
+- **Lizenz der Daten berichtigt:** CC BY 4.0 gilt nur für den eigenen Anteil von NucDB, für die Quelldaten gelten deren
+  Bedingungen (`DATA-LICENSE.md`, `sources.json`, Manifest). Der Quellenvermerk für Tools ist angepasst.
+- **Peak-Suche:** Die Gruppen der Zerfallsreihen folgen keinen Cluster- und nur vermuteten Zweigen mehr; Tl-208 zählt
+  nicht mehr zur U-238-Reihe.
+
 - **Neutron:** Die Auswahl des Neutrons im Editor brach mit einem Fehler ab (`KeyError`, Z = 0 steht nicht in der
   Elementliste); jetzt erscheinen alle Daten, auch die Suche nach „Neutron“ findet es. Neu in der Datenbank: die
   β⁻-Linie des Neutrons (Endpunkt 781,92 keV, ENSDF), die Abruf und Import bisher übersprangen. Datenstand 2026.12.1.
