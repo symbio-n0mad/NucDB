@@ -5,6 +5,10 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Neutron:** Die Auswahl des Neutrons im Editor brach mit einem Fehler ab (`KeyError`, Z = 0 steht nicht in der
+  Elementliste); jetzt erscheinen alle Daten, auch die Suche nach „Neutron“ findet es. Neu in der Datenbank: die
+  β⁻-Linie des Neutrons (Endpunkt 781,92 keV, ENSDF), die Abruf und Import bisher übersprangen. Datenstand 2026.12.1.
+
 - **Peak-Suche erweitert (Editor):** mehrere Energien auf einmal (Nuklide, die mehrere Peaks erklären,
   zuerst; Ansicht nach Nuklid mit Gegenprobe der stärksten weiteren Linien), Suchfenster ±, nur
   darüber, nur darunter oder Bereich, Toleranz in keV, % oder × FWHM. Wählbare Listen: γ, Röntgen,

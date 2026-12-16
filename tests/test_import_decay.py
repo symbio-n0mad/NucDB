@@ -22,6 +22,7 @@ def _n(name, z, a, iso=0, stable=False, **vals):
 
 
 NUCLIDES = [
+    _n("n-1", 0, 1, half_life_s=609.8), _n("H-1", 1, 1, stable=True),
     _n("H-3", 1, 3, half_life_s=12.32 * Y), _n("He-3", 2, 3, stable=True),
     _n("Na-22", 11, 22, half_life_s=2.6018 * Y), _n("Ne-22", 10, 22, stable=True),
     _n("K-45", 19, 45, half_life_s=1068.6), _n("Ca-45", 20, 45, half_life_s=162.6 * 86400),
@@ -35,7 +36,8 @@ NUCLIDES = [
     _n("Cs-137", 55, 137, half_life_s=30.08 * Y), _n("Ba-137", 56, 137, stable=True),
     _n("Ba-137m", 56, 137, 1, half_life_s=153.12, level_energy_kev=661.659),
 ]
-MODES = [{"parent": "Cs-137", "mode": "B-", "daughter": "Ba-137", "branching": 1.0, "source": "NUBASE2020"}]
+MODES = [{"parent": "Cs-137", "mode": "B-", "daughter": "Ba-137", "branching": 1.0, "source": "NUBASE2020"},
+         {"parent": "n-1", "mode": "B-", "daughter": "H-1", "branching": 1.0, "source": "NUBASE2020"}]
 
 
 @pytest.fixture(scope="module")
@@ -95,6 +97,14 @@ def test_livechart_beta_minus(db):
     (b,) = db.betas("H-3")
     assert b.source == "ENSDF-LiveChart" and b.type == "B-"
     assert b.energy_kev == pytest.approx(18.59, abs=0.01) and b.mean_energy_kev == pytest.approx(5.68, abs=0.01)
+
+
+def test_livechart_neutron(db, root):
+    from nucdb.importers.livechart_fetch import targets_from_db
+    (b,) = db.betas("n-1")
+    assert b.energy_kev == pytest.approx(781.92, abs=0.01) and b.mean_energy_kev == pytest.approx(301.37)
+    assert b.intensity == pytest.approx(1.0)
+    assert (0, 1) in {(z, a) for z, a, types in targets_from_db(root) if "bm" in types}
 
 
 def test_livechart_beta_plus_endpoint_from_ec_energy(db):

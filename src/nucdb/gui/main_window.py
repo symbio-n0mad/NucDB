@@ -15,7 +15,7 @@ from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
 from . import dialogs
-from .nuclide_panel import edit_text, format_value, mass_text
+from .nuclide_panel import edit_text, element_of, format_value, mass_text
 from .table import ROW_ROLE, Column, make_table, selected_row
 
 HALF_LIFE_FILTERS = ["alle", "≥ 1 ms", "≥ 1 s", "≥ 1 min", "≥ 10 min", "≥ 1 h", "≥ 1 d", "≥ 30 d", "≥ 1 a",
@@ -408,11 +408,8 @@ class MainWindow(QMainWindow):
             if part.startswith("a=") and part[2:].isdigit():
                 af = int(part[2:])
         def element_names(z: int) -> list[str]:
-            try:
-                el = self.db.element(z)
-                return [el.name_de, el.name_en, el.symbol]
-            except KeyError:
-                return []
+            el = element_of(self.db, z)
+            return [el.name_de, el.name_en, el.symbol]
 
         def pred(n: Nuclide) -> bool:
             if only_user and n.name not in user_set:
@@ -465,7 +462,7 @@ class MainWindow(QMainWindow):
         try:
             n = self.db.nuclide(self.current)
             allsrc = self.all_sources.isChecked()
-            el = self.db.element(n.z)
+            el = element_of(self.db, n.z)
             flags = []
             if n.user:
                 flags.append("<span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>")

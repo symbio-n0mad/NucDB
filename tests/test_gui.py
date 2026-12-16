@@ -177,3 +177,26 @@ def test_chart_mark_nuclides_without_map(qapp):
     assert cw.mark_nuclides(["Co-60", "Bi-214"]) == 0      # ohne Karte: gemerkt, später nachgeholt
     assert cw._mark_names == ["Co-60", "Bi-214"]
     cw.close()
+
+
+def test_every_element_and_neutron_can_be_shown(qapp):
+    """Das Neutron (Z = 0) steht nicht in ``db.elements()``; die Anzeige brach dort mit KeyError ab."""
+    db = NucDB(overlay=False)
+    w = MainWindow(db)
+    try:
+        first = {}
+        for n in db.nuclides():
+            first.setdefault(n.z, n.name)
+        assert first[0] == "n-1"
+        for name in first.values():
+            w.show_nuclide(name)
+            assert name in w.header.text()
+            if w.plot_tab is not None:
+                w.plot_tab.panel.show_nuclide(name)
+                assert name in w.plot_tab.panel.header.text()
+        w.search.setText("Neutron")
+        assert w.current == "n-1" and "Neutron" in w.header.text()
+        assert [m.daughter for m in w.dec_model.rows] == ["H-1"]
+        assert w.em_views["beta"][1].rowCount() == 1
+    finally:
+        w.close()

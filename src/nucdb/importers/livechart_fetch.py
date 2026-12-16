@@ -38,7 +38,7 @@ def targets_from_db(db_path: Path, min_half_life_s: float = 1.0) -> list[tuple[i
     want: dict[tuple[int, int], set[str]] = {}
     for n in db.nuclides(stable=False):
         t = n.half_life_s
-        if t is None or t < min_half_life_s or n.z == 0:
+        if t is None or t < min_half_life_s:
             continue
         types = want.setdefault((n.z, n.a), {"g", "x", "e"})
         for m in db.decay_modes(n.name, all_sources=True):

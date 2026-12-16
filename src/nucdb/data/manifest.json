@@ -1,6 +1,6 @@
 {
- "created_at": "2026-12-01T10:37:31Z",
- "data_version": "2026.12.0",
+ "created_at": "2026-12-16T19:16:12Z",
+ "data_version": "2026.12.1",
  "files": {
   "activation_gamma.json": {
    "records": 0,
@@ -15,8 +15,8 @@
    "sha256": "683905b2224588a83095f99e90865d30a67a979eeb360cb7e1e1fcbea95187ca"
   },
   "decay_beta.json": {
-   "records": 17999,
-   "sha256": "ab9a16ee8e81c62d33031886d98ddb3bbeebfad7360482c7475734200325a16f"
+   "records": 18000,
+   "sha256": "064acb9ad92e36d86a2b331178e951479ace686fe7a212f254d63f31f637f205"
   },
   "decay_electron.json": {
    "records": 23910,
@@ -40,7 +40,7 @@
   },
   "nuclides.json": {
    "records": 4454,
-   "sha256": "54297da5c0e9083f893decfc14d75a7b7bb932d232770593e561601a468467ce"
+   "sha256": "4504efe68afee487193be13b5c4f9f283b7b3413f0a11ea092e93e88d2a64051"
   },
   "prompt_gamma.json": {
    "records": 0,
@@ -52,7 +52,7 @@
   },
   "sources.json": {
    "records": 9,
-   "sha256": "d4afad67f940862b86de30e3a67a25d69f50f158c54f77f98b01f4239d254953"
+   "sha256": "3a2bd34227ee6b974ad382cfae884d39bc067c40cf72406fd76a5017258e2dc1"
   },
   "special_lines.json": {
    "records": 9,

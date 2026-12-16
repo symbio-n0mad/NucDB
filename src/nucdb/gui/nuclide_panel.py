@@ -13,9 +13,9 @@ from typing import Any
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from .. import units
+from .. import elements, units
 from ..db import NucDB
-from ..models import Value
+from ..models import Element, Value
 from .table import Column, make_table, selected_row
 
 TOP_LINES = 6
@@ -28,6 +28,14 @@ def format_value(db: NucDB, quantity: str, v: Value) -> str:
     unit = (db.quantities().get(quantity) or {}).get("unit") or ""
     val = f"{v.value:.10g}" if isinstance(v.value, float) else str(v.value)
     return f"{val} {unit}".strip()
+
+
+def element_of(db: NucDB, z: int) -> Element:
+    """Element zur Anzeige. Z = 0 (Neutron) steht nicht in ``db.elements()``, hat aber einen Namen."""
+    try:
+        return db.element(z)
+    except KeyError:
+        return Element(z, elements.symbol(z), elements.name_en(z), elements.name_de(z), {})
 
 
 def mass_text(n, el=None) -> str:
@@ -121,11 +129,8 @@ class NuclidePanel(QWidget):
             self.extra.setText("")
             return
         n = self.db.nuclide(self.current)
-        try:
-            element = self.db.element(n.z)
-            el = element.name_de
-        except KeyError:
-            element, el = None, ""
+        element = element_of(self.db, n.z)
+        el = element.name_de
         mt = mass_text(n, element)
         self.header.setText(
             f"<b style='font-size:14pt'>{n.name}</b> &nbsp;{el}<br>Z={n.z} N={n.n} A={n.a}"
