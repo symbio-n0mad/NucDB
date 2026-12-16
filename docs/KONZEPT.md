@@ -438,3 +438,48 @@ vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
   nur Elemente (Atomgewichte), Isomer-Massen, Quelle `CIAAW2021`, Beschreibung von `mass_u`.
 - Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
+
+## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, noch nicht begonnen)
+
+Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mit zitierbarer Quelle.
+
+### Grundregel: vorerst nur lokal
+- Alle neuen Niveau- und Prompt-Daten kommen nur nach `db-local/` (gitignore), nie in `src/nucdb/data`, Releases oder Programmpakete.
+- Eigene Quellen `ENSDF-LEVELS` und `EGAF` mit `redistributable: false`. `validate --distributable` sperrt sie, ein Test sichert das ab.
+- Veröffentlicht wird nur Code. Bleibt die Lizenz offen, holt sich jeder Benutzer die Daten selbst (`nucdb fetch levels`, `nucdb fetch egaf`).
+- Lizenz klären: Anfrage an IAEA-NDS und NNDC entwerfen, abschicken würdest du sie. Bisher fand sich keine ausdrückliche Lizenz.
+
+### Schritt 1: Niveaus an den Gammalinien
+- Start- und Endniveau aus dem vorhandenen LiveChart-Cache lesen (bei rund 74 % der Zeilen vorhanden), kein Download nötig.
+- Ablage in eigener Datei `decay_placement.json`, nicht in `decay_gamma.json`, sonst gerieten sie in die verteilte Datenbank.
+- DDEP-Linien über Nuklid und Energie zuordnen. Mehrdeutige Fälle kennzeichnen, nicht raten.
+- Peak-Suche: Spalte „Übergang“ (z. B. 2505,7 → 1332,5) und Kaskadenpartner samt möglicher Summenpeaks.
+- Beides ist einzeln abschaltbar, anfangs aus und wird gemerkt. Ausgeschaltet sieht die Suche aus wie heute.
+
+### Schritt 2: Niveaudaten
+- Abruf von `levels` und `gammas` je Nuklid über die LiveChart-API: mit Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen.
+- Neue optionale Dateien `levels.json` (Energie, Spin/Parität, T½) und `level_gammas.json` (Übergang, Intensität, Multipolarität, Konversion).
+- Lese-API lädt sie erst bei Bedarf. Fehlen sie, läuft alles weiter, und der Editor erklärt, wie man sie holt.
+- Spezifikation 1.4 (MINOR, nur Ergänzungen), dazu Integration, Handbuch und HTML-Doku.
+
+### Schritt 3: Editor-Tab „Niveauschema“
+- Klassische Darstellung: waagrechte Niveaus, links Spin/Parität, rechts Energie und T½, senkrechte Pfeile mit Energie und Intensität.
+- Zerfallsansicht: Mutterniveau versetzt, mit α-, β- und EC-Zweigen. Pfeildicke oder Farbe nach Intensität, Farbe nach Multipolarität wählbar.
+- Enge Niveaus: Beschriftung auseinanderziehen, Zoom, Details beim Überfahren. Passend für Hell und Dunkel.
+- Filter, kombinierbar: im Zerfall bevölkert, Energiebereich, Mindestintensität, Spin/Parität, Multipolarität, T½, Übergänge von/zu einem Niveau, Kaskaden durch eine Linie, nur platzierte Linien.
+- Filter als Voreinstellungen speicherbar. Sprung aus der Peak-Suche hebt die Linie hervor. Export als SVG, PNG, CSV.
+
+### Schritt 4: Prompt-Gammas aus EGAF
+- EGAF (IAEA/LBNL, Budapester Reaktor) ist zitierbar: 245 Nuklide, 37 777 γ, davon 8172 primäre, mit 12 564 Niveaus.
+- Deine Excel-Liste hat ebenfalls 245 Produktnuklide und stammt vermutlich aus derselben Datenfamilie. Ein Linienvergleich soll das prüfen.
+- Bezug über das Python-Paket `pyEGAF` (enthält die Daten als JSON). Dessen BSD-Lizenz gilt sicher für den Code, für die Daten ist das zu klären.
+- Import nach `prompt_gamma.json` mit Quelle `EGAF`, weiter strikt getrennt von Zerfallslinien. Primärgammas werden gekennzeichnet und sind im Niveauschema ab dem Einfangniveau darstellbar.
+- EGAF bekommt Vorrang vor `PGAA-XLS`. Die Excel-Daten bleiben lokal zum Vergleich. CapGam (NNDC) dient nur als Gegenprobe.
+
+### Reihenfolge und Prüfung
+- Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit, Push nur auf Anweisung.
+- Prüffälle: Co-60, Cs-137/Ba-137m, Eu-152, ein α-Strahler, dazu H(n,γ) 2223 keV und Fe(n,γ).
+
+### Von dir zu entscheiden
+- Die veröffentlichte Datenbank (v1.4.0) enthält bereits ENSDF-Zerfallsdaten samt Tochterniveaus bei α und β. Vorschlag: unverändert lassen und in die Lizenzanfrage aufnehmen. Einverstanden?
+- Soll Schritt 4 vorgezogen werden?
