@@ -5,6 +5,10 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+## 1.5.0 – 2026-12-16
+
+Spezifikation **1.3** (Format unverändert), Datenstand 2026.12.2.
+
 - **DDEP nicht mehr in der verteilten Datenbank:** Für die Weitergabe der DDEP-Werte (LNHB/CEA) ist keine Erlaubnis
   belegt. Sie kommen nur noch in lokale Datenbanken (`nucdb build … --local`); auch der Auszug in den Testdaten ist
   entfernt. Halbwertszeiten kommen jetzt aus NUBASE2020, Linien aus ENSDF: 196 Halbwertszeiten ändern sich, 21 davon um mehr

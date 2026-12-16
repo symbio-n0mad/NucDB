@@ -1,6 +1,6 @@
 # NucDB – Handbuch
 
-**Paket 1.4.0 · Spezifikation 1.3** · Stand 2026-12-01
+**Paket 1.5.0 · Spezifikation 1.3** · Stand 2026-12-16
 
 NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
@@ -13,10 +13,10 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.
 
 | Zweck | Befehl |
 |---|---|
-| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` |
-| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` |
+| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0"` |
+| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0"` |
 | Plots als Bild ohne Editor | Extra `plot` (matplotlib) |
-| eigene Nuklidkarte (große Bild-PDF) | `pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.4.0"` (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows) |
+| eigene Nuklidkarte (große Bild-PDF) | `pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0"` (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows) |
 | Entwicklung | `python3 -m venv .venv && .venv/bin/pip install -e '.[dev,gui,chart]'` |
 
 NucDB liegt **nicht auf PyPI**: `pip install 'nucdb[chart]'` allein findet nichts. Extras immer mit

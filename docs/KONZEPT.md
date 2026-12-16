@@ -612,7 +612,7 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 ### Reihenfolge und Abschluss
 - 1, 2, 3, 4, 5, dann Abschnitt 14, dann 6. Je Schritt Tests, Handbuch, `CHANGELOG.md` und ein eigener Commit. Push und Tags nur auf Anweisung.
 - Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
-- Nach Schritt 5 ist ein Release sinnvoll (Paket 1.5.0, Spezifikation 1.4). Danach können die anderen Tools auf die Quellenwahl umstellen.
+- Nach Schritt 5 ist ein Release sinnvoll (Paket 1.6.0, Spezifikation 1.4). Danach können die anderen Tools auf die Quellenwahl umstellen.
 
 ## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16)
 
@@ -638,7 +638,7 @@ Grundregel (entschieden 2026-12-16): Was sich nicht belegen lässt, bleibt lokal
 - Nachgeladen aus ENSDF: die kurzlebigen Glieder der vier Reihen. Hätte ein Nuklid nur Linien unter 0,1 %, bleiben die stärksten (244 Linien). Ohne Gammalinien bleiben gegenüber v1.4.0 nur Cm-248 und Po-218 (ENSDF nennt keine), ohne Alphalinien keines.
 - `decay_source` ist jetzt auch bei ENSDF gesetzt (2354 Nuklide).
 - Ohne DDEP-Zweige folgt `db.chain()` ohne Schwelle den Clusterzerfällen aus NUBASE und vermischt die Reihen. Die Peak-Suche nutzt deshalb `nucdb.series`, ebenso später die Ansicht der Zerfallsreihen.
-- Offen: Punkte 3 bis 5. Seit v1.4.0 sind neue Funktionen dazugekommen, deshalb ist das nächste Release nach Semver **1.5.0**, nicht 1.4.1. Betroffen sind plotSPE und NucLab_LSC (Tag v1.4.0) und radonEYE (v1.2.0).
+- Punkt 3: Release **1.5.0** am 2026-12-16 (nicht 1.4.1, weil neue Funktionen dazugekommen sind). Offen: Umstellung der Tools sowie Punkte 4 und 5. Betroffen sind plotSPE und NucLab_LSC (Tag v1.4.0) und radonEYE (v1.2.0).
 
 ### Vorschlag
 1. DDEP auf `redistributable: false` setzen und nur noch in lokale Datenbanken bauen. ENSDF für die kurzlebigen Glieder der Zerfallsreihen nachladen.
