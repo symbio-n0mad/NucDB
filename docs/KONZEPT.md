@@ -343,6 +343,9 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     Prompt-Gammas (und Aktivierungslinien) in die Ergänzungsdatenbank eintragen und löschen, statt
     `prompt_gamma.json`/`activation_gamma.json` von Hand anzulegen. Braucht Schreibfunktionen in
     `db.user` (Spezifikation 8, MINOR-Erweiterung) und einen Dialog wie `EmissionDialog`.
+11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16, als
+    Nächstes): siehe Abschnitt 15.
+12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -460,7 +463,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Abruf von `levels` und `gammas` je Nuklid über die LiveChart-API: mit Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen.
 - Neue optionale Dateien `levels.json` (Energie, Spin/Parität, T½) und `level_gammas.json` (Übergang, Intensität, Multipolarität, Konversion).
 - Lese-API lädt sie erst bei Bedarf. Fehlen sie, läuft alles weiter, und der Editor erklärt, wie man sie holt.
-- Spezifikation 1.4 (MINOR, nur Ergänzungen), dazu Integration, Handbuch und HTML-Doku.
+- Spezifikation 1.5 (MINOR, nur Ergänzungen; 1.4 ist die Quellenwahl aus Abschnitt 15), dazu Integration, Handbuch und HTML-Doku.
 
 ### Schritt 3: Editor-Tab „Niveauschema“
 - Klassische Darstellung: waagrechte Niveaus, links Spin/Parität, rechts Energie und T½, senkrechte Pfeile mit Energie und Intensität.
@@ -477,9 +480,136 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - EGAF bekommt Vorrang vor `PGAA-XLS`. Die Excel-Daten bleiben lokal zum Vergleich. CapGam (NNDC) dient nur als Gegenprobe.
 
 ### Reihenfolge und Prüfung
+- Beginn nach Abschnitt 15, Schritte 1 bis 5 (entschieden 2026-12-16).
 - Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit, Push nur auf Anweisung.
 - Prüffälle: Co-60, Cs-137/Ba-137m, Eu-152, ein α-Strahler, dazu H(n,γ) 2223 keV und Fe(n,γ).
 
 ### Von dir zu entscheiden
 - Die veröffentlichte Datenbank (v1.4.0) enthält bereits ENSDF-Zerfallsdaten samt Tochterniveaus bei α und β. Vorschlag: unverändert lassen und in die Lizenzanfrage aufnehmen. Einverstanden?
 - Soll Schritt 4 vorgezogen werden?
+
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden, noch nicht begonnen)
+
+Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
+
+### Entscheidungen (2026-12-16)
+- Nachschlagen: geteilter Knopf. Klick öffnet die zuletzt benutzte Quelle, der Pfeil das Menü.
+- Tab „Eigene Einträge“ erscheint nur, wenn es welche gibt; über das Menü ist er immer erreichbar.
+- Reihenfolge: Schritte 1 bis 5 vor den Niveauschemata (Abschnitt 14), eigene PDFs (Schritt 6) danach.
+
+### Schritt 1: Neutron reparieren
+- Ursache: `MainWindow.show_nuclide` ruft `db.element(0)` auf; die Elementliste beginnt bei Z = 1, also `KeyError`. Die Anzeige bricht ab, bevor die Daten erscheinen.
+- Behebung in der GUI: fehlendes Element abfangen wie in `nuclide_panel.py`, als Namen „Neutron“ aus `nucdb.elements` zeigen. `db.elements()` bleibt bei Z = 1 bis 118, damit sich für andere Tools nichts ändert.
+- Vorhanden, nur nicht angezeigt: T½ 609,8 s, Masse, Qβ⁻ 782,347 keV, Spin, Zerfall n → H-1 (β⁻, 100 %).
+- Wirklich fehlend: die β⁻-Linie. LiveChart hat sie (Endpunkt 781,92 keV, Mittel 301,37 keV, 100 %), aber `livechart_fetch.py` überspringt Z = 0. Ausnahme entfernen, `1n_bm.csv` holen, Datenbank neu bauen, Datenstand erhöhen. Der Importer liest die Datei schon richtig.
+- Tests: jedes Nuklid der Liste lässt sich ohne Fehler anzeigen; `db.betas("n-1")` liefert genau eine Linie; der Neubau ändert sonst nichts.
+
+### Schritt 2: Menüleiste, schlanke Werkzeugleiste
+
+| Menü | Inhalt |
+|---|---|
+| Datei | Datenbank wählen …, Neu laden (F5), Beenden (Strg+Q) |
+| Bearbeiten | Neues Nuklid … (Strg+N), Wert/Linie/Zerfallsweg hinzufügen …, Bearbeiten …, Entfernen …, Eigene Einträge; nur mit Kurationsordner: Neue Quelle …, Untermenü „Ziel“ (eigene/zentrale Datenbank) |
+| Nachschlagen | Externe Nuklidkarte (Strg+K), alle Ziele aus Schritt 4 |
+| Ansicht | Nuklidkarte folgt, alle Quellen zeigen; später Sprache und Hell/Dunkel (Abschnitt 12) |
+| Hilfe | Kurzanleitung (F1), Dokumentation, Über (Version, Spezifikation, Datenstand, Quellen, Lizenz) |
+
+- Die Werkzeugleiste behält nur „Externe Nuklidkarte“ und „Nachschlagen“. Datenbank, Datenstand und abgeschaltete Quellen stehen in der Statusleiste.
+- Die Knöpfe unter den Tabellen (Hinzufügen/Bearbeiten/Entfernen) wandern ins Menü „Bearbeiten“ und ins Kontextmenü der Tabellen. Doppelklick zum Bearbeiten bleibt.
+- Steht das Ziel auf „zentrale Datenbank“, zeigt die Statusleiste das deutlich an, damit niemand versehentlich zentral schreibt.
+- Reihenfolge der Tabs: Nuklide, Peak-Suche, Zerfallsreihen, Plots, Quellen, Änderungsprotokoll; „Eigene Einträge“ bei Bedarf.
+- Neues Modul `gui/actions.py` für Aktionen und Menüs, damit `main_window.py` nicht weiter wächst.
+- Tests: jede frühere Funktion ist über das Menü erreichbar; ohne Kurationsordner fehlen „Neue Quelle“ und „Ziel“; der Tab „Eigene Einträge“ erscheint und verschwindet mit den Einträgen.
+
+### Schritt 3: Quellen ein- und ausschalten
+- Tab „Quellen“: Häkchen je Quelle, dazu was sie liefert und was beim Abschalten passiert. Knopf „Alle einschalten“. Standard: alle an. Der Editor übernimmt die Änderung sofort.
+- Wirkung in der heutigen Datenbank (im Programm aus den Daten berechnet, nicht fest eingetragen):
+
+| Quelle aus | Folge |
+|---|---|
+| DDEP | 215 Nuklide nehmen Gammalinien aus ENSDF, 15 haben keine mehr; 234 Halbwertszeiten kommen aus NUBASE |
+| ENSDF-LiveChart | 1937 Nuklide ohne Gammalinien, alle Beta- und Elektronendaten fehlen |
+| NUBASE2020 | 3917 Nuklide ohne Halbwertszeit, 4035 ohne Zerfallsarten; die U-238-Reihe endet bei Th-230, die Np-237-Reihe bei U-233 |
+| AME2020 | Massen der Grundzustände und alle Q-Werte fehlen |
+| ENDF/B-VIII.1 | Einfangquerschnitte fehlen |
+
+- Vor dem Abschalten von NUBASE2020 kommt eine Warnung mit diesen Folgen.
+- Immer an bleiben die Grundlagen: Konstanten, Elementdaten, Sonderlinien (CODATA, CIAAW, XDB, NucDB) und die **Isomer-Aufteilung** (`isomer_feeding.json`). Letztere stammt aus ENSDF, aber ohne sie fiele Pa-234m aus der U-238-Reihe und Cs-137 führte direkt zu Ba-137 statt über Ba-137m. Der Tab weist darauf hin.
+- Eine gemeinsame Einstellung für alle Tools: `source_selection.json` im Benutzer-Konfigurationsordner (`locate.user_config_dir()`), nur Standardbibliothek. Gespeichert werden die **abgeschalteten** Quellen, neue sind also automatisch an. Fehlt die Datei oder ist sie beschädigt, gelten alle Quellen. Die Datenbankdateien bleiben unverändert.
+- Gefiltert wird in `NucDB` beim Laden, auch einzelne Werte in `nuclides.json`. Danach greifen die Rückfallregeln (`source_priority`) von selbst; bei Werten rückt der nächste nach. Die Nuklidliste bleibt vollständig und zeigt die tatsächlich benutzte Quelle der Zerfallsdaten.
+- API: `NucDB()` beachtet die Einstellung, `NucDB(sources="all")` ignoriert sie, `db.disabled_sources` nennt die abgeschalteten, `reload_if_changed()` bemerkt Änderungen. CLI: `nucdb sources` zeigt den Zustand, `--enable`/`--disable` ändern ihn, `--all-sources` ignoriert ihn.
+- Bauen, Prüfen, Importieren und Kuration laufen immer mit `sources="all"` (`curation.py`, `importers/ddep.py`, `importers/livechart.py`, `importers/livechart_fetch.py`, Overlay-Vergleich im Editor).
+- Andere Tools brauchen nur die neue `nucdb`-Version. Sie übernehmen Änderungen beim nächsten Start oder bei `reload_if_changed()` und sollen abgeschaltete Quellen im Bericht nennen, sonst sind Ergebnisse nicht nachvollziehbar.
+- Spezifikation 1.4 (MINOR, nur Ergänzungen) mit Versionshistorie, dazu `NUCDB-INTEGRATION.md`, Handbuch und HTML-Doku. Abschnitt 14 bekommt dadurch 1.5.
+- Tests: ohne Einstellung identisches Verhalten; je Quelle aus und wieder an; Cs-137 → Ba-137m bleibt ohne ENSDF erhalten; Build und Validierung sind unabhängig von der Einstellung; die Tests lesen nie die echte Benutzereinstellung.
+
+### Schritt 4: Nachschlagen in externen Quellen
+- Geteilter Knopf „Nachschlagen: NuDat ▾“ neben der Nuklidkarte. Dasselbe Menü per Rechtsklick in Nuklidliste, Peak-Suche, Zerfallsreihen und im Datenfeld der Plots. Ohne gewähltes Nuklid ist der Knopf ausgegraut.
+- Online-Ziele (Adressen am 2026-12-16 geprüft):
+
+| Ziel | Adresse | Hinweis |
+|---|---|---|
+| NuDat 3, Zerfall | `https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=60Co&unc=NDS` | Isomere über den Grundzustand (`99mTc` findet nichts, `99Tc` schon) |
+| NuDat 3, Niveaus | `https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=60Co&unc=NDS` | |
+| ENSDF-Datenblatt (PDF) | `https://www.nndc.bnl.gov/ensnds/60/Co/adopted.pdf` | frei, je Nuklid, auch n und Og-294; Isomere über den Grundzustand |
+| DDEP-Tabelle, -Kommentar (PDF) | `https://www.lnhb.fr/nuclides/Co-60_tables.pdf`, `…_com.pdf` | nur bei Nukliden mit DDEP-Daten anbieten; Isomere haben eigene Dateien (Ba-137m, Tc-99m) |
+| LiveChart (IAEA) | `https://www-nds.iaea.org/relnsd/vcharthtml/VChartHTML.html#lastnuc=…` | Parameter im Seitencode gefunden, Sprung noch im Browser prüfen; sonst nur die Startseite öffnen |
+
+- Nuclear Data Sheets: Die Zeitschrift erscheint bei Elsevier; freier Volltext ist nicht gesichert. Die ENSDF-Datenblätter des NNDC enthalten die zugrunde liegenden Auswertungen und sind frei, deshalb sind sie das Standardziel für Data Sheets.
+- „Ziele verwalten …“: Adressen sind Vorlagen mit Platzhaltern (`{A}`, `{symbol}`, `{Z}`, `{N}`, `{name}`). Eigene Ziele ergänzen, Ziele ausblenden und sortieren; ändert ein Anbieter seine Adresse, lässt sie sich ohne neue Version anpassen.
+- Der Editor ruft selbst nichts ab, er öffnet nur den Browser. Neues Modul `lookup.py` (Standardbibliothek: Vorlagen, Adressen) und `gui/lookup_menu.py`.
+- Tests: Adressen für Co-60, Tc-99m, Ba-137m, n-1 und Og-294; Sonderzeichen werden maskiert; nur `http` und `https` sind erlaubt; kein Test greift aufs Netz zu.
+
+### Schritt 5: Tab „Zerfallsreihen“
+- Vier Knöpfe oben, dazu ein Feld „Kette ab …“ für jedes andere Nuklid:
+
+| Reihe | A | Start → Ende | Nuklide |
+|---|---|---|---|
+| Thorium | 4n | Th-232 → Pb-208 | 13 |
+| Neptunium | 4n+1 | Np-237 → Bi-209 (praktisch stabil) → Tl-205 | 16 |
+| Uran-Radium | 4n+2 | U-238 → Pb-206 | 21 |
+| Uran-Actinium | 4n+3 | U-235 → Pb-207 | 19 |
+
+- Die Neptunium-Reihe ist in der Natur praktisch ausgestorben und wird so gekennzeichnet. `db.chain()` nennt dort 18 Nuklide, weil es auch Clusterzerfällen folgt (Hg-205, Pb-207).
+
+**Darstellung**
+- Festes Raster: Spalten nach Element (Z), Zeilen nach Massenzahl A. α geht nach unten links, β⁻ nach rechts. So sieht jede Reihe immer gleich aus, und nichts überlappt. Isomere (Pa-234m, Tl-207m, Pb-207m) stehen versetzt in der Zelle ihres Grundzustands, der IT-Übergang als kurzer Pfeil.
+- Kachel je Nuklid: Name, T½, Farbe nach Hauptzerfallsart, Endprodukte abgesetzt. Auf Wunsch die historischen Namen (RaA, ThC″, AcB …).
+- Pfeile mit Zerfallsart und Anteil, Strichstärke nach Anteil, seltene Zweige gestrichelt.
+- Zoom mit Mausrad, „Einpassen“, passend für Hell und Dunkel, Export als SVG und PNG.
+
+**Alle Zerfallswege, in drei Stufen**
+- *Hauptwege:* Zweige der bevorzugten Quelle wie in `db.chain()`, also dieselben Werte wie in den anderen Tools, ohne Cluster- und Spaltzweige. Immer sichtbar.
+- *Seltene Wege:* nachgewiesene Zweige, die nur eine andere Quelle nennt, etwa Ra-226 → Pb-212 (¹⁴C, 2,6·10⁻¹¹), Spontanspaltung von U-238 (5,4·10⁻⁷), Bi-212 β⁻α (1,4·10⁻⁴). Standardmäßig an, jeweils mit Quelle.
+- *Vermutete Wege:* Zweige ohne bekannten Anteil, etwa 2β⁻ von Th-232. Standardmäßig aus.
+- Cluster-, Spalt- und 2β-Zweige erscheinen als Marke an der Kachel. Der Pfeil wird erst beim Auswählen gezeichnet und die Kette dort nicht weiterverfolgt: ¹⁴C- und Ne-Emission führen oft in andere Reihen, sonst vermischten sich diese (Thorium: 23 statt 13 Nuklide).
+- Seltene Wege werden nie zu den Hauptwegen addiert, weil Zweige verschiedener Quellen sich überschneiden können.
+- Bei Pb-210 → Hg-206 und Ac-228 → Fr-224 steht für α ein gerundeter Anteil 0 aus DDEP. Die Ansicht schreibt dann „sehr selten“ und zeigt den Wert einer anderen Quelle, falls vorhanden (Pb-210: 1,9·10⁻⁸ aus NUBASE2020).
+
+**Bedienung**
+- Klick auf ein Nuklid: hebt alle Wege von der Mutter dorthin und weiter zum Ende hervor. Rechts stehen Halbwertszeit, Zerfallswege mit Quelle, stärkste Linien und der Anteil der Zerfälle der Mutter, der über dieses Nuklid läuft (z. B. Tl-208: 35,9 %).
+- Klick auf einen Pfeil: Zerfallsart, Anteil, Q-Wert und Quelle.
+- Doppelklick öffnet das Nuklid im Tab „Nuklide“. Rechtsklick: Nachschlagen, in der Nuklidkarte zeigen, Linien in der Peak-Suche.
+- Aus der Nuklidliste: „In Zerfallsreihe zeigen“; gehört das Nuklid zu keiner der vier Reihen, öffnet sich seine eigene Kette. Die Auswahl gilt gemeinsam für Nuklidliste, Nuklidkarte und Plots.
+- Tastatur: Pfeiltasten folgen den Zerfallswegen, Eingabe öffnet das Nuklid.
+- Sind Quellen abgeschaltet und bricht die Reihe deshalb ab, steht am offenen Ende der Grund.
+
+**Umsetzung**
+- `series.py` (Standardbibliothek): Reihen, Stufen der Wege, Rasterplätze, Anteile aus der Mutter. Die Konstante `CHAIN_GROUPS` der Peak-Suche kommt von hier, damit es nur eine Definition gibt. Wie `peaksearch` nicht Teil der zugesagten Lese-API, die Spezifikation bleibt dafür unverändert.
+- `gui/series_tab.py` mit `QGraphicsView`. Zoom, Farben und Export so bauen, dass der Tab „Niveauschema“ (Abschnitt 14) sie mitbenutzt.
+- CLI: `nucdb chain` bekommt `--all-paths` (mit seltenen und vermuteten Wegen) und `--csv`.
+- Tests: Nuklide und Enden aller vier Reihen; Anteile an jedem Hauptende ergeben zusammen 1 (Toleranz für gerundete Zweige); keine zwei Kacheln auf demselben Platz; Cluster-Zweige ziehen keine fremden Nuklide herein; Klick, Doppelklick und Export in der GUI.
+
+### Schritt 6: Eigene Data-Sheets als PDF (nach Abschnitt 14)
+- Selten genutzt, deshalb nur ein Abschnitt im Menü „Nachschlagen“: „Eigenes PDF für A = 60“. Ohne eingerichteten Ordner steht dort nur „PDF-Ordner festlegen …“.
+- Zuordnung nach **Massenzahl A**, weil die Data Sheets ganze Massenketten behandeln. Erkannt wird sie aus dem Dateinamen, sonst aus dem Titel auf der ersten Seite („Nuclear Data Sheets for A = 60“), denn heruntergeladene Dateien tragen oft nichtssagende Namen. Gelesen wird mit QtPdf aus PySide6 (an einer DDEP-PDF erprobt), ohne neue Abhängigkeit.
+- Ein Einlesedialog zeigt Treffer, Unklares und Lücken. Unklares ordnet man von Hand zu, geraten wird nicht. Mehrere Ausgaben je A sind möglich, die neueste zuerst.
+- Viele PDFs: Einlesen im Hintergrund mit Abbruch, danach nur neue und geänderte Dateien.
+- Fehlt ein PDF, bietet der Eintrag „Datei zuordnen …“ und das freie ENSDF-Datenblatt an.
+- Die PDFs bleiben, wo sie sind; gespeichert wird nur die Zuordnung im Konfigurationsordner. Geöffnet wird im PDF-Programm des Systems.
+- Tests: Erkennung aus Name und Titel, Unklares bleibt offen, verschobene Dateien werden gemeldet.
+
+### Reihenfolge und Abschluss
+- 1, 2, 3, 4, 5, dann Abschnitt 14, dann 6. Je Schritt Tests, Handbuch, `CHANGELOG.md` und ein eigener Commit. Push und Tags nur auf Anweisung.
+- Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
+- Nach Schritt 5 ist ein Release sinnvoll (Paket 1.5.0, Spezifikation 1.4). Danach können die anderen Tools auf die Quellenwahl umstellen.
