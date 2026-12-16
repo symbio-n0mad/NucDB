@@ -1,0 +1,150 @@
+"""Aktionen und Menüs des Editors. Das Hauptfenster führt sie aus, hier steht nur, was es gibt und wann es geht."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Callable
+
+from PySide6.QtCore import QObject
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtWidgets import QMenu
+
+if TYPE_CHECKING:
+    from .main_window import MainWindow
+
+#: Strahlungsart → Text der Aktion „hinzufügen“
+ADD_EMISSION = {"gamma": "Gamma-/Röntgenlinie hinzufügen …", "alpha": "Alphalinie hinzufügen …",
+                "beta": "Betazweig hinzufügen …", "electron": "Elektronenlinie hinzufügen …"}
+
+
+class EditorActions(QObject):
+    """Alle Aktionen des Editors. ``update()`` schaltet sie passend zu Auswahl und Ziel ein und aus."""
+
+    def __init__(self, win: MainWindow):
+        super().__init__(win)
+        self.win = win
+        new = self._new
+        # Datei
+        self.database = new("Datenbank wählen …", win.choose_database,
+                            tip="Mitgelieferte Datenbank, NucOffice-Datenordner oder eigenen Ordner wählen")
+        self.reload = new("Neu laden", win.reload, "F5", "Datenbank und eigene Einträge neu einlesen")
+        self.quit = new("Beenden", win.close, "Ctrl+Q")
+        # Bearbeiten
+        self.new_nuclide = new("Neues Nuklid …", win.new_nuclide, "Ctrl+N")
+        self.add_value = new("Wert hinzufügen …", win.add_value)
+        self.add_decay = new("", win.add_decay_mode)              # Text hängt vom Ziel ab, siehe update()
+        self.add_emission = {k: new(text, lambda k=k: win.add_emission(k)) for k, text in ADD_EMISSION.items()}
+        self.edit = new("Wert bearbeiten …", win.edit_selected_value, "F2", "Gewählten Wert im Tab „Werte“ bearbeiten")
+        self.remove = new("Entfernen …", win.remove_selected, "Del", "Gewählten Eintrag der sichtbaren Tabelle entfernen")
+        self.own_entries = new("Eigene Einträge", win.show_overlay_tab,
+                               tip="Alles, was in der Ergänzungsdatenbank steht")
+        self.adopt = new("In zentrale Datenbank übernehmen …", win.adopt_selected,
+                         tip="Gewählten eigenen Eintrag mit Quelle übernehmen")
+        self.new_source = new("Neue Quelle …", win.new_source_dialog)
+        self.targets = QActionGroup(self)
+        self.target = {key: self._target(key, text, tip) for key, text, tip in (
+            ("overlay", "Eigene Ergänzungen", "Neue Einträge gelten für alle Tools, ohne Quellenpflicht"),
+            ("central", "Zentrale Datenbank (Quellenpflicht)", "Neue Einträge landen im Kurationsordner"))}
+        # Nachschlagen
+        self.chart = new("Externe Nuklidkarte", lambda: win.open_chart(), "Ctrl+K",
+                         "Eigene Nuklidkarte (Bild oder PDF) in einem eigenen Fenster öffnen – wird nicht "
+                         "mitgeliefert (Strg+K)")
+        self.chart_nuclide = new("Gewähltes Nuklid in der Nuklidkarte zeigen", lambda: win.open_chart(win.current))
+        # Ansicht
+        self.chart_follow = self._check("Nuklidkarte folgt der Auswahl", True,
+                                        "Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
+        self.all_sources = self._check("Werte aller Quellen zeigen", False, "Sonst nur die bevorzugte Quelle")
+        # Hilfe
+        self.guide = new("Kurzanleitung", win.show_guide, "F1")
+        self.docs = new("Dokumentation", win.open_docs, tip="Handbuch im Browser öffnen")
+        self.about = new("Über NucDB", win.show_about)
+        # nur in Kontextmenüs
+        self.open_daughter = new("Tochternuklid öffnen", win.jump_to_daughter)
+        self.open_entry = new("Nuklid öffnen", win.jump_from_overlay)
+
+    def _new(self, text: str, slot: Callable, key: str | None = None, tip: str = "") -> QAction:
+        a = QAction(text, self)
+        a.triggered.connect(lambda _checked=False: slot())
+        if key:
+            a.setShortcut(QKeySequence(key))
+        if tip:
+            a.setToolTip(tip)
+            a.setStatusTip(tip)
+        return a
+
+    def _check(self, text: str, checked: bool, tip: str) -> QAction:
+        a = QAction(text, self)
+        a.setCheckable(True)
+        a.setChecked(checked)
+        a.setStatusTip(tip)
+        return a
+
+    def _target(self, key: str, text: str, tip: str) -> QAction:
+        a = self._check(text, False, tip)
+        a.setActionGroup(self.targets)
+        a.triggered.connect(lambda _checked=False: self.win.set_target(key))
+        return a
+
+    # ------------------------------------------------------------------------------------
+    def build_menus(self) -> None:
+        """Menüleiste füllen. Was nur mit Kurationsordner geht, erscheint auch nur dann."""
+        bar = self.win.menuBar()
+        curated = self.win.curation is not None
+        m = bar.addMenu("&Datei")
+        m.addActions([self.database, self.reload])
+        m.addSeparator()
+        m.addAction(self.quit)
+
+        m = bar.addMenu("&Bearbeiten")
+        m.addAction(self.new_nuclide)
+        m.addSeparator()
+        m.addActions([self.add_value, self.add_decay, *self.add_emission.values()])
+        m.addSeparator()
+        m.addActions([self.edit, self.remove])
+        m.addSeparator()
+        m.addAction(self.own_entries)
+        if curated:
+            m.addAction(self.adopt)
+            m.addSeparator()
+            m.addAction(self.new_source)
+            m.addMenu("Ziel").addActions(self.targets.actions())
+
+        bar.addMenu("&Nachschlagen").addActions([self.chart, self.chart_nuclide])
+        bar.addMenu("&Ansicht").addActions([self.chart_follow, self.all_sources])
+        m = bar.addMenu("&Hilfe")
+        m.addActions([self.guide, self.docs])
+        m.addSeparator()
+        m.addAction(self.about)
+
+    def table_menu(self, kind: str) -> QMenu:
+        """Kontextmenü einer Tabelle: ``nuclides``, ``value``, ``decay``, eine Strahlungsart oder ``overlay``."""
+        menu = QMenu(self.win)
+        groups = {"nuclides": [[self.chart_nuclide], [self.new_nuclide]],
+                  "value": [[self.edit, self.remove], [self.add_value]],
+                  "decay": [[self.open_daughter], [self.remove], [self.add_decay]],
+                  "overlay": [[self.open_entry], [self.remove] + ([self.adopt] if self.win.curation else [])],
+                  }.get(kind) or [[self.remove], [self.add_emission[kind]]]
+        for i, group in enumerate(groups):
+            if i:
+                menu.addSeparator()
+            menu.addActions(group)
+        return menu
+
+    def update(self) -> None:
+        win = self.win
+        kind, row = win.active_selection()
+        has_nuclide = win.current is not None
+        writable = win.central or win.db.user is not None
+        self.new_nuclide.setEnabled(writable)
+        for a in (self.add_value, self.add_decay, *self.add_emission.values()):
+            a.setEnabled(writable and has_nuclide)
+        self.add_decay.setText("Zerfallsweg hinzufügen …" if win.central else "Eigene Zerfallswege festlegen …")
+        self.edit.setEnabled(writable and kind == "value" and row is not None)
+        self.remove.setEnabled(row is not None)
+        self.adopt.setEnabled(kind == "overlay" and row is not None)
+        self.own_entries.setEnabled(win.db.user is not None)
+        self.target["overlay"].setEnabled(win.db.user is not None)
+        self.target["central" if win.central else "overlay"].setChecked(True)
+        self.chart_nuclide.setEnabled(has_nuclide)
+        self.open_daughter.setEnabled(kind == "decay" and row is not None and bool(row.daughter)
+                                      and win.db.has_nuclide(row.daughter))
+        self.open_entry.setEnabled(kind == "overlay" and row is not None and win.db.has_nuclide(row.nuclide))

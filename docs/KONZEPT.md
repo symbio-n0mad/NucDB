@@ -398,7 +398,7 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 | Kommandozeile (8) | ✅ `nucdb` | Meldungen Englisch als Standard, `--lang de` |
 | Sprache (9) | ❌ nur Deutsch | Texte von Editor, Plot-Tab, Dialogen und Nuklidkarte über einen Katalog EN/DE, Standard Englisch, Test auf Vollständigkeit |
 | Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
-| Hilfe (10) | ❌ keine Menüleiste (nur Werkzeugleiste) | Menüleiste mit Help/Hilfe: Kurzanleitung (F1), Dokumentation (HTML aus dem Paket), Über (Paketversion, Spezifikation, Datenstand, Quellen/CC BY 4.0) |
+| Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1), Dokumentation, Über (`gui/help.py`) | Übersetzung mit der Sprache (9) |
 | HTML-Doku (11) | 🟡 Handbuch, Spezifikation, Integration als HTML (`tools/build_docs.py`), keine Formeln | auf Sphinx + MyST umstellen (einheitlich mit den Tools, `autodoc` für die Lese-API) oder `build_docs.py` um MathJax erweitern; neues Kapitel „Physik und Rechenwege“ |
 | Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |
 
@@ -490,7 +490,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
 - Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
-## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden, noch nicht begonnen)
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 und 2 erledigt)
 
 Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
 
@@ -504,7 +504,10 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Daten: `livechart_fetch.py` **und** `livechart.py` schlossen Z = 0 aus; beides behoben. Der Neubau ergab genau eine neue Zeile (β⁻, Endpunkt 781,92 keV, Mittel 301,37 keV, 100 %), sonst keine geänderten Messwerte. Datenstand 2026.12.1.
 - Tests: ein Nuklid je Element samt Neutron wird im Editor und im Datenfeld der Plots angezeigt; Import der Neutronlinie.
 
-### Schritt 2: Menüleiste, schlanke Werkzeugleiste
+### Schritt 2: Menüleiste, schlanke Werkzeugleiste (erledigt 2026-12-16)
+- Umgesetzt wie geplant, Tests in `tests/test_menu.py`. „Nachschlagen“ als Knopf kommt mit Schritt 4, die abgeschalteten Quellen in der Statusleiste mit Schritt 3.
+- Die Doku öffnet sich aus Quellordner oder Programmpaket; im Wheel ist sie nicht enthalten, dort öffnet sich das Handbuch der passenden Version auf GitHub.
+- Befund, nicht behoben: Der Plot-Tab verlangt rund 1690 Pixel Fensterbreite (Peak-Suche 1330), der Editor lässt sich also nicht schmaler ziehen. War schon in 1.5.0 so.
 
 | Menü | Inhalt |
 |---|---|

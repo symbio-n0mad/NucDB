@@ -24,6 +24,8 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   prüfen und `tools/build_docs.py` laufen lassen (HTML in `docs/html/`).
 - Editor: `nucdb editor` (PySide6, `src/nucdb/gui/`). Zentrale Korrekturen nur über `curation/`
   (`nucdb.curation`, Quellenpflicht); `nucdb build` wendet `curation/` automatisch an.
+- Neue Funktionen im Editor: Aktion und Menüeintrag in `gui/actions.py`, Hilfe-Texte in `gui/help.py`; keine
+  Knöpfe in der Werkzeugleiste außer Nuklidkarte und (geplant) Nachschlagen. Plan: `docs/KONZEPT.md` Abschnitt 15.
 - Plots: `src/nucdb/plotting/` (`data.py` nur Standardbibliothek, `render.py` matplotlib), Editor-Tab
   `gui/plot_tab.py`, CLI `nucdb plot`. Neue Größen in `quantities.json` erscheinen dort automatisch.
 - Eigene Nuklidkarte: `src/nucdb/gui/chartviewer.py` (aus `nebenprojekte/show-pdf.py`), Extra `chart`.

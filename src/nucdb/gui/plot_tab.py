@@ -513,7 +513,7 @@ class PlotTab(QWidget):
             empty = [f.label for f in (d.x_field, d.y_field) if f.quantity and not self._has_values(f.quantity)]
             if empty:
                 self.info.setText(f"Diese Datenbank enthält keine Werte für {' und '.join(empty)}. Eigene Werte "
-                                  "lassen sich im Datenfeld oder unter „Nuklide → Werte → Hinzufügen“ eintragen.")
+                                  "lassen sich im Datenfeld oder über „Bearbeiten → Wert hinzufügen …“ eintragen.")
                 return
         txt = f"{len(d)} Nuklide"
         if d.skipped:

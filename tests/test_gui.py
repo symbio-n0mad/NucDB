@@ -133,7 +133,7 @@ def test_add_own_gamma_via_dialog(win, db):
 
 
 def test_central_value_requires_source(win, dbdir):
-    win.target.setCurrentIndex(1)
+    win.act.target["central"].trigger()
     assert win.central
     win.select_nuclide("Co-60")
     d = win.make_value_dialog("half_life_s")
@@ -154,7 +154,7 @@ def test_parse_decays():
 
 
 def test_own_decays_via_dialog(win, db):
-    win.target.setCurrentIndex(0)                            # Ziel: Overlay
+    win.act.target["overlay"].trigger()                          # Ziel: Overlay
     assert not win.central
     win.select_nuclide("Po-218")
     d = win.make_own_decays_dialog()

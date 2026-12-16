@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtGui import QAction, QGuiApplication, QKeySequence
+from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
-                               QPushButton, QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
+                               QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from .. import names, units
 from ..curation import Curation, OverlayEntry, overlay_entries, remove_overlay_entry
 from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
-from . import dialogs
+from . import dialogs, help
+from .actions import EditorActions
 from .nuclide_panel import edit_text, element_of, format_value, mass_text
 from .table import ROW_ROLE, Column, make_table, selected_row
 
@@ -27,6 +28,8 @@ CHART_BUTTON_STYLE = (
     "padding: 3px 10px; margin: 1px 4px; }"
     "QToolButton#externalChartButton:hover { background: #e9862a; }"
     "QToolButton#externalChartButton:pressed { background: #b9600f; }")
+#: Statusleiste, solange Änderungen in die zentrale Datenbank gehen
+CENTRAL_STYLE = "QLabel { background: #b3261e; color: white; font-weight: bold; padding: 1px 8px; border-radius: 3px; }"
 EMISSION_TABS = [("gamma", "Gamma/Röntgen"), ("alpha", "Alpha"), ("beta", "Beta"), ("electron", "Elektronen")]
 
 
@@ -53,74 +56,126 @@ class MainWindow(QMainWindow):
         self.current: str | None = None
         self.setWindowTitle(f"NucDB-Editor – {db.location}")
         self.resize(1280, 800)
+        #: Wohin neue Einträge gehen: ``overlay`` (eigene Ergänzungen) oder ``central`` (Kuration)
+        self._target = "central" if db.user is None and curation is not None else "overlay"
+        self.act = EditorActions(self)
+        self.act.build_menus()
+        self.chart_follow, self.all_sources = self.act.chart_follow, self.act.all_sources
+        self.all_sources.toggled.connect(lambda _b: self.show_nuclide(self.current))
         self._build_toolbar()
+        self._build_statusbar()
+        self.tables: dict[str, Any] = {}                 # Art der Einträge → Tabelle (für Menü und Rechtsklick)
         self.tabs = QTabWidget()
         self.setCentralWidget(self.tabs)
-        self.tabs.addTab(self._build_nuclide_tab(), "Nuklide")
+        self.nuclide_tab = self._build_nuclide_tab()
+        self.tabs.addTab(self.nuclide_tab, "Nuklide")
         self.tabs.addTab(self._build_peak_tab(), "Peak-Suche")
         self.tabs.addTab(self._build_plot_tab(), "Plots")
-        self.tabs.addTab(self._build_overlay_tab(), "Eigene Einträge")
+        self.overlay_tab = self._build_overlay_tab()              # nur sichtbar, wenn es Einträge gibt
+        self.tabs.addTab(self.overlay_tab, "Eigene Einträge")
         self.tabs.addTab(self._build_sources_tab(), "Quellen")
         self.tabs.addTab(self._build_log_tab(), "Änderungsprotokoll")
         self.tabs.currentChanged.connect(lambda _i: self._refresh_aux())
+        self.detail.currentChanged.connect(lambda _i: self.act.update())
         self.refresh_all()
 
     # ------------------------------------------------------------------------------------
     # Aufbau
     # ------------------------------------------------------------------------------------
     def _build_toolbar(self) -> None:
+        """Nur was beim Nachsehen ständig gebraucht wird; alles andere steht in den Menüs (``actions.py``)."""
         tb = QToolBar("Werkzeuge")
         tb.setMovable(False)
+        tb.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)     # sonst ließe sie sich wegklicken
         self.addToolBar(tb)
-        tb.addWidget(QLabel(" Ziel: "))
-        self.target = QComboBox()
-        self.target.addItem("Eigene Ergänzungen (Overlay)", "overlay")
-        if self.curation is not None:
-            self.target.addItem("Zentrale Datenbank (Pflege, Quellenpflicht)", "central")
-        if self.db.user is None:
-            self.target.model().item(0).setEnabled(False)
-            if self.curation is not None:
-                self.target.setCurrentIndex(1)
-        self.target.setToolTip("Wohin neue Einträge geschrieben werden. Die zentrale Datenbank lässt sich nur "
-                               "mit Kurationsordner bearbeiten (nucdb editor --curation …).")
-        tb.addWidget(self.target)
-        tb.addSeparator()
-        for text, slot, key in (("Neues Nuklid …", self.new_nuclide, "Ctrl+N"),
-                                ("Neue Quelle …", self.new_source_dialog, None),
-                                ("Neu laden", self.reload, "F5")):
-            a = QAction(text, self)
-            a.triggered.connect(slot)
-            if key:
-                a.setShortcut(QKeySequence(key))
-            tb.addAction(a)
-            if text == "Neue Quelle …":
-                self.act_new_source = a
-        self.act_new_source.setEnabled(self.curation is not None)
-        # Externe Nuklidkarte: eigenes Werkzeug (eigene Karte als Bild/PDF, nicht Teil der Datenbank),
-        # deshalb abgesetzt und farbig hervorgehoben
-        tb.addSeparator()
-        self.act_chart = QAction("Externe Nuklidkarte", self)
-        self.act_chart.setShortcut(QKeySequence("Ctrl+K"))
-        self.act_chart.setToolTip("Eigene Nuklidkarte (Bild oder PDF) in einem eigenen Fenster öffnen – wird nicht "
-                                  "mitgeliefert (Strg+K)")
-        self.act_chart.triggered.connect(lambda: self.open_chart())
-        tb.addAction(self.act_chart)
-        btn = tb.widgetForAction(self.act_chart)
-        if btn is not None:
-            btn.setObjectName("externalChartButton")
-            btn.setStyleSheet(CHART_BUTTON_STYLE)
-        tb.addSeparator()
-        act_db = QAction("Datenbank …", self)
-        act_db.setToolTip("Mitgelieferte Datenbank, NucOffice-Datenordner oder eigenen Ordner wählen")
-        act_db.triggered.connect(self._choose_database)
-        tb.addAction(act_db)
-        from .dbchoice import describe
-        info = QLabel()
-        info.setText(f"  Datenbank: {describe(self.db.location)} · Daten {self.db.data_version} · Schema {self.db.schema_version}"
-                     + ("" if self.curation is None else f" · Kuration: {self.curation.location}"))
-        tb.addWidget(info)
+        tb.addAction(self.act.chart)
+        btn = tb.widgetForAction(self.act.chart)
+        btn.setObjectName("externalChartButton")
+        btn.setStyleSheet(CHART_BUTTON_STYLE)
 
-    def _choose_database(self) -> None:
+    def _build_statusbar(self) -> None:
+        self.status_target = QLabel("Ziel: zentrale Datenbank")
+        self.status_target.setStyleSheet(CENTRAL_STYLE)
+        self.status_target.setToolTip("Änderungen landen im Kurationsordner. Umstellen: Bearbeiten → Ziel")
+        self.status_db = QLabel()
+        self.statusBar().addPermanentWidget(self.status_target)
+        self.statusBar().addPermanentWidget(self.status_db)
+
+    def _update_status(self) -> None:
+        from .dbchoice import describe
+        self.status_target.setVisible(self.central)
+        self.status_db.setText(f"Datenbank: {describe(self.db.location)} · Datenstand {self.db.data_version}")
+        self.status_db.setToolTip(f"{self.db.location}\nSpezifikation {self.db.schema_version}"
+                                  f"\nEigene Einträge: {self.db.overlay_location or 'abgeschaltet'}"
+                                  + ("" if self.curation is None else f"\nKuration: {self.curation.location}"))
+
+    def set_target(self, target: str) -> None:
+        """Ziel neuer Einträge: ``overlay`` oder (nur mit Kurationsordner) ``central``."""
+        if target == "central" and self.curation is None:
+            raise ValueError("Die zentrale Datenbank lässt sich nur mit Kurationsordner bearbeiten")
+        self._target = target
+        self._update_status()
+        self.act.update()
+
+    def show_guide(self) -> None:
+        help.TextDialog("Kurzanleitung", help.QUICK_GUIDE, self).exec()
+
+    def show_about(self) -> None:
+        help.TextDialog("Über NucDB", help.about_html(self.db), self).exec()
+
+    def open_docs(self) -> None:
+        local = help.local_docs()
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(local)) if local else QUrl(help.online_docs()))
+
+    def _add_table(self, kind: str, view) -> None:
+        """Tabelle für Menü und Rechtsklick anmelden."""
+        self.tables[kind] = view
+        view.selectionModel().selectionChanged.connect(lambda *_a: self.act.update())
+        view.model().modelReset.connect(self.act.update)
+        view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        view.customContextMenuRequested.connect(lambda pos, k=kind: self._table_menu(k, pos))
+
+    def _table_menu(self, kind: str, pos) -> None:
+        view = self.tables[kind]
+        idx = view.indexAt(pos)
+        if idx.isValid():
+            view.selectRow(idx.row())
+        self.act.update()
+        menu = self.act.table_menu(kind)
+        menu.exec(view.viewport().mapToGlobal(pos))
+        menu.deleteLater()
+
+    def active_selection(self) -> tuple[str | None, Any]:
+        """Art und gewählte Zeile der sichtbaren Datentabelle, ``(None, None)`` in den übrigen Tabs."""
+        page = self.tabs.currentWidget()
+        if page is self.overlay_tab:
+            kind = "overlay"
+        elif page is self.nuclide_tab:
+            kind = ["value", "decay", *[k for k, _t in EMISSION_TABS]][self.detail.currentIndex()]
+        else:
+            return None, None
+        return kind, selected_row(self.tables[kind])
+
+    def remove_selected(self) -> None:
+        """Gewählten Eintrag der sichtbaren Tabelle entfernen (mit Rückfrage bzw. Begründung)."""
+        kind, row = self.active_selection()
+        if row is None:
+            return
+        if kind == "value":
+            self.remove_selected_value()
+        elif kind == "decay":
+            self.remove_selected_decay_mode()
+        elif kind == "overlay":
+            self.delete_overlay_selected()
+        else:
+            self.remove_selected_emission(kind)
+
+    def show_overlay_tab(self) -> None:
+        """Eigene Einträge zeigen, auch wenn es noch keine gibt."""
+        self.tabs.setTabVisible(self.tabs.indexOf(self.overlay_tab), True)
+        self.tabs.setCurrentWidget(self.overlay_tab)
+
+    def choose_database(self) -> None:
         from .dbchoice import DatabaseDialog
         if DatabaseDialog(self.db.location, self).exec():
             QMessageBox.information(self, "NucDB", "Die Datenbank wird beim nächsten Start des Editors geöffnet.")
@@ -159,6 +214,7 @@ class MainWindow(QMainWindow):
                 Column("Zerfallsdaten", lambda n: n.decay_source or "")]
         self.nuc_view, self.nuc_model, self.nuc_proxy = make_table(cols, self)
         self.nuc_view.selectionModel().selectionChanged.connect(self._nuclide_selected)
+        self._add_table("nuclides", self.nuc_view)
         ll.addWidget(self.nuc_view)
         self.count_label = QLabel()
         ll.addWidget(self.count_label)
@@ -171,19 +227,6 @@ class MainWindow(QMainWindow):
         self.header.setWordWrap(True)
         self.header.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         rl.addWidget(self.header)
-        opts = QHBoxLayout()
-        self.all_sources = QCheckBox("alle Quellen zeigen (sonst nur die bevorzugte)")
-        self.all_sources.toggled.connect(lambda _b: self.show_nuclide(self.current))
-        opts.addWidget(self.all_sources)
-        opts.addStretch()
-        self.chart_follow = QCheckBox("Nuklidkarte folgt")
-        self.chart_follow.setToolTip("Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
-        self.chart_follow.setChecked(True)
-        b = QPushButton("In Nuklidkarte zeigen")
-        b.clicked.connect(lambda: self.open_chart(self.current))
-        opts.addWidget(self.chart_follow)
-        opts.addWidget(b)
-        rl.addLayout(opts)
         self.detail = QTabWidget()
         rl.addWidget(self.detail, 1)
 
@@ -196,9 +239,9 @@ class MainWindow(QMainWindow):
                  Column("Originaltext", lambda r: r[1].text or "")]
         self.val_view, self.val_model, _ = make_table(vcols, self)
         self.val_view.doubleClicked.connect(lambda _i: self.edit_selected_value())
-        self.val_view.setToolTip("Doppelklick: Wert bearbeiten")
-        self.detail.addTab(self._with_buttons(self.val_view, self.add_value, self.remove_selected_value,
-                                              self.edit_selected_value), "Werte")
+        self.val_view.setToolTip("Doppelklick: Wert bearbeiten · Rechtsklick: hinzufügen, entfernen")
+        self._add_table("value", self.val_view)
+        self.detail.addTab(self.val_view, "Werte")
         dcols = [Column("Art", lambda m: m.mode or "?"),
                  Column("Tochter", lambda m: m.daughter or ""),
                  Column("Anteil %", lambda m: _pct(m.branching), lambda m: m.branching, align_right=True),
@@ -208,9 +251,10 @@ class MainWindow(QMainWindow):
                         align_right=True),
                  Column("Quelle", lambda m: m.source), Column("Herkunft", _origin)]
         self.dec_view, self.dec_model, _ = make_table(dcols, self)
-        self.dec_view.doubleClicked.connect(lambda idx: self._jump_to_daughter())
-        self.detail.addTab(self._with_buttons(self.dec_view, self.add_decay_mode, self.remove_selected_decay_mode),
-                           "Zerfall")
+        self.dec_view.doubleClicked.connect(lambda _i: self.jump_to_daughter())
+        self.dec_view.setToolTip("Doppelklick: Tochternuklid öffnen · Rechtsklick: hinzufügen, entfernen")
+        self._add_table("decay", self.dec_view)
+        self.detail.addTab(self.dec_view, "Zerfall")
         self.em_views: dict[str, Any] = {}
         for kind, title in EMISSION_TABS:
             cols = [Column("Energie keV", lambda e: _g(e.energy_kev, 8), lambda e: e.energy_kev, align_right=True),
@@ -226,31 +270,12 @@ class MainWindow(QMainWindow):
                      Column("Notiz", lambda e: e.get("note") or e.get("flag") or "")]
             view, model, _ = make_table(cols, self)
             self.em_views[kind] = (view, model)
-            self.detail.addTab(self._with_buttons(view, lambda _=False, k=kind: self.add_emission(k),
-                                                  lambda _=False, k=kind: self.remove_selected_emission(k)), title)
+            view.setToolTip("Rechtsklick: hinzufügen, entfernen")
+            self._add_table(kind, view)
+            self.detail.addTab(view, title)
         split.addWidget(right)
         split.setSizes([430, 850])
         return split
-
-    def _with_buttons(self, view, add: Callable, remove: Callable, edit: Callable | None = None) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.addWidget(view, 1)
-        row = QHBoxLayout()
-        b1 = QPushButton("Hinzufügen …")
-        b1.clicked.connect(add)
-        b2 = QPushButton("Entfernen …")
-        b2.clicked.connect(remove)
-        row.addWidget(b1)
-        if edit is not None:
-            b3 = QPushButton("Bearbeiten …")
-            b3.clicked.connect(edit)
-            row.addWidget(b3)
-        row.addWidget(b2)
-        row.addStretch()
-        lay.addLayout(row)
-        return w
 
     def _build_peak_tab(self) -> QWidget:
         """Peak-Suche (eigenes Modul): Doppelklick öffnet das Nuklid, Auswahl lässt die Nuklidkarte folgen."""
@@ -301,20 +326,11 @@ class MainWindow(QMainWindow):
                 Column("Inhalt", lambda e: e.description),
                 Column("angelegt", lambda e: e.added_at or "")]
         self.ov_view, self.ov_model, _ = make_table(cols, self)
-        self.ov_view.doubleClicked.connect(lambda _i: self._jump_from_overlay())
+        self.ov_view.doubleClicked.connect(lambda _i: self.jump_from_overlay())
+        self.ov_view.setToolTip("Doppelklick: Nuklid öffnen · Rechtsklick: entfernen"
+                                + (", übernehmen" if self.curation is not None else ""))
+        self._add_table("overlay", self.ov_view)
         lay.addWidget(self.ov_view, 1)
-        row = QHBoxLayout()
-        self.btn_adopt = QPushButton("In zentrale Datenbank übernehmen …")
-        self.btn_adopt.clicked.connect(self.adopt_selected)
-        self.btn_adopt.setEnabled(self.curation is not None)
-        if self.curation is None:
-            self.btn_adopt.setToolTip("Nur mit Kurationsordner (nucdb editor --curation …)")
-        b = QPushButton("Löschen …")
-        b.clicked.connect(self.delete_overlay_selected)
-        row.addWidget(self.btn_adopt)
-        row.addWidget(b)
-        row.addStretch()
-        lay.addLayout(row)
         return w
 
     def _build_sources_tab(self) -> QWidget:
@@ -364,6 +380,8 @@ class MainWindow(QMainWindow):
     def _refresh_aux(self) -> None:
         """Nebentabs (Overlay, Quellen, Protokoll) auffrischen."""
         self.ov_model.set_rows(self._overlay_entries())
+        self.tabs.setTabVisible(self.tabs.indexOf(self.overlay_tab),
+                                self.ov_model.rowCount() > 0 or self.tabs.currentWidget() is self.overlay_tab)
         self.src_model.set_rows(list(self.db.sources().values()))
         rows = []
         if self.curation is not None:
@@ -376,6 +394,8 @@ class MainWindow(QMainWindow):
         if self.db.user is not None:
             rows += [("eigen", r) for r in self.db.user._load("changelog")]
         self.log_model.set_rows(rows)
+        self._update_status()
+        self.act.update()
 
     def _overlay_entries(self) -> list[OverlayEntry]:
         if self.db.user is None:
@@ -457,6 +477,7 @@ class MainWindow(QMainWindow):
                 m.set_rows([])
             if self.plot_tab is not None:
                 self.plot_tab.set_current(None)
+            self.act.update()
             return
         QGuiApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -486,6 +507,7 @@ class MainWindow(QMainWindow):
                 view.resizeColumnsToContents()
         finally:
             QGuiApplication.restoreOverrideCursor()
+        self.act.update()
         if self.plot_tab is not None:
             self.plot_tab.set_current(self.current)
         if self.chart is not None and self.chart.isVisible() and self.chart_follow.isChecked():
@@ -530,12 +552,12 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self.show_nuclide(names.normalize(name))
 
-    def _jump_to_daughter(self) -> None:
+    def jump_to_daughter(self) -> None:
         m = selected_row(self.dec_view)
         if m is not None and m.daughter and self.db.has_nuclide(m.daughter):
             self.select_nuclide(m.daughter)
 
-    def _jump_from_overlay(self) -> None:
+    def jump_from_overlay(self) -> None:
         e = selected_row(self.ov_view)
         if e is not None and self.db.has_nuclide(e.nuclide):
             self.select_nuclide(e.nuclide)
@@ -545,7 +567,7 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------------------------
     @property
     def central(self) -> bool:
-        return self.target.currentData() == "central"
+        return self._target == "central"
 
     def _require_target(self) -> bool:
         if self.central:
@@ -721,8 +743,8 @@ class MainWindow(QMainWindow):
                                  "Zweige der zentralen Datenbank."):
                     self._guard(lambda: self.db.user.remove_decays(m.parent), "Eigene Zerfallswege gelöscht")
             else:
-                QMessageBox.information(self, "NucDB", "Zerfallswege eigener Nuklide mit „Hinzufügen“ (Ziel "
-                                        "Ergänzungsdatenbank) ändern oder unter „Eigene Einträge“ löschen.")
+                QMessageBox.information(self, "NucDB", "Zerfallswege eigener Nuklide über „Bearbeiten → Eigene "
+                                        "Zerfallswege festlegen …“ ändern oder unter „Eigene Einträge“ löschen.")
             return
         self._central_removal(f"{m.parent} → {m.daughter} ({m.mode}, Quelle {m.source})",
                               lambda c: self.curation.remove_decay_mode(m.parent, m.daughter, m.mode, m.source,

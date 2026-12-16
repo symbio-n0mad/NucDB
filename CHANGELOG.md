@@ -5,6 +5,13 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Editor mit Menüleiste:** Datei, Bearbeiten, Nachschlagen, Ansicht und Hilfe ersetzen die Knöpfe der Werkzeugleiste
+  und unter den Tabellen; nur „Externe Nuklidkarte“ bleibt als Knopf. Dazu Rechtsklick-Menüs in allen Tabellen,
+  Tasten F2 (Wert bearbeiten) und Entf (entfernen, mit Rückfrage).
+- Datenbank und Datenstand stehen in der Statusleiste. Gehen Änderungen in die zentrale Datenbank, zeigt sie das rot an.
+- Der Tab „Eigene Einträge“ erscheint nur, wenn es welche gibt; über das Menü ist er immer erreichbar.
+- **Hilfe im Programm:** Kurzanleitung (F1), Dokumentation im Browser, Über-Fenster mit Versionen, Lizenz und Quellen.
+
 ## 1.5.0 – 2026-12-16
 
 Spezifikation **1.3** (Format unverändert), Datenstand 2026.12.2.

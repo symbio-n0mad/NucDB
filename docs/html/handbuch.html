@@ -103,10 +103,10 @@ passenden Befehl zum Kopieren an.</p>
 </ol>
 <p>Mit <code>--db ORDNER</code> (Kommandozeile) bzw. <code>NucDB(ordner)</code> wählt man eine bestimmte Datenbank, z. B.
 eine lokale mit Prompt-Gammas. <code>nucdb info</code> zeigt, welche geladen ist.</p>
-<p>Im Editor wählt <strong>„Datenbank …“</strong> in der Werkzeugleiste zwischen <em>Automatisch</em> (Reihenfolge oben),
+<p>Im Editor wählt <strong>Datei → Datenbank wählen …</strong> zwischen <em>Automatisch</em> (Reihenfolge oben),
 <em>Mitgeliefert</em>, <em>NucOffice-Datenordner</em> (nur wählbar, wenn NucOffice installiert ist) und einem
 <em>eigenen Ordner</em>. Die Wahl wird gemerkt und gilt ab dem nächsten Start; ein Ordner beim Aufruf
-(<code>nucdb-editor ORDNER</code>) hat Vorrang. Die Werkzeugleiste zeigt, welche Datenbank offen ist.</p>
+(<code>nucdb-editor ORDNER</code>) hat Vorrang. Die Statusleiste zeigt, welche Datenbank offen ist.</p>
 <p><strong>Ergänzungsdatenbank (Overlay):</strong> Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
 von der zentralen Datenbank im Benutzerordner (Linux <code>~/.local/share/nucdb-user/</code>) und gelten für
 alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und sind als „eigener
@@ -129,23 +129,57 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 </code></pre>
 <p>Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: <code>Co-60</code>, <code>60Co</code>, <code>Co60</code>, <code>Tc-99m</code>.</p>
 <h2 id="4-editor">4. Editor</h2>
-<p>Start mit <code>nucdb editor</code> (oder <code>nucdb-editor</code>, im Repository <code>./start.sh</code>).</p>
+<p>Start mit <code>nucdb editor</code> (oder <code>nucdb-editor</code>, im Repository <code>./start.sh</code>). F1 öffnet die Kurzanleitung.</p>
+<table>
+<thead>
+<tr>
+<th>Menü</th>
+<th>Inhalt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Datei</td>
+<td>Datenbank wählen, neu laden (F5), beenden (Strg+Q)</td>
+</tr>
+<tr>
+<td>Bearbeiten</td>
+<td>neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel</td>
+</tr>
+<tr>
+<td>Nachschlagen</td>
+<td>externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen</td>
+</tr>
+<tr>
+<td>Ansicht</td>
+<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen</td>
+</tr>
+<tr>
+<td>Hilfe</td>
+<td>Kurzanleitung (F1), Dokumentation, Über NucDB</td>
+</tr>
+</tbody>
+</table>
+<p>Was zu einer Tabelle passt, steht auch im <strong>Rechtsklick-Menü</strong> der Tabelle. „Entfernen“ wirkt auf die gewählte
+Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <ul>
 <li><strong>Nuklide:</strong> Suche nach Name, Element, <code>Z=27</code>, <code>A=60</code>. Filter „T½“: Vorschlag wählen (≥ 1 s,
   ≥ 1 h, ≥ 1 a …) oder eintippen (<code>10 min</code>, <code>2,5 h</code>, <code>1e6 a</code>); stabile Nuklide bleiben immer
   sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
-  mit Quelle; „alle Quellen“ zeigt auch nicht bevorzugte Werte. Werte lassen sich mit Doppelklick
-  oder „Bearbeiten …“ ändern (siehe unten).</li>
+  mit Quelle; <em>Ansicht → Werte aller Quellen zeigen</em> blendet auch nicht bevorzugte Werte ein. Werte
+  lassen sich mit Doppelklick ändern (siehe unten).</li>
 <li><strong>Peak-Suche:</strong> Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
   siehe unten.</li>
 <li><strong>Plots:</strong> siehe Abschnitt 5.</li>
-<li><strong>Eigene Einträge:</strong> alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank.</li>
+<li><strong>Eigene Einträge:</strong> alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank. Der Tab
+  erscheint nur, wenn es eigene Einträge gibt; <em>Bearbeiten → Eigene Einträge</em> öffnet ihn immer.</li>
 <li><strong>Quellen</strong> und <strong>Änderungsprotokoll</strong>.</li>
 </ul>
-<p><strong>Ziel der Änderungen</strong> (oben links):</p>
+<p><strong>Ziel der Änderungen</strong> (<em>Bearbeiten → Ziel</em>, nur mit Kurationsordner; sonst immer die eigenen Ergänzungen):</p>
 <ul>
 <li><em>Eigene Ergänzungen (Overlay):</em> für alle Nutzer erlaubt, ohne Quellenpflicht.</li>
-<li><em>Zentrale Datenbank:</em> nur mit Kurationsordner und <strong>Quellenpflicht</strong>. Änderungen landen in
+<li><em>Zentrale Datenbank:</em> nur mit Kurationsordner und <strong>Quellenpflicht</strong>. Die Statusleiste zeigt dann rot
+  „Ziel: zentrale Datenbank“. Änderungen landen in
   <code>curation/</code> und überstehen jeden Neuaufbau (Abschnitt 7). Entfernen braucht eine Begründung.</li>
 </ul>
 <p><strong>Werte bearbeiten:</strong> Der Dialog ist mit dem vorhandenen Wert vorbelegt. Mit Ziel <em>zentrale
@@ -198,7 +232,7 @@ erklärt“). Die Ansicht <em>nach Nuklid</em> fasst die Treffer je Nuklid zusam
 <p><strong>Voreinstellungen:</strong> „Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
 „Filter zurücksetzen“ stellt den Standard her. Der letzte Zustand wird beim nächsten Start
 wiederhergestellt.</p>
-<p><strong>Ergebnis:</strong> Doppelklick öffnet das Nuklid. Ist die Nuklidkarte offen und „Nuklidkarte folgt“ an,
+<p><strong>Ergebnis:</strong> Doppelklick öffnet das Nuklid. Ist die Nuklidkarte offen und <em>Ansicht → Nuklidkarte folgt der Auswahl</em> an,
 springt sie zum gewählten Treffer. „In Nuklidkarte markieren“ rahmt alle gefundenen Nuklide magenta
 ein. „Kopieren“ (Tabulator-getrennt) und „CSV …“ (Semikolon, UTF-8) exportieren die aktuelle Ansicht.</p>
 <p><strong>Eigene Prompt-Gammas und Aktivierungslinien:</strong> Die mitgelieferte Datenbank enthält keine (Lizenz
@@ -418,7 +452,7 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
   eigene Werte lassen sich im Datenfeld eintragen.</li>
 <li><strong>Einfangquerschnitt</strong> (<code>sigma_capture_b</code>): σ(n,γ) bei 0,0253 eV (2200 m/s) aus ENDF/B-VIII.1,
   von NucDB aus den Resonanzparametern berechnet (0 K, Abschnitt 7). In der lokalen Datenbank
-  stehen zusätzlich die PGAA-Werte („alle Quellen“); bevorzugt ist ENDF.</li>
+  stehen zusätzlich die PGAA-Werte (<em>Ansicht → Werte aller Quellen zeigen</em>); bevorzugt ist ENDF.</li>
 <li><strong>Export:</strong> Bild (PNG, PDF, SVG) oder Daten. <code>.csv</code> hat eine Kopfzeile mit den Spaltennamen,
   <code>.dat</code> ist für gnuplot gedacht (Leerraum getrennt, Kopf mit <code>#</code>, fehlende Werte <code>NaN</code>):</li>
 </ul>
@@ -544,7 +578,7 @@ mitgelieferte Datenbank und die HTML-Doku, keine Kommandozeile. Gebaut wird für
 man baut (Windows-Programm nur unter Windows). Die Datei ist nicht signiert; Windows warnt beim
 ersten Start (SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).</p>
 <p>Die Programmdatei findet ihre Datenbank selbst (Abschnitt 2): ohne NucOffice die eingepackte, mit
-NucOffice dessen Datenordner; andere über „Datenbank …“. Prüfen ohne Fenster:
+NucOffice dessen Datenordner; andere über <em>Datei → Datenbank wählen …</em>. Prüfen ohne Fenster:
 <code>NucDB-Editor --selftest</code> (Datenbank, NucOffice, Nuklidkarte samt Probe-Kachelung).</p>
 <p>Weitergabe: NucDB steht unter GPL, PyMuPDF unter AGPL, die Daten unter DATA-LICENSE.md – Quellcode
 und Lizenzen gehören dazu.</p>
