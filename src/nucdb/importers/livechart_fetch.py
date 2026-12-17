@@ -38,7 +38,7 @@ def targets_from_db(db_path: Path, min_half_life_s: float = 1.0) -> list[tuple[i
     """
     from .. import series
     from ..db import NucDB
-    db = NucDB(db_path, overlay=False)
+    db = NucDB(db_path, overlay=False, sources="all")
     in_series = {n for root in series.SERIES.values() if db.has_nuclide(root) for n in series.members(db, root)}
     want: dict[tuple[int, int], set[str]] = {}
     for n in db.nuclides(stable=False):

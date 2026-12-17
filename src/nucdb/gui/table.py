@@ -21,6 +21,9 @@ class Column:
     sort: Callable[[Any], Any] | None = None      # Sortierschlüssel (Standard: Text)
     tooltip: Callable[[Any], str | None] | None = None
     align_right: bool = False
+    #: Häkchen: Zustand einer Zeile (``None`` = kein Häkchen) und was beim Umschalten geschieht
+    checked: Callable[[Any], bool | None] | None = None
+    toggled: Callable[[Any, bool], None] | None = None
 
 
 def _is_user(row: Any) -> bool:
@@ -61,6 +64,9 @@ class RecordModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.DisplayRole:
             v = col.text(row)
             return "" if v is None else str(v)
+        if role == Qt.ItemDataRole.CheckStateRole and col.checked:
+            on = col.checked(row)
+            return None if on is None else Qt.CheckState.Checked if on else Qt.CheckState.Unchecked
         if role == ROW_ROLE:
             return row
         if role == SORT_ROLE:
@@ -73,6 +79,24 @@ class RecordModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.TextAlignmentRole and col.align_right:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return None
+
+    def flags(self, index):
+        f = super().flags(index)
+        if index.isValid():
+            col = self.columns[index.column()]
+            if col.checked and col.checked(self.rows[index.row()]) is not None:
+                f |= Qt.ItemFlag.ItemIsUserCheckable
+        return f
+
+    def setData(self, index, value, role=Qt.ItemDataRole.EditRole) -> bool:  # noqa: N802 (Qt)
+        """Nur Häkchen; die Zeile selbst ändert der Empfänger, danach kommen neue Zeilen."""
+        if role != Qt.ItemDataRole.CheckStateRole or not index.isValid():
+            return False
+        col = self.columns[index.column()]
+        if not col.toggled:
+            return False
+        col.toggled(self.rows[index.row()], Qt.CheckState(value) == Qt.CheckState.Checked)
+        return False
 
 
 class SortProxy(QSortFilterProxyModel):

@@ -194,7 +194,7 @@ def run(root: Path, src_dir: Path) -> dict:
     if not archive.is_file():
         raise FileNotFoundError(f"Quelldatei fehlt: {archive} (mit --download holen)")
     from ..db import NucDB
-    known = {n.name for n in NucDB(root, overlay=False).nuclides()}
+    known = {n.name for n in NucDB(root, overlay=False, sources="all").nuclides()}
 
     meta: dict[str, dict] = {}
     vals: dict[str, dict[str, list[dict]]] = {}

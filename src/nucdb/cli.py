@@ -3,6 +3,7 @@
 Beispiele::
 
     nucdb info
+    nucdb sources                    # Quellen ein- und ausschalten: --disable NAME, --enable NAME, --enable-all
     nucdb show 60Co --unit a
     nucdb element U                  # Atomgewicht, Molmasse, natürliche Isotope
     nucdb find 609.3 --tol 1.5
@@ -35,7 +36,10 @@ CONNECT_CHOICES = ("z", "n", "a", "magic", "stable", "z_minus_n", "n_minus_z", "
 
 
 def _open(args) -> NucDB:
-    return NucDB(args.db, overlay=not args.no_overlay)
+    db = NucDB(args.db, overlay=not args.no_overlay, sources="all" if args.all_sources else "selected")
+    if db.disabled_sources:                     # auf stderr, damit Ausgaben weiterverarbeitet werden können
+        print(f"Hinweis: abgeschaltete Quellen: {', '.join(db.disabled_sources)} (nucdb sources)", file=sys.stderr)
+    return db
 
 
 def cmd_info(args) -> int:
@@ -47,8 +51,50 @@ def cmd_info(args) -> int:
     print(f"Nuklide:        {len(db.nuclides())}")
     print("Quellen:")
     for s in db.sources().values():
-        flag = "" if s.redistributable else "  [nicht weitergebbar]"
+        flag = ("" if s.redistributable else "  [nicht weitergebbar]") \
+            + ("  [abgeschaltet]" if s.key in db.disabled_sources else "")
         print(f"  {s.key:16s} {s.citation}{flag}")
+    return 0
+
+
+def cmd_sources(args) -> int:
+    """Quellen anzeigen, ein- und ausschalten; die Einstellung gilt für alle Tools."""
+    from . import selection
+    db = NucDB(args.db, overlay=False, sources="all")
+    keys = {k.lower(): k for k in db.sources()}
+    stored = {k.lower(): k for k in selection.load_disabled()}
+    enable, disable = [], []
+    for wanted, known, out in ((args.enable, stored | keys, enable), (args.disable, keys, disable)):
+        for name in wanted or ():
+            if name.lower() not in known:
+                print(f"Fehler: unbekannte Quelle {name}; vorhanden: {', '.join(db.sources())}", file=sys.stderr)
+                return 2
+            out.append(known[name.lower()])
+    if both := set(enable) & set(disable):
+        print(f"Fehler: {', '.join(sorted(both))} soll zugleich ein- und ausgeschaltet werden", file=sys.stderr)
+        return 2
+    if fixed := [k for k in disable if k in selection.ALWAYS_ON]:
+        print(f"Fehler: {', '.join(fixed)} gehört zu den Grundlagen und lässt sich nicht abschalten", file=sys.stderr)
+        return 2
+    if enable or disable or args.enable_all:
+        before = frozenset() if args.enable_all else selection.load_disabled()
+        selection.save_disabled((before - set(enable)) | set(disable))
+    disabled = selection.load_disabled()
+    index = selection.SourceIndex(db.location)
+    for key, src in db.sources().items():
+        if key in selection.ALWAYS_ON:
+            print(f"immer an  {key:16s} {src.get('title') or ''}")
+            continue
+        effects = index.effects(key, disabled)
+        off = key in disabled
+        print(f"{'aus' if off else 'an':8s}  {key:16s} {src.get('title') or ''}")
+        print(f"{'':10s}liefert: " + (", ".join(f"{e.label} ({e.total})" for e in effects) or "derzeit nichts"))
+        if off:
+            for e in effects:
+                print(f"{'':10s}ohne sie: {e.text}")
+            if selection.breaks_chains(effects):
+                print(f"{'':10s}ACHTUNG: Zerfallsketten können an Nukliden ohne Zerfallsdaten abbrechen")
+    print(f"Einstellung für alle Tools: {selection.selection_path()}")
     return 0
 
 
@@ -362,6 +408,10 @@ def cmd_editor(args) -> int:
         from .install import install_hint
         print(f"Der Editor braucht PySide6 ({e}). Nachinstallieren:\n  {install_hint('gui')}", file=sys.stderr)
         return 2
+    if args.all_sources:
+        print("Fehler: Im Editor werden Quellen im Tab „Quellen“ umgeschaltet, --all-sources gilt dort nicht",
+              file=sys.stderr)
+        return 2
     argv = ([args.db] if args.db else []) + (["--curation", args.curation] if args.curation else [])
     return gui_main(argv + (["--no-overlay"] if args.no_overlay else []))
 
@@ -378,9 +428,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--version", action="version", version=f"nucdb {__version__} (Schema {SCHEMA_VERSION})")
     p.add_argument("--db", help="Datenbankordner (Standard: automatisch suchen)")
     p.add_argument("--no-overlay", action="store_true", help="Ergänzungsdatenbank nicht verwenden")
+    p.add_argument("--all-sources", action="store_true", help="auch abgeschaltete Quellen verwenden")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("info", help="Datenbank, Version und Quellen anzeigen").set_defaults(func=cmd_info)
+
+    s = sub.add_parser("sources", help="Quellen anzeigen, ein- und ausschalten (gilt für alle Tools)")
+    s.add_argument("--disable", metavar="NAME", nargs="+", help="Quellen abschalten, z. B. ENDF-B-VIII.1")
+    s.add_argument("--enable", metavar="NAME", nargs="+", help="Quellen wieder einschalten")
+    s.add_argument("--enable-all", action="store_true", help="alle Quellen einschalten")
+    s.set_defaults(func=cmd_sources)
 
     s = sub.add_parser("show", help="Nuklid anzeigen")
     s.add_argument("nuclide")

@@ -1,5 +1,5 @@
 {
- "created_at": "2026-12-16T20:12:02Z",
+ "created_at": "2026-12-17T00:05:00Z",
  "data_version": "2026.12.2",
  "files": {
   "activation_gamma.json": {
@@ -68,7 +68,7 @@
   ]
  },
  "license": "CC-BY-4.0 (nur NucDB-Anteil); Quelldaten: Bedingungen je Quelle in sources.json",
- "schema_version": "1.3.0",
+ "schema_version": "1.4.0",
  "source_priority": [
   "DDEP",
   "ENSDF-LiveChart",

@@ -1,6 +1,6 @@
 # NucDB – Handbuch
 
-**Paket 1.5.0 · Spezifikation 1.3** · Stand 2026-12-16
+**Paket 1.5.0 · Spezifikation 1.4** · Stand 2026-12-17
 
 NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
@@ -54,6 +54,8 @@ Eintrag“ gekennzeichnet. `--no-overlay` blendet sie aus.
 
 ```
 nucdb info                         # Datenbank, Version, Quellen
+nucdb sources                      # was jede Quelle liefert, an oder aus
+nucdb sources --disable AME2020    # abschalten, für alle Tools; wieder an: --enable AME2020, --enable-all
 nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Molmasse, spez. Aktivität, Zerfällen, Linien
 nucdb element U                    # Atomgewicht (CIAAW), Molmasse, natürliche Isotope
 nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
@@ -69,6 +71,9 @@ nucdb editor                       # Editor (Extra gui)
 nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 ```
 
+Sind Quellen abgeschaltet, weist jeder Befehl darauf hin (Fehlerausgabe); `nucdb --all-sources …` rechnet einmalig
+mit allen.
+
 Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: `Co-60`, `60Co`, `Co60`, `Tc-99m`.
 
 ## 4. Editor
@@ -80,7 +85,7 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 | Datei | Datenbank wählen, neu laden (F5), beenden (Strg+Q) |
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
 | Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen |
-| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen |
+| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Quellen wählen |
 | Hilfe | Kurzanleitung (F1), Dokumentation, Über NucDB |
 
 Was zu einer Tabelle passt, steht auch im **Rechtsklick-Menü** der Tabelle. „Entfernen“ wirkt auf die gewählte
@@ -96,7 +101,23 @@ Zeile der sichtbaren Tabelle und fragt immer nach.
 - **Plots:** siehe Abschnitt 5.
 - **Eigene Einträge:** alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank. Der Tab
   erscheint nur, wenn es eigene Einträge gibt; *Bearbeiten → Eigene Einträge* öffnet ihn immer.
-- **Quellen** und **Änderungsprotokoll**.
+- **Quellen:** was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).
+- **Änderungsprotokoll**.
+
+### Quellen ein- und ausschalten
+
+Im Tab **Quellen** (auch *Ansicht → Quellen wählen …*) schaltet das Häkchen eine Quelle ab. Standard: alle an.
+
+- Unter der Tabelle steht zur gewählten Quelle, was dann fehlt und was aus einer anderen Quelle nachrückt. Die Zahlen
+  kommen aus der geladenen Datenbank und berücksichtigen, was schon abgeschaltet ist.
+- Fehlen dadurch Halbwertszeiten oder Zerfallsarten (NUBASE2020), fragt der Editor vorher nach: Zerfallsketten brechen
+  dann ab.
+- Die Einstellung gilt sofort im Editor und **für alle Programme**, die NucDB ab Paket 1.6.0 nutzen, dort beim nächsten
+  Start oder Fensterwechsel. Abgeschaltete Quellen stehen gelb in der Statusleiste und im Quellenvermerk der Plots.
+- Die Datenbank bleibt unverändert, „Alle einschalten“ stellt den Ausgangszustand her. Gespeichert wird in
+  `~/.config/nucdb/source_selection.json` (Windows: `%APPDATA%\NucDB\`).
+- Immer an sind Konstanten, Elementdaten und Sonderlinien (CODATA, CIAAW, X-Ray Data Booklet, NucDB), eigene Einträge
+  und die Aufteilung auf Isomere (Cs-137 → Ba-137m).
 
 **Ziel der Änderungen** (*Bearbeiten → Ziel*, nur mit Kurationsordner; sonst immer die eigenen Ergänzungen):
 

@@ -3,7 +3,7 @@
 Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, ActivityPartitioner, LSC-Tool).
 
 - **Daten** als lesbarer Ordner mit JSON-Dateien, jede Angabe mit Quelle
-  (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.3; Einbindung in die Tools:
+  (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.4; Einbindung in die Tools:
   [`docs/NUCDB-INTEGRATION.md`](docs/NUCDB-INTEGRATION.md); Bedienung: [`docs/HANDBUCH.md`](docs/HANDBUCH.md);
   HTML-Fassung in `docs/html/`; Änderungen: [`CHANGELOG.md`](CHANGELOG.md)).
 - **Lese-API** `nucdb` ohne Abhängigkeiten außer der Python-Standardbibliothek (Python ≥ 3.11).
@@ -12,7 +12,7 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 - **Ergänzungsdatenbank** für eigene Einträge, gemeinsam für alle Tools.
 - Prompt-Gammas getrennt von den Zerfallslinien.
 
-Status: Paket 1.5.0, Spezifikation 1.3; Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release); die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
+Status: Paket 1.5.0, Spezifikation 1.4 (in Arbeit, kommt mit 1.6.0); Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release); die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
 Datenbank enthält alle 4454 Nuklide aus NUBASE2020 mit Massen (AME2020), Halbwertszeiten,
 Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (ENSDF über die IAEA
 LiveChart-API), thermische Einfangquerschnitte (ENDF/B-VIII.1) und die
@@ -39,6 +39,7 @@ db.user.set_decays("Mo-99", [("Tc-99m", 0.8775), ("Tc-99", 0.1225)])   # eigene 
 
 ```
 nucdb info
+nucdb sources                # Quellen anzeigen, ein- und ausschalten (gilt für alle Tools)
 nucdb show Co-60
 nucdb find 609.3 --tol 1.5
 nucdb convert "3.8235 d" 1/h

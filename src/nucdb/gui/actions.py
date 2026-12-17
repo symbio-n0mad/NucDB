@@ -53,6 +53,8 @@ class EditorActions(QObject):
         self.chart_follow = self._check("Nuklidkarte folgt der Auswahl", True,
                                         "Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
         self.all_sources = self._check("Werte aller Quellen zeigen", False, "Sonst nur die bevorzugte Quelle")
+        self.sources = new("Quellen wählen …", win.show_sources_tab,
+                           tip="Quellen für alle Programme ein- und ausschalten, die NucDB nutzen")
         # Hilfe
         self.guide = new("Kurzanleitung", win.show_guide, "F1")
         self.docs = new("Dokumentation", win.open_docs, tip="Handbuch im Browser öffnen")
@@ -109,7 +111,10 @@ class EditorActions(QObject):
             m.addMenu("Ziel").addActions(self.targets.actions())
 
         bar.addMenu("&Nachschlagen").addActions([self.chart, self.chart_nuclide])
-        bar.addMenu("&Ansicht").addActions([self.chart_follow, self.all_sources])
+        m = bar.addMenu("&Ansicht")
+        m.addActions([self.chart_follow, self.all_sources])
+        m.addSeparator()
+        m.addAction(self.sources)
         m = bar.addMenu("&Hilfe")
         m.addActions([self.guide, self.docs])
         m.addSeparator()

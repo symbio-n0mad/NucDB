@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import elements as _elements
-from . import names, schema
+from . import names, schema, selection
 from .fileformat import FormatError, read_file, read_json
 from .locate import MANIFEST, default_overlay_dir, find_database
 from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, LineMatch, Nuclide, PromptGamma,
@@ -65,9 +65,15 @@ class NucDB:
     :param path: Datenbankordner. ``None`` = automatisch suchen (Spezifikation 2).
     :param overlay: ``True`` = gemeinsame Ergänzungsdatenbank im Benutzerordner verwenden,
         ``False`` = keine, oder ein eigener Pfad.
+    :param sources: ``"selected"`` = vom Benutzer abgeschaltete Quellen weglassen (Spezifikation 8a),
+        ``"all"`` = alle Quellen, unabhängig von der Einstellung (Pflege, Prüfung).
     """
 
-    def __init__(self, path: str | os.PathLike | None = None, *, overlay: bool | str | os.PathLike = True):
+    def __init__(self, path: str | os.PathLike | None = None, *, overlay: bool | str | os.PathLike = True,
+                 sources: str = "selected"):
+        if sources not in ("selected", "all"):
+            raise ValueError(f"sources={sources!r}: erlaubt sind 'selected' und 'all'")
+        self._all_sources = sources == "all"
         self.location: Path = find_database(path)
         self.manifest: dict = read_json(self.location / MANIFEST)
         self.schema_version: str = str(self.manifest.get("schema_version", "0.0.0"))
@@ -94,6 +100,7 @@ class NucDB:
                     self.overlay_location = None
         self._cache: dict[Any, Any] = {}
         self._overlay_sig = self._overlay_signature()
+        self._selection = self._load_selection()
 
         from .overlay import UserDB  # zyklischen Import vermeiden
         self.user: UserDB | None = UserDB(self, self.overlay_location) if self.overlay_location else None
@@ -105,9 +112,28 @@ class NucDB:
     # Rohdaten
     # ------------------------------------------------------------------------------------
     def reload(self) -> None:
-        """Alle zwischengespeicherten Daten verwerfen (z. B. nach Änderungen am Overlay)."""
+        """Alle zwischengespeicherten Daten verwerfen (z. B. nach Änderungen am Overlay oder an der Quellenwahl)."""
         self._cache.clear()
         self._overlay_sig = self._overlay_signature()
+        self._selection = self._load_selection()
+
+    def _load_selection(self) -> frozenset[str]:
+        return frozenset() if self._all_sources else selection.load_disabled()
+
+    def _effective(self, keys: frozenset[str]) -> tuple[str, ...]:
+        """Nur Quellen, die es in dieser Datenbank gibt; die Einstellung gilt auch für andere Datenbanken."""
+        return tuple(k for k, s in self.sources().items() if k in keys and not s.user)
+
+    @property
+    def disabled_sources(self) -> tuple[str, ...]:
+        """Vom Benutzer abgeschaltete Quellen dieser Datenbank (leer: alle an). Im Bericht nennen."""
+        if "disabled" not in self._cache:
+            self._cache["disabled"] = self._effective(self._selection)
+        return self._cache["disabled"]
+
+    def sources_changed(self) -> bool:
+        """``True``, wenn die Quellenwahl seit dem Laden geändert wurde (z. B. im Editor)."""
+        return self._effective(self._load_selection()) != self.disabled_sources
 
     def _overlay_signature(self) -> tuple:
         base = self.overlay_location
@@ -120,18 +146,18 @@ class NucDB:
         return self._overlay_signature() != getattr(self, "_overlay_sig", ())
 
     def reload_if_changed(self) -> bool:
-        """Neu laden, falls die Ergänzungsdatenbank von außen geändert wurde. Liefert, ob neu geladen wurde.
+        """Neu laden, falls Ergänzungsdatenbank oder Quellenwahl von außen geändert wurden. Liefert, ob neu geladen wurde.
 
         Gedacht für langlebige Programme (GUIs): z. B. beim Fokuswechsel aufrufen, damit ein in
         ActivityPartitioner angelegtes Nuklid auch in plotSPE erscheint.
         """
-        if self.overlay_changed():
+        if self.overlay_changed() or self.sources_changed():
             self.reload()
             return True
         return False
 
     def _raw(self, name: str) -> list[tuple[dict, bool]]:
-        """Datensätze einer Datei: zentrale, dann Overlay. Liefert (Datensatz, aus_overlay)."""
+        """Datensätze einer Datei: zentrale (ohne abgeschaltete Quellen), dann Overlay. Liefert (Datensatz, aus_overlay)."""
         key = ("raw", name)
         if key not in self._cache:
             out: list[tuple[dict, bool]] = []
@@ -148,6 +174,9 @@ class NucDB:
                                           RuntimeWarning, stacklevel=3)
                             continue
                         raise
+                    if not is_user and name != "sources":         # sources legt fest, was abschaltbar ist
+                        recs = selection.filter_records(name, recs, frozenset(self.disabled_sources),
+                                                        self._source_priority())
                     out.extend((r, is_user) for r in recs)
             self._cache[key] = out
         return self._cache[key]
@@ -166,13 +195,7 @@ class NucDB:
         central = [i for i in items if not i.user]
         if not central:
             return user
-        srcs = {i.source for i in central}
-        if decay_source in srcs:
-            chosen = decay_source
-        else:
-            prio = self._source_priority()
-            ranked = sorted(srcs, key=lambda s: (prio.index(s) if s in prio else len(prio), s))
-            chosen = ranked[0]
+        chosen = selection.best_source((i.source for i in central), self._source_priority(), decay_source)
         return [i for i in central if i.source == chosen] + user
 
     # ------------------------------------------------------------------------------------
@@ -260,6 +283,13 @@ class NucDB:
                         value=v.get("value"), source=str(v.get("source", "")), unc=_f(v.get("unc")),
                         preferred=bool(v.get("preferred", False)), text=v.get("text"), flag=v.get("flag"),
                         user=user))
+        disabled = set(self.disabled_sources)
+        if disabled and any(e["decay_source"] in disabled for e in acc.values()):
+            present = self._emission_sources()
+            for name, e in acc.items():
+                if e["decay_source"] in disabled:
+                    srcs = present.get(name)
+                    e["decay_source"] = selection.best_source(srcs, self._source_priority()) if srcs else None
         out: dict[str, Nuclide] = {}
         for name, e in acc.items():
             vbq: dict[str, tuple[Value, ...]] = {}
@@ -274,6 +304,15 @@ class NucDB:
                                 decay_source=e["decay_source"], values_by_quantity=vbq,
                                 fields=e["fields"], user=e["user"])
         self._cache["nuclides"] = out
+        return out
+
+    def _emission_sources(self) -> dict[str, set[str]]:
+        """Zentrale Quellen der Strahlungsdaten je Nuklid (Ersatz für eine abgeschaltete ``decay_source``)."""
+        out: dict[str, set[str]] = defaultdict(set)
+        for fname in schema.EMISSION_FILES.values():
+            for rec, user in self._raw(fname):
+                if not user:
+                    out[_canon(rec.get("nuclide"))].add(str(rec.get("source", "")))
         return out
 
     def nuclide(self, name: str) -> Nuclide:

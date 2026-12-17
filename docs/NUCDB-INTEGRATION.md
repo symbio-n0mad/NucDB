@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.3** (Paket ab 1.2.0, Molmassen ab 1.4.0) · Stand 2026-12-16
+**Zu NucDB-Spezifikation 1.4** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl ab 1.6.0) · Stand 2026-12-17
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -127,6 +127,26 @@ die Quelle des einzelnen Wertes mit ausgeben.
   anderen Tools erscheinen.
 - **Tests schreiben nie ins echte Overlay:** in Tests immer `NucDB(pfad, overlay=tmp_path / "ov")`
   oder `overlay=False` verwenden.
+
+### 1.6a Abgeschaltete Quellen beachten (ab Spezifikation 1.4, Paket 1.6.0)
+
+Der Benutzer kann im Editor oder mit `nucdb sources` einzelne Quellen abschalten, für alle Tools gemeinsam
+(Spezifikation 8a). `NucDB()` berücksichtigt das von selbst. Zu tun ist:
+
+- **Fehlende Werte abfangen.** `n.half_life_s`, `n.molar_mass()` und `n.preferred(…)` können `None` sein, auch
+  bei bekannten Nukliden, und Linienlisten leer. Dann eine Meldung zeigen, die `db.disabled_sources` nennt.
+- **Im Bericht und Export nennen:**
+  ```python
+  if db.disabled_sources:
+      kopf.append("Abgeschaltete NucDB-Quellen: " + ", ".join(db.disabled_sources))
+  ```
+  Dasselbe gehört in „Über …“ oder die Statusleiste.
+- **Änderungen übernehmen:** `db.reload_if_changed()` (1.6) bemerkt auch die Quellenwahl. Liefert es `True`,
+  eigene Zwischenspeicher (Bibliotheken, Ketten) neu aufbauen. Wer beim Import Konstanten anlegt (radonlab),
+  übernimmt Änderungen erst beim nächsten Start.
+- **Keine eigene Quellenwahl** einbauen, sondern auf den Editor verweisen.
+- **Tests** dürfen nicht von der Einstellung des Benutzers abhängen: `NucDB(…, sources="all")` verwenden oder
+  `XDG_CONFIG_HOME` (Windows: `APPDATA`) auf einen leeren Ordner setzen.
 
 ### 1.7 Was nicht geht
 

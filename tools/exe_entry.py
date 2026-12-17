@@ -9,7 +9,7 @@ def selftest() -> int:
     from nucdb import NucDB
     from nucdb.gui.chartviewer import missing_build_modules
     from nucdb.locate import nucoffice_database, packaged_database
-    db = NucDB()
+    db = NucDB(sources="all")
     missing = missing_build_modules()
     lines = [f"Datenbank: {db.location} (Daten {db.data_version}, {len(db.nuclides())} Nuklide)",
              f"mitgeliefert: {packaged_database()}", f"NucOffice: {nucoffice_database()}",

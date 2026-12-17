@@ -19,13 +19,15 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   Quellen ohne belegte Erlaubnis zur Weitergabe nur lokal (`redistributable: false`, `LOCAL_ONLY` in
   `maintenance.py`); auch keine Auszüge als Testdaten. Begründung: `docs/KONZEPT.md` Abschnitt 16.
   Vor jeder Veröffentlichung: `nucdb validate src/nucdb/data --distributable`.
-- Spezifikation ist 1.3 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
+- Spezifikation ist 1.4 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML in `docs/html/`).
 - Editor: `nucdb editor` (PySide6, `src/nucdb/gui/`). Zentrale Korrekturen nur über `curation/`
   (`nucdb.curation`, Quellenpflicht); `nucdb build` wendet `curation/` automatisch an.
 - Neue Funktionen im Editor: Aktion und Menüeintrag in `gui/actions.py`, Hilfe-Texte in `gui/help.py`; keine
   Knöpfe in der Werkzeugleiste außer Nuklidkarte und (geplant) Nachschlagen. Plan: `docs/KONZEPT.md` Abschnitt 15.
+- Quellenwahl: `src/nucdb/selection.py` (Spezifikation 8a), Tab `gui/sources_tab.py`. Pflege, Prüfung und Import öffnen die
+  Datenbank immer mit `NucDB(…, sources="all")`.
 - Plots: `src/nucdb/plotting/` (`data.py` nur Standardbibliothek, `render.py` matplotlib), Editor-Tab
   `gui/plot_tab.py`, CLI `nucdb plot`. Neue Größen in `quantities.json` erscheinen dort automatisch.
 - Eigene Nuklidkarte: `src/nucdb/gui/chartviewer.py` (aus `nebenprojekte/show-pdf.py`), Extra `chart`.

@@ -637,6 +637,7 @@ class PlotData:
     skipped: int = 0               # passende Nuklide ohne Wert (bzw. ≤ 0 bei log. Achse)
     sources: list[str] = field(default_factory=list)
     data_version: str = ""
+    disabled_sources: tuple[str, ...] = ()  # vom Benutzer abgeschaltet
     fits: list["Fit"] = field(default_factory=list)
     x_categories: list[str] | None = None   # Kategorie-Achse: Namen; x ist dann Position (+ Streuung)
     y_categories: list[str] | None = None
@@ -659,8 +660,10 @@ class PlotData:
     @property
     def credit(self) -> str:
         """Quellenvermerk (Pflicht laut DATA-LICENSE.md), z. B. für die Bildunterschrift."""
-        src = ", ".join(self.sources)
-        return f"Daten: NucDB {self.data_version}" + (f" ({src})" if src else "")
+        notes = [", ".join(self.sources)] if self.sources else []
+        if self.disabled_sources:
+            notes.append("abgeschaltet: " + ", ".join(self.disabled_sources))
+        return f"Daten: NucDB {self.data_version}" + (f" ({'; '.join(notes)})" if notes else "")
 
 
 def _number(v: Any) -> float | None:
@@ -699,7 +702,8 @@ def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData
         raise ValueError(f"Verbinden: eines von {', '.join(CONNECT)}")
     if spec.fit is not None and spec.fit not in FITS:
         raise ValueError(f"Ausgleichsgerade: eines von {', '.join(FITS)}")
-    data = PlotData(spec, fx, fy, fc, data_version=str(db.data_version or ""))
+    data = PlotData(spec, fx, fy, fc, data_version=str(db.data_version or ""),
+                    disabled_sources=db.disabled_sources)
     used_sources: set[str] = set()
     for n in db.nuclides():
         if spec.states == "ground" and n.isomer != 0 or spec.states == "isomers" and n.isomer == 0:

@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.3** · Stand 2026-12-16 · umgesetzt ab `nucdb` 1.4.0
+**Version der Spezifikation: 1.4** · Stand 2026-12-17 · umgesetzt ab `nucdb` 1.6.0
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -133,7 +133,7 @@ Jede Datei hat diesen Aufbau:
 ### 4.1 `manifest.json`
 
 ```json
-{"format": "nucdb/manifest", "schema_version": "1.3.0", "data_version": "2026.12.2",
+{"format": "nucdb/manifest", "schema_version": "1.4.0", "data_version": "2026.12.2",
  "created_at": "2026-12-16T12:00:00Z",
  "license": "CC-BY-4.0 (nur NucDB-Anteil); Quelldaten: Bedingungen je Quelle in sources.json",
  "import": {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"], "min_half_life_s": 1},
@@ -236,6 +236,7 @@ Beispiel (Zahlenwerte nur zur Veranschaulichung):
   Hat die `decay_source` für eine Datenart (z. B. Alpha-Linien) keine Daten, nimmt die API die
   erste vorhandene Quelle nach `manifest.source_priority`, sonst alphabetisch.
   Einträge aus der Ergänzungsdatenbank (Overlay) werden immer mitgeliefert.
+  Hat der Benutzer Quellen abgeschaltet, gilt dieselbe Regel mit den übrigen (8a).
 - Ist nur ein Wert vorhanden, gilt er als bevorzugt, auch ohne `preferred`.
 - `values`: Größe → Liste von Werten. Genau ein Wert ist `preferred`, die Felder sind die aus 3.2.
 
@@ -532,6 +533,46 @@ die älter als 60 s ist (abgestürztes Programm), wird übernommen.
 Overlay macht, erst nach `db.reload()`. `db.reload_if_changed()` prüft das billig (Zeitstempel der
 Dateien) und lädt nur bei Bedarf neu – z. B. beim Fokuswechsel des Fensters aufrufen.
 
+**Quellenwahl:** `db.reload_if_changed()` bemerkt auch Änderungen an der Quellenwahl (8a, seit 1.4).
+
+## 8a. Quellenwahl: Quellen ein- und ausschalten (seit 1.4)
+
+Der Benutzer kann einzelne Quellen abschalten. Die Einstellung gilt **für alle Tools gemeinsam**; die
+Datenbankdateien bleiben unverändert. Ohne Einstellung sind alle Quellen an.
+
+- Ort: `source_selection.json` im Benutzer-Konfigurationsordner
+  - Linux: `~/.config/nucdb/` (bzw. `$XDG_CONFIG_HOME/nucdb/`)
+  - Windows: `%APPDATA%\NucDB\`
+  - macOS: `~/Library/Application Support/NucDB/`
+- Inhalt: `{"format": "nucdb/source_selection", "disabled": ["ENDF-B-VIII.1"]}`. Gespeichert werden die
+  **abgeschalteten** Quellen (`key` aus `sources.json`), neue Quellen sind also von selbst an.
+- Fehlt die Datei oder ist sie unlesbar, sind alle Quellen an. Schlüssel, die es in der geladenen Datenbank
+  nicht gibt, werden übergangen und bleiben in der Datei stehen: Sie können für eine andere Datenbank gelten.
+
+**Wirkung auf zentrale Daten:**
+
+- Zerfallsarten, Linien, Prompt-Gammas und Aktivierungslinien abgeschalteter Quellen entfallen, auch bei
+  `all_sources=True`. Danach gilt die Rückfallregel (4.5) mit den übrigen Quellen.
+- Werte in `nuclides.json` entfallen einzeln. War der bevorzugte dabei, rückt der nächste nach
+  `source_priority` nach, sonst alphabetisch nach Quelle.
+- `decay_source` nennt die tatsächlich benutzte Quelle der Strahlungsdaten; ohne solche Daten fehlt sie.
+- Die Liste der Nuklide, `stable` und `sources()` bleiben vollständig.
+
+**Immer an:**
+
+- die Grundlagen `CODATA2018`, `CIAAW2021`, `XDB2009` und `NucDB` (Konstanten, Elementdaten, Sonderlinien),
+- eigene Einträge aus dem Overlay (8),
+- die Isomer-Aufteilung (4.6a), auch wenn ihre Quelle ENSDF aus ist. Ohne sie wären Ketten falsch: Cs-137
+  führte direkt zu Ba-137 statt über Ba-137m.
+
+**Pflichten der Tools:**
+
+- Werte dürfen fehlen: Ohne NUBASE2020 ist `half_life_s` bei den meisten Nukliden `None`, und Ketten brechen ab.
+- Abgeschaltete Quellen (`db.disabled_sources`) im Bericht oder Export nennen, sonst ist ein Ergebnis nicht
+  nachvollziehbar.
+- Ändern sollen die Einstellung nur der Editor und `nucdb sources`. Tools verweisen darauf.
+- Pflege und Prüfung der Datenbank laufen immer mit allen Quellen (`NucDB(sources="all")`).
+
 ## 9. Python-Lese-API (Paket `nucdb`)
 
 Die API hat keine GUI-Abhängigkeiten und kommt nur mit der Standardbibliothek aus. Dateien werden
@@ -577,7 +618,9 @@ db.user.add_gamma("Bi-214", "1764.49(3) keV", intensity="15,3 %", note="eigene M
 db.user.remove_gamma("Bi-214", 1764.49)
 db.user.add_emission("beta", "Co-60", "317.9 keV", intensity=0.9988, type="B-", mean_energy_kev=95.8)
 db.user.emissions("gamma", "Bi-214")           # eigene Linien als Rohdatensätze
-db.reload_if_changed()                         # Änderungen anderer Programme am Overlay übernehmen
+db.reload_if_changed()                         # Änderungen anderer Programme an Overlay und Quellenwahl übernehmen
+db.disabled_sources                            # seit 1.4: vom Benutzer abgeschaltete Quellen, z. B. ("AME2020",)
+NucDB(sources="all")                           # seit 1.4: Quellenwahl ignorieren (Pflege, Prüfung)
 db.location, db.data_version, db.schema_version      # welche Datenbank geladen ist
 ```
 
@@ -586,7 +629,8 @@ Weitere Funktionen: `db.nuclides(z=, a=, stable=)`, `db.has_nuclide()`, `db.elem
 `db.reload()`; seit 1.2 `Chain.practically_stable` (Endpunkte wegen `stable_above_s`, diese stehen
 nicht in `open_ends`) und `db.user.has_own_decays(name)`; seit 1.3 `Nuclide.molar_mass(unit, mass_number_fallback=)`,
 `molar_mass_unc`, `specific_activity`, `molar_activity`, `Element.atomic_weight`, `atomic_weight_unc`,
-`atomic_weight_interval`, `molar_mass`, Konstanten `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
+`atomic_weight_interval`, `molar_mass`, Konstanten `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`; seit 1.4 `db.disabled_sources`,
+`db.sources_changed()` und der Parameter `sources="selected"` (Standard) oder `"all"`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
 (`compton_edge`, `backscatter`, `single_escape`, `double_escape`, Konstanten).
 Fehlerklassen: `UnknownNuclideError` (Unterklasse von `KeyError`), `NuclideNameError` (`ValueError`),
 `units.UnitError` (`ValueError`), `IncompatibleSchemaError`, `OverlayLockedError` (Overlay gerade
@@ -601,7 +645,7 @@ Innerhalb von 1.x bleiben **unverändert**:
 - alle in Abschnitt 4 genannten Felder mit Name, Einheit und Bedeutung,
 - die kanonischen Nuklidnamen und die Isomer-Regel (3.3),
 - die Einheiten und die Jahresdefinition (3.1, 6a),
-- der Fundort (2) und das Overlay (8),
+- der Fundort (2), das Overlay (8) und die Quellenwahl (8a),
 - die in Abschnitt 9 genannten Funktionen, Parameter und Attribute der Lese-API.
 
 **Hinzukommen** dürfen: neue Dateien, neue optionale Felder, neue Größen in `quantities.json`,
@@ -629,3 +673,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.2 | 2026-11-26 | Nach Rückmeldung eines Konsumenten: eigene Zerfallswege auch für zentrale Nuklide (`db.user.set_decays`/`remove_decays`/`decays`/`has_own_decays`), sie ersetzen alle zentralen Zweige des Nuklids (8). Ketten an „praktisch stabilen“ Nukliden beenden: `chain(stable_above_s=…)`, `Chain.practically_stable`, `Nuclide.practically_stable()`, Konstante `PRACTICALLY_STABLE_S` (10¹⁵ a). Th-234-Beispiel in 4.6a. Format unverändert, voll kompatibel zu 1.1 |
 | 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |
 | 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |
+| 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |

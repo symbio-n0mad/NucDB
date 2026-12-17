@@ -9,7 +9,7 @@ from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
-from .. import names, units
+from .. import names, selection, units
 from ..curation import Curation, OverlayEntry, overlay_entries, remove_overlay_entry
 from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
@@ -17,6 +17,7 @@ from ..overlay import OverlayLockedError
 from . import dialogs, help
 from .actions import EditorActions
 from .nuclide_panel import edit_text, element_of, format_value, mass_text
+from .sources_tab import SourcesTab, warning_text
 from .table import ROW_ROLE, Column, make_table, selected_row
 
 HALF_LIFE_FILTERS = ["alle", "≥ 1 ms", "≥ 1 s", "≥ 1 min", "≥ 10 min", "≥ 1 h", "≥ 1 d", "≥ 30 d", "≥ 1 a",
@@ -30,6 +31,8 @@ CHART_BUTTON_STYLE = (
     "QToolButton#externalChartButton:pressed { background: #b9600f; }")
 #: Statusleiste, solange Änderungen in die zentrale Datenbank gehen
 CENTRAL_STYLE = "QLabel { background: #b3261e; color: white; font-weight: bold; padding: 1px 8px; border-radius: 3px; }"
+#: Statusleiste, solange Quellen abgeschaltet sind
+SOURCES_STYLE = "QLabel { background: #f4c542; color: #3a2c00; padding: 1px 8px; border-radius: 3px; }"
 EMISSION_TABS = [("gamma", "Gamma/Röntgen"), ("alpha", "Alpha"), ("beta", "Beta"), ("electron", "Elektronen")]
 
 
@@ -73,7 +76,10 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self._build_plot_tab(), "Plots")
         self.overlay_tab = self._build_overlay_tab()              # nur sichtbar, wenn es Einträge gibt
         self.tabs.addTab(self.overlay_tab, "Eigene Einträge")
-        self.tabs.addTab(self._build_sources_tab(), "Quellen")
+        self.sources_tab = SourcesTab()
+        self.sources_tab.toggle_requested.connect(self.set_source_enabled)
+        self.sources_tab.enable_all_requested.connect(self.enable_all_sources)
+        self.tabs.addTab(self.sources_tab, "Quellen")
         self.tabs.addTab(self._build_log_tab(), "Änderungsprotokoll")
         self.tabs.currentChanged.connect(lambda _i: self._refresh_aux())
         self.detail.currentChanged.connect(lambda _i: self.act.update())
@@ -97,13 +103,20 @@ class MainWindow(QMainWindow):
         self.status_target = QLabel("Ziel: zentrale Datenbank")
         self.status_target.setStyleSheet(CENTRAL_STYLE)
         self.status_target.setToolTip("Änderungen landen im Kurationsordner. Umstellen: Bearbeiten → Ziel")
+        self.status_sources = QLabel()
+        self.status_sources.setStyleSheet(SOURCES_STYLE)
+        self.status_sources.setToolTip("Gilt für alle Programme, die NucDB nutzen. Ändern: Ansicht → Quellen wählen")
         self.status_db = QLabel()
         self.statusBar().addPermanentWidget(self.status_target)
+        self.statusBar().addPermanentWidget(self.status_sources)
         self.statusBar().addPermanentWidget(self.status_db)
 
     def _update_status(self) -> None:
         from .dbchoice import describe
         self.status_target.setVisible(self.central)
+        off = self.db.disabled_sources
+        self.status_sources.setVisible(bool(off))
+        self.status_sources.setText(f"Abgeschaltet: {', '.join(off)}")
         self.status_db.setText(f"Datenbank: {describe(self.db.location)} · Datenstand {self.db.data_version}")
         self.status_db.setToolTip(f"{self.db.location}\nSpezifikation {self.db.schema_version}"
                                   f"\nEigene Einträge: {self.db.overlay_location or 'abgeschaltet'}"
@@ -174,6 +187,35 @@ class MainWindow(QMainWindow):
         """Eigene Einträge zeigen, auch wenn es noch keine gibt."""
         self.tabs.setTabVisible(self.tabs.indexOf(self.overlay_tab), True)
         self.tabs.setCurrentWidget(self.overlay_tab)
+
+    # ------------------------------------------------------------------------------------
+    # Quellenwahl (gilt für alle Tools)
+    # ------------------------------------------------------------------------------------
+    def show_sources_tab(self) -> None:
+        self.tabs.setCurrentWidget(self.sources_tab)
+
+    def set_source_enabled(self, key: str, enabled: bool) -> None:
+        """Quelle umschalten; vorher fragen, wenn ohne sie Halbwertszeiten oder Zerfallsarten fehlen."""
+        if not enabled:
+            effects = self.sources_tab.index(self.db.location).effects(key, self.db.disabled_sources)
+            if selection.breaks_chains(effects) and not self._confirm(warning_text(key, effects)):
+                return
+        self._change_selection(lambda: selection.set_enabled(key, enabled),
+                               f"{key} {'eingeschaltet' if enabled else 'abgeschaltet'}")
+
+    def enable_all_sources(self) -> None:
+        self._change_selection(lambda: selection.save_disabled(()), "Alle Quellen eingeschaltet")
+
+    def _change_selection(self, change: Callable[[], Any], msg: str) -> None:
+        try:
+            change()
+        except OSError as e:
+            QMessageBox.warning(self, "NucDB", f"Die Einstellung ließ sich nicht speichern:\n{e}")
+            return
+        self.db.reload()
+        self.peak_tab.reset()
+        self.refresh_all()
+        self.statusBar().showMessage(msg, 8000)
 
     def choose_database(self) -> None:
         from .dbchoice import DatabaseDialog
@@ -333,17 +375,6 @@ class MainWindow(QMainWindow):
         lay.addWidget(self.ov_view, 1)
         return w
 
-    def _build_sources_tab(self) -> QWidget:
-        w = QWidget()
-        lay = QVBoxLayout(w)
-        cols = [Column("Kurzname", lambda s: s.key), Column("Titel", lambda s: s.get("title") or ""),
-                Column("weitergebbar", lambda s: "ja" if s.redistributable else "nein"),
-                Column("Herkunft", _origin),
-                Column("Zitierweise", lambda s: s.citation, tooltip=lambda s: s.get("url") or s.get("doi"))]
-        self.src_view, self.src_model, _ = make_table(cols, self)
-        lay.addWidget(self.src_view, 1)
-        return w
-
     def _build_log_tab(self) -> QWidget:
         w = QWidget()
         lay = QVBoxLayout(w)
@@ -382,7 +413,8 @@ class MainWindow(QMainWindow):
         self.ov_model.set_rows(self._overlay_entries())
         self.tabs.setTabVisible(self.tabs.indexOf(self.overlay_tab),
                                 self.ov_model.rowCount() > 0 or self.tabs.currentWidget() is self.overlay_tab)
-        self.src_model.set_rows(list(self.db.sources().values()))
+        if self.tabs.currentWidget() is self.sources_tab:          # liest alle Dateien, deshalb nur bei Bedarf
+            self.sources_tab.refresh(self.db)
         rows = []
         if self.curation is not None:
             rows += [("zentral", r) for r in self.curation.changelog()]
@@ -400,7 +432,8 @@ class MainWindow(QMainWindow):
     def _overlay_entries(self) -> list[OverlayEntry]:
         if self.db.user is None:
             return []
-        central = self.curation.central if self.curation else NucDB(self.db.location, overlay=False)
+        central = self.curation.central if self.curation else NucDB(self.db.location, overlay=False,
+                                                                                        sources="all")
         return overlay_entries(self.db.user, central)
 
     def _user_nuclides(self) -> set[str]:
@@ -795,5 +828,5 @@ class MainWindow(QMainWindow):
         if self.db.reload_if_changed():
             self.peak_tab.reset()
             self.refresh_all()
-            self.statusBar().showMessage("Ergänzungsdatenbank wurde von einem anderen Programm geändert – "
-                                         "neu geladen", 8000)
+            self.statusBar().showMessage("Eigene Einträge oder Quellenwahl wurden von einem anderen Programm "
+                                         "geändert – neu geladen", 8000)

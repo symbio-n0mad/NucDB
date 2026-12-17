@@ -490,7 +490,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
 - Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
-## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 und 2 erledigt)
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 3 erledigt)
 
 Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
 
@@ -524,7 +524,10 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Neues Modul `gui/actions.py` für Aktionen und Menüs, damit `main_window.py` nicht weiter wächst.
 - Tests: jede frühere Funktion ist über das Menü erreichbar; ohne Kurationsordner fehlen „Neue Quelle“ und „Ziel“; der Tab „Eigene Einträge“ erscheint und verschwindet mit den Einträgen.
 
-### Schritt 3: Quellen ein- und ausschalten
+### Schritt 3: Quellen ein- und ausschalten (erledigt 2026-12-17)
+- Umgesetzt wie geplant: `selection.py` (Einstellung, Filter, Folgen), `gui/sources_tab.py`, Spezifikation 8a, Tests in `tests/test_source_selection.py`.
+- Abweichung: Vor dem Abschalten stehen die Anzahlen und der Hinweis, dass Ketten abbrechen können, aber nicht, an welchem Nuklid eine Reihe endet. Das zeigt später der Tab „Zerfallsreihen“ (Schritt 5).
+- Die Tabelle unten stammt aus der Datenbank mit DDEP vor dem Nachladen aus ENSDF. Heute: ohne DDEP (nur lokal) nehmen 228 Nuklide Gammalinien aus ENSDF, 2 haben keine mehr. In der verteilten Datenbank hat keine Quelle Ersatz; ohne NUBASE2020 fehlen dort alle Halbwertszeiten und Zerfallsarten.
 - Tab „Quellen“: Häkchen je Quelle, dazu was sie liefert und was beim Abschalten passiert. Knopf „Alle einschalten“. Standard: alle an. Der Editor übernimmt die Änderung sofort.
 - Wirkung in der heutigen Datenbank (im Programm aus den Daten berechnet, nicht fest eingetragen):
 

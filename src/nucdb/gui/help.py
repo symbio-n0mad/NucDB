@@ -33,6 +33,10 @@ gewählten Nuklid.</p>
 <p>Über das Menü <b>Bearbeiten</b> oder mit einem Rechtsklick in die Tabelle. Eigene Einträge sind blau, gelten für
 alle Programme, die NucDB nutzen, und verändern die mitgelieferte Datenbank nicht. Der Tab
 <b>Eigene Einträge</b> erscheint, sobald es welche gibt.</p>
+<h3>Quellen ein- und ausschalten</h3>
+<p>Im Tab <b>Quellen</b> das Häkchen entfernen. Darunter steht, was dann fehlt oder aus welcher anderen Quelle es
+kommt. Die Einstellung gilt für alle Programme, die NucDB nutzen; abgeschaltete Quellen stehen gelb in der
+Statusleiste.</p>
 <h3>Tasten</h3>
 <table cellpadding="3">
 <tr><td>F1</td><td>diese Kurzanleitung</td></tr>
@@ -65,7 +69,8 @@ def about_html(db: NucDB) -> str:
     rows = [("Programm", __version__), ("Spezifikation", db.schema_version), ("Datenstand", db.data_version),
             ("Datenbank", str(db.location)), ("Eigene Einträge", str(db.overlay_location or "abgeschaltet"))]
     table = "".join(f"<tr><td>{k}:</td><td>{escape(str(v))}</td></tr>" for k, v in rows)
-    sources = "".join(f"<li><b>{escape(s.key)}</b>: {escape(s.citation or s.get('title') or '')}</li>"
+    sources = "".join(f"<li><b>{escape(s.key)}</b>: {escape(s.citation or s.get('title') or '')}"
+                      + (" <i>(abgeschaltet)</i>" if s.key in db.disabled_sources else "") + "</li>"
                       for s in db.sources().values() if not s.user)
     return (f"<h2>NucDB-Editor</h2><table cellpadding='2'>{table}</table>"
             f"<p><a href='{PROJECT_URL}'>{PROJECT_URL}</a></p>"

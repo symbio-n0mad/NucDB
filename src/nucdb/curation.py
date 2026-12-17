@@ -295,7 +295,7 @@ class Curation:
         """Zentrale Datenbank ohne Overlay (zum Prüfen)."""
         if self._central is None:
             from .db import NucDB
-            self._central = NucDB(self.db_dir, overlay=False)
+            self._central = NucDB(self.db_dir, overlay=False, sources="all")
         return self._central
 
     def _save(self, name: str, records: Iterable[dict]) -> None:

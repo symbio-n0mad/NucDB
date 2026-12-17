@@ -292,7 +292,7 @@ def run(root: Path, src_dir: Path) -> dict:
     if not src_dir.is_dir():
         raise FileNotFoundError(f"Zwischenspeicher fehlt: {src_dir} (python -m nucdb.importers.livechart_fetch)")
     from ..db import NucDB
-    db = NucDB(root, overlay=False)
+    db = NucDB(root, overlay=False, sources="all")
     states = _StateMap(db)
     by_code = {code(n.z, n.a): (n.z, n.a) for n in db.nuclides()}
 

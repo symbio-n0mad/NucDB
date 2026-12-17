@@ -34,6 +34,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#2-welche-datenbank-geladen-wird">2. Welche Datenbank geladen wird</a></li>
 <li><a href="#3-kommandozeile">3. Kommandozeile</a></li>
 <li><a href="#4-editor">4. Editor</a><ul>
+<li><a href="#quellen-ein-und-ausschalten">Quellen ein- und ausschalten</a></li>
 <li><a href="#peak-suche">Peak-Suche</a></li>
 </ul>
 </li>
@@ -47,7 +48,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-handbuch">NucDB – Handbuch</h1>
-<p><strong>Paket 1.5.0 · Spezifikation 1.3</strong> · Stand 2026-12-16</p>
+<p><strong>Paket 1.5.0 · Spezifikation 1.4</strong> · Stand 2026-12-17</p>
 <p>NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
 Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
@@ -113,6 +114,8 @@ alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und
 Eintrag“ gekennzeichnet. <code>--no-overlay</code> blendet sie aus.</p>
 <h2 id="3-kommandozeile">3. Kommandozeile</h2>
 <pre><code>nucdb info                         # Datenbank, Version, Quellen
+nucdb sources                      # was jede Quelle liefert, an oder aus
+nucdb sources --disable AME2020    # abschalten, für alle Tools; wieder an: --enable AME2020, --enable-all
 nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Molmasse, spez. Aktivität, Zerfällen, Linien
 nucdb element U                    # Atomgewicht (CIAAW), Molmasse, natürliche Isotope
 nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
@@ -127,6 +130,8 @@ nucdb validate [ORDNER]            # Datenbank prüfen
 nucdb editor                       # Editor (Extra gui)
 nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 </code></pre>
+<p>Sind Quellen abgeschaltet, weist jeder Befehl darauf hin (Fehlerausgabe); <code>nucdb --all-sources …</code> rechnet einmalig
+mit allen.</p>
 <p>Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: <code>Co-60</code>, <code>60Co</code>, <code>Co60</code>, <code>Tc-99m</code>.</p>
 <h2 id="4-editor">4. Editor</h2>
 <p>Start mit <code>nucdb editor</code> (oder <code>nucdb-editor</code>, im Repository <code>./start.sh</code>). F1 öffnet die Kurzanleitung.</p>
@@ -152,7 +157,7 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 </tr>
 <tr>
 <td>Ansicht</td>
-<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen</td>
+<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Quellen wählen</td>
 </tr>
 <tr>
 <td>Hilfe</td>
@@ -173,7 +178,22 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <li><strong>Plots:</strong> siehe Abschnitt 5.</li>
 <li><strong>Eigene Einträge:</strong> alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank. Der Tab
   erscheint nur, wenn es eigene Einträge gibt; <em>Bearbeiten → Eigene Einträge</em> öffnet ihn immer.</li>
-<li><strong>Quellen</strong> und <strong>Änderungsprotokoll</strong>.</li>
+<li><strong>Quellen:</strong> was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).</li>
+<li><strong>Änderungsprotokoll</strong>.</li>
+</ul>
+<h3 id="quellen-ein-und-ausschalten">Quellen ein- und ausschalten</h3>
+<p>Im Tab <strong>Quellen</strong> (auch <em>Ansicht → Quellen wählen …</em>) schaltet das Häkchen eine Quelle ab. Standard: alle an.</p>
+<ul>
+<li>Unter der Tabelle steht zur gewählten Quelle, was dann fehlt und was aus einer anderen Quelle nachrückt. Die Zahlen
+  kommen aus der geladenen Datenbank und berücksichtigen, was schon abgeschaltet ist.</li>
+<li>Fehlen dadurch Halbwertszeiten oder Zerfallsarten (NUBASE2020), fragt der Editor vorher nach: Zerfallsketten brechen
+  dann ab.</li>
+<li>Die Einstellung gilt sofort im Editor und <strong>für alle Programme</strong>, die NucDB ab Paket 1.6.0 nutzen, dort beim nächsten
+  Start oder Fensterwechsel. Abgeschaltete Quellen stehen gelb in der Statusleiste und im Quellenvermerk der Plots.</li>
+<li>Die Datenbank bleibt unverändert, „Alle einschalten“ stellt den Ausgangszustand her. Gespeichert wird in
+  <code>~/.config/nucdb/source_selection.json</code> (Windows: <code>%APPDATA%\NucDB\</code>).</li>
+<li>Immer an sind Konstanten, Elementdaten und Sonderlinien (CODATA, CIAAW, X-Ray Data Booklet, NucDB), eigene Einträge
+  und die Aufteilung auf Isomere (Cs-137 → Ba-137m).</li>
 </ul>
 <p><strong>Ziel der Änderungen</strong> (<em>Bearbeiten → Ziel</em>, nur mit Kurationsordner; sonst immer die eigenen Ergänzungen):</p>
 <ul>
