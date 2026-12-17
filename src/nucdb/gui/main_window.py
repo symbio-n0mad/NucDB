@@ -98,6 +98,8 @@ class MainWindow(QMainWindow):
         btn = tb.widgetForAction(self.act.chart)
         btn.setObjectName("externalChartButton")
         btn.setStyleSheet(CHART_BUTTON_STYLE)
+        self.lookup_button = self.act.lookup.button()
+        tb.addWidget(self.lookup_button)
 
     def _build_statusbar(self) -> None:
         self.status_target = QLabel("Ziel: zentrale Datenbank")
@@ -168,6 +170,23 @@ class MainWindow(QMainWindow):
         else:
             return None, None
         return kind, selected_row(self.tables[kind])
+
+    def selected_nuclide(self) -> str | None:
+        """Nuklid, auf das sich Nachschlagen bezieht: das im sichtbaren Tab gewählte."""
+        page = self.tabs.currentWidget()
+        if page is self.peak_tab:
+            return self.peak_tab.current_nuclide()
+        if page is self.overlay_tab:
+            e = selected_row(self.ov_view)
+            return e.nuclide if e is not None and self.db.has_nuclide(e.nuclide) else None
+        if self.plot_tab is not None and page is self.plot_tab:
+            return self.plot_tab.panel.current
+        return self.current
+
+    def _nuclide_context(self, name: str, pos) -> None:
+        menu = self.act.nuclide_menu(name)
+        menu.exec(pos)
+        menu.deleteLater()
 
     def remove_selected(self) -> None:
         """Gewählten Eintrag der sichtbaren Tabelle entfernen (mit Rückfrage bzw. Begründung)."""
@@ -326,6 +345,8 @@ class MainWindow(QMainWindow):
         self.peak_tab.nuclide_activated.connect(self.select_nuclide)
         self.peak_tab.nuclide_selected.connect(self._peak_selected)
         self.peak_tab.mark_requested.connect(self._mark_in_chart)
+        self.peak_tab.current_changed.connect(self.act.update)
+        self.peak_tab.context_requested.connect(self._nuclide_context)
         self.peak_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
         return self.peak_tab
 
@@ -352,6 +373,8 @@ class MainWindow(QMainWindow):
         self.plot_tab = PlotTab(self.db)
         self.plot_tab.nuclide_activated.connect(self.select_nuclide)       # „Im Editor öffnen“
         self.plot_tab.panel.edit_requested.connect(self.edit_value)
+        self.plot_tab.panel.current_changed.connect(self.act.update)
+        self.plot_tab.panel.context_requested.connect(self._nuclide_context)
         return self.plot_tab
 
     def _build_overlay_tab(self) -> QWidget:

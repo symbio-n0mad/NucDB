@@ -84,7 +84,7 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 |---|---|
 | Datei | Datenbank wählen, neu laden (F5), beenden (Strg+Q) |
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
-| Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen |
+| Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten |
 | Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Quellen wählen |
 | Hilfe | Kurzanleitung (F1), Dokumentation, Über NucDB |
 
@@ -103,6 +103,27 @@ Zeile der sichtbaren Tabelle und fragt immer nach.
   erscheint nur, wenn es eigene Einträge gibt; *Bearbeiten → Eigene Einträge* öffnet ihn immer.
 - **Quellen:** was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).
 - **Änderungsprotokoll**.
+
+### Im Netz nachschlagen
+
+Der Knopf **Nachschlagen** (Strg+L) öffnet das gewählte Nuklid im Browser; der Pfeil daneben zeigt alle Ziele. Der Knopf
+merkt sich das zuletzt benutzte. Dieselben Ziele stehen im Menü *Nachschlagen* und nach einem Rechtsklick auf ein Nuklid in
+der Nuklidliste, in der Peak-Suche und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.
+
+| Ziel | Inhalt |
+|---|---|
+| NuDat 3 (NNDC) | Zerfallsstrahlung oder Niveaus mit Gammaübergängen |
+| ENSDF-Datenblatt | PDF mit der Auswertung hinter den Nuclear Data Sheets, frei zugänglich |
+| LiveChart of Nuclides | Nuklidkarte der IAEA |
+| DDEP | Tabelle und Kommentar als PDF, bei Nukliden mit DDEP-Auswertung (nur lokale Datenbanken); sonst die Liste beim LNHB |
+
+NuDat, ENSDF und LiveChart führen Isomere beim Grundzustand: Tc-99m öffnet die Seite von Tc-99. Zu sehr exotischen Nukliden
+kann ein Ziel leer sein. Der Editor ruft selbst nichts ab, er übergibt nur die Adresse an den Browser.
+
+**Ziele verwalten …** blendet Ziele aus, sortiert sie und ergänzt eigene. Adressen sind Vorlagen: `{A}` Massenzahl,
+`{Z}` Ordnungszahl, `{N}` Neutronenzahl, `{symbol}` Element, `{name}` Nuklid, zum Beispiel
+`https://de.wikipedia.org/w/index.php?search={name}`. Erlaubt sind nur `https://` und `http://`. Zieht ein Anbieter um, lässt
+sich seine Adresse hier anpassen. Gespeichert wird in `~/.config/nucdb/lookup_targets.json` (Windows: `%APPDATA%\NucDB\`).
 
 ### Quellen ein- und ausschalten
 

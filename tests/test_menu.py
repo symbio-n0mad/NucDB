@@ -65,7 +65,8 @@ def test_every_function_is_in_the_menu(curated):
         assert a in flat.values(), a.text()
     assert list(flat["Ziel"].values()) == [act.target["overlay"], act.target["central"]]
     (bar,) = [t for t in curated.findChildren(QToolBar) if t.parent() is curated]     # ohne die des Plot-Tabs
-    assert bar.actions() == [act.chart]
+    assert bar.actions()[0] is act.chart and len(bar.actions()) == 2
+    assert bar.widgetForAction(bar.actions()[1]) is curated.lookup_button
 
 
 def test_curation_entries_only_with_curation(win):
@@ -78,8 +79,9 @@ def test_curation_entries_only_with_curation(win):
 
 
 def test_shortcuts_are_unique(curated):
-    keys = [a.shortcut().toString() for a in curated.act.findChildren(type(curated.act.chart)) if not a.shortcut().isEmpty()]
-    assert len(keys) == len(set(keys)) and {"F1", "F2", "F5", "Del", "Ctrl+N", "Ctrl+K", "Ctrl+Q"} == set(keys)
+    keys = [a.shortcut().toString() for a in [*curated.act.findChildren(type(curated.act.chart)),
+                                               curated.act.lookup.default] if not a.shortcut().isEmpty()]
+    assert len(keys) == len(set(keys)) and {"F1", "F2", "F5", "Del", "Ctrl+N", "Ctrl+K", "Ctrl+L", "Ctrl+Q"} == set(keys)
 
 
 def test_actions_follow_selection(win):

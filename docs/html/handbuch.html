@@ -34,6 +34,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#2-welche-datenbank-geladen-wird">2. Welche Datenbank geladen wird</a></li>
 <li><a href="#3-kommandozeile">3. Kommandozeile</a></li>
 <li><a href="#4-editor">4. Editor</a><ul>
+<li><a href="#im-netz-nachschlagen">Im Netz nachschlagen</a></li>
 <li><a href="#quellen-ein-und-ausschalten">Quellen ein- und ausschalten</a></li>
 <li><a href="#peak-suche">Peak-Suche</a></li>
 </ul>
@@ -153,7 +154,7 @@ mit allen.</p>
 </tr>
 <tr>
 <td>Nachschlagen</td>
-<td>externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen</td>
+<td>externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten</td>
 </tr>
 <tr>
 <td>Ansicht</td>
@@ -181,6 +182,42 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <li><strong>Quellen:</strong> was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).</li>
 <li><strong>Änderungsprotokoll</strong>.</li>
 </ul>
+<h3 id="im-netz-nachschlagen">Im Netz nachschlagen</h3>
+<p>Der Knopf <strong>Nachschlagen</strong> (Strg+L) öffnet das gewählte Nuklid im Browser; der Pfeil daneben zeigt alle Ziele. Der Knopf
+merkt sich das zuletzt benutzte. Dieselben Ziele stehen im Menü <em>Nachschlagen</em> und nach einem Rechtsklick auf ein Nuklid in
+der Nuklidliste, in der Peak-Suche und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.</p>
+<table>
+<thead>
+<tr>
+<th>Ziel</th>
+<th>Inhalt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NuDat 3 (NNDC)</td>
+<td>Zerfallsstrahlung oder Niveaus mit Gammaübergängen</td>
+</tr>
+<tr>
+<td>ENSDF-Datenblatt</td>
+<td>PDF mit der Auswertung hinter den Nuclear Data Sheets, frei zugänglich</td>
+</tr>
+<tr>
+<td>LiveChart of Nuclides</td>
+<td>Nuklidkarte der IAEA</td>
+</tr>
+<tr>
+<td>DDEP</td>
+<td>Tabelle und Kommentar als PDF, bei Nukliden mit DDEP-Auswertung (nur lokale Datenbanken); sonst die Liste beim LNHB</td>
+</tr>
+</tbody>
+</table>
+<p>NuDat, ENSDF und LiveChart führen Isomere beim Grundzustand: Tc-99m öffnet die Seite von Tc-99. Zu sehr exotischen Nukliden
+kann ein Ziel leer sein. Der Editor ruft selbst nichts ab, er übergibt nur die Adresse an den Browser.</p>
+<p><strong>Ziele verwalten …</strong> blendet Ziele aus, sortiert sie und ergänzt eigene. Adressen sind Vorlagen: <code>{A}</code> Massenzahl,
+<code>{Z}</code> Ordnungszahl, <code>{N}</code> Neutronenzahl, <code>{symbol}</code> Element, <code>{name}</code> Nuklid, zum Beispiel
+<code>https://de.wikipedia.org/w/index.php?search={name}</code>. Erlaubt sind nur <code>https://</code> und <code>http://</code>. Zieht ein Anbieter um, lässt
+sich seine Adresse hier anpassen. Gespeichert wird in <code>~/.config/nucdb/lookup_targets.json</code> (Windows: <code>%APPDATA%\NucDB\</code>).</p>
 <h3 id="quellen-ein-und-ausschalten">Quellen ein- und ausschalten</h3>
 <p>Im Tab <strong>Quellen</strong> (auch <em>Ansicht → Quellen wählen …</em>) schaltet das Häkchen eine Quelle ab. Standard: alle an.</p>
 <ul>

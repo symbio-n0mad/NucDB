@@ -26,6 +26,10 @@ mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid.</p>
 <h3>Vergleichen und darstellen</h3>
 <p>Der Tab <b>Plots</b> trägt beliebige Größen gegeneinander auf. Ein Klick auf einen Punkt zeigt die Daten des
 Nuklids.</p>
+<h3>Im Netz nachschlagen</h3>
+<p>Der Knopf <b>Nachschlagen</b> (Strg+L) öffnet das gewählte Nuklid im Browser, zum Beispiel in NuDat, als
+ENSDF-Datenblatt oder in der LiveChart. Der Pfeil daneben zeigt alle Ziele, <i>Ziele verwalten …</i> ergänzt eigene.
+Geht auch mit einem Rechtsklick auf ein Nuklid.</p>
 <h3>Eigene Nuklidkarte</h3>
 <p>Der orangefarbene Knopf (Strg+K) öffnet eine eigene Karte als Bild oder PDF. Nach dem Kalibrieren folgt sie dem
 gewählten Nuklid.</p>
@@ -45,6 +49,7 @@ Statusleiste.</p>
 <tr><td>F5</td><td>neu laden</td></tr>
 <tr><td>Strg+N</td><td>neues Nuklid</td></tr>
 <tr><td>Strg+K</td><td>externe Nuklidkarte</td></tr>
+<tr><td>Strg+L</td><td>gewähltes Nuklid im Browser nachschlagen</td></tr>
 <tr><td>Strg+Q</td><td>beenden</td></tr>
 </table>
 <p>Mehr dazu: <i>Hilfe → Dokumentation</i>.</p>

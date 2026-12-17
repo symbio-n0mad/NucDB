@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import elements, units
@@ -62,6 +62,8 @@ class NuclidePanel(QWidget):
 
     open_requested = Signal(str)
     edit_requested = Signal(str, object, object)
+    current_changed = Signal()
+    context_requested = Signal(str, QPoint)     # Rechtsklick in die Tabelle: Name, Bildschirmposition
 
     def __init__(self, db: NucDB, parent=None):
         super().__init__(parent)
@@ -85,6 +87,9 @@ class NuclidePanel(QWidget):
         self.view, self.model, _ = make_table(cols, self)
         self.view.setToolTip("Doppelklick: Wert bearbeiten. Blau = eigene Einträge (Ergänzungsdatenbank)")
         self.view.doubleClicked.connect(lambda _i: self.edit_selected())
+        self.view.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.view.customContextMenuRequested.connect(
+            lambda pos: self.current and self.context_requested.emit(self.current, self.view.viewport().mapToGlobal(pos)))
         lay.addWidget(self.view, 1)
         self.extra = QLabel()
         self.extra.setTextFormat(Qt.TextFormat.RichText)
@@ -121,6 +126,7 @@ class NuclidePanel(QWidget):
 
     def show_nuclide(self, name: str | None) -> None:
         self.current = name if name and self.db.has_nuclide(name) else None
+        self.current_changed.emit()
         for b in (self.btn_edit, self.btn_add, self.btn_open):
             b.setEnabled(self.current is not None)
         if self.current is None:

@@ -14,7 +14,7 @@ import math
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import QSettings, Qt, QTimer, Signal
+from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
@@ -77,6 +77,8 @@ class PeakTab(QWidget):
     nuclide_activated = Signal(str)     # Doppelklick: Nuklid öffnen
     nuclide_selected = Signal(str)      # Auswahl (z. B. Nuklidkarte folgen lassen)
     mark_requested = Signal(list)       # Nuklide in der Nuklidkarte markieren
+    current_changed = Signal()          # anderes oder kein Nuklid gewählt (siehe current_nuclide)
+    context_requested = Signal(str, QPoint)   # Rechtsklick auf ein Nuklid: Name, Bildschirmposition
     message = Signal(str, int)          # Statuszeile
 
     SETTINGS_LAST, SETTINGS_PRESETS = "peaksearch/last", "peaksearch/presets"
@@ -405,6 +407,13 @@ class PeakTab(QWidget):
         self.tree.itemDoubleClicked.connect(lambda it, _c: self._activate_name(it.data(0, ROW_ROLE)))
         self.tree.currentItemChanged.connect(lambda it, _p: self._select_name(it.data(0, ROW_ROLE) if it else None))
         self.stack.addWidget(self.tree)
+        self.model.modelReset.connect(self.current_changed)
+        self.tree.currentItemChanged.connect(lambda *_a: self.current_changed.emit())
+        self.view.selectionModel().selectionChanged.connect(lambda *_a: self.current_changed.emit())
+        self.stack.currentChanged.connect(lambda _i: self.current_changed.emit())
+        for w in (self.view, self.tree):
+            w.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+            w.customContextMenuRequested.connect(lambda pos, w=w: self._context(w, pos))
 
     def _connect_changes(self) -> None:
         for e in (self.energy, self.tol, self.fwhm, self.int_lo, self.int_hi, self.max_unc, self.hl_lo, self.hl_hi,
@@ -745,6 +754,27 @@ class PeakTab(QWidget):
             if h.nuclide and self.db.has_nuclide(h.nuclide):
                 seen.setdefault(h.nuclide)
         return list(seen)
+
+    def current_nuclide(self) -> str | None:
+        """Nuklid der gewählten Zeile in der sichtbaren Ansicht (Sonderlinien haben keines)."""
+        if self.stack.currentIndex() == 0:
+            h = selected_row(self.view)
+            name = h.nuclide if h is not None else None
+        else:
+            it = self.tree.currentItem()
+            name = it.data(0, ROW_ROLE) if it is not None else None
+        return name if name and self.db.has_nuclide(name) else None
+
+    def _context(self, w: QWidget, pos: QPoint) -> None:
+        idx = w.indexAt(pos)
+        if not idx.isValid():
+            return
+        if w is self.view:
+            w.selectRow(idx.row())
+        else:
+            w.setCurrentIndex(idx)
+        if name := self.current_nuclide():
+            self.context_requested.emit(name, w.viewport().mapToGlobal(pos))
 
     def _activate(self, h: Hit | None) -> None:
         if h is not None:

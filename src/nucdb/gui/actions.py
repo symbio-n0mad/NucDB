@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu
 
+from .lookup_menu import Lookup
+
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
@@ -48,7 +50,10 @@ class EditorActions(QObject):
         self.chart = new("Externe Nuklidkarte", lambda: win.open_chart(), "Ctrl+K",
                          "Eigene Nuklidkarte (Bild oder PDF) in einem eigenen Fenster öffnen – wird nicht "
                          "mitgeliefert (Strg+K)")
-        self.chart_nuclide = new("Gewähltes Nuklid in der Nuklidkarte zeigen", lambda: win.open_chart(win.current))
+        self.chart_nuclide = new("Gewähltes Nuklid in der Nuklidkarte zeigen",
+                                 lambda: win.open_chart(win.selected_nuclide()))
+        self.lookup = Lookup(win.db, win.selected_nuclide, win)
+        self.lookup.message.connect(lambda text, ms: win.statusBar().showMessage(text, ms))
         # Ansicht
         self.chart_follow = self._check("Nuklidkarte folgt der Auswahl", True,
                                         "Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
@@ -110,7 +115,10 @@ class EditorActions(QObject):
             m.addAction(self.new_source)
             m.addMenu("Ziel").addActions(self.targets.actions())
 
-        bar.addMenu("&Nachschlagen").addActions([self.chart, self.chart_nuclide])
+        self.lookup_menu = bar.addMenu("&Nachschlagen")
+        self.lookup_menu.setToolTipsVisible(True)
+        self.lookup_menu.aboutToShow.connect(self.fill_lookup_menu)
+        self.fill_lookup_menu(None)
         m = bar.addMenu("&Ansicht")
         m.addActions([self.chart_follow, self.all_sources])
         m.addSeparator()
@@ -119,6 +127,22 @@ class EditorActions(QObject):
         m.addActions([self.guide, self.docs])
         m.addSeparator()
         m.addAction(self.about)
+
+    def fill_lookup_menu(self, *name: str | None) -> None:
+        """Nuklidkarte und die Ziele, die für das gewählte Nuklid infrage kommen (beim Aufbau noch ohne Nuklid)."""
+        m = self.lookup_menu
+        m.clear()
+        m.addActions([self.chart, self.chart_nuclide])
+        m.addSeparator()
+        self.lookup.add_to(m, name[0] if name else self.win.selected_nuclide())
+
+    def nuclide_menu(self, name: str) -> QMenu:
+        """Kontextmenü zu einem Nuklid außerhalb der Nuklidliste (Peak-Suche, Datenfeld der Plots)."""
+        menu = QMenu(self.win)
+        menu.addAction(f"{name} öffnen", lambda: self.win.select_nuclide(name))
+        menu.addAction(f"{name} in der Nuklidkarte zeigen", lambda: self.win.open_chart(name))
+        self.lookup.submenu(menu, name)
+        return menu
 
     def table_menu(self, kind: str) -> QMenu:
         """Kontextmenü einer Tabelle: ``nuclides``, ``value``, ``decay``, eine Strahlungsart oder ``overlay``."""
@@ -132,6 +156,8 @@ class EditorActions(QObject):
             if i:
                 menu.addSeparator()
             menu.addActions(group)
+            if kind == "nuclides" and i == 0:
+                self.lookup.submenu(menu, self.win.current)
         return menu
 
     def update(self) -> None:
@@ -149,7 +175,8 @@ class EditorActions(QObject):
         self.own_entries.setEnabled(win.db.user is not None)
         self.target["overlay"].setEnabled(win.db.user is not None)
         self.target["central" if win.central else "overlay"].setChecked(True)
-        self.chart_nuclide.setEnabled(has_nuclide)
+        self.chart_nuclide.setEnabled(win.selected_nuclide() is not None)
+        self.lookup.update()
         self.open_daughter.setEnabled(kind == "decay" and row is not None and bool(row.daughter)
                                       and win.db.has_nuclide(row.daughter))
         self.open_entry.setEnabled(kind == "overlay" and row is not None and win.db.has_nuclide(row.nuclide))

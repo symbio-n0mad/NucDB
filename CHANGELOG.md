@@ -10,6 +10,9 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   Tasten F2 (Wert bearbeiten) und Entf (entfernen, mit Rückfrage).
 - Datenbank und Datenstand stehen in der Statusleiste. Gehen Änderungen in die zentrale Datenbank, zeigt sie das rot an.
 - Der Tab „Eigene Einträge“ erscheint nur, wenn es welche gibt; über das Menü ist er immer erreichbar.
+- **Nachschlagen im Netz:** geteilter Knopf (Strg+L), Menü und Rechtsklick öffnen das gewählte Nuklid im Browser: NuDat 3,
+  ENSDF-Datenblatt (PDF), LiveChart der IAEA, DDEP. Adressen sind Vorlagen; eigene Ziele lassen sich ergänzen, Ziele ausblenden
+  und sortieren. Der Editor selbst ruft nichts ab. In der Peak-Suche und im Datenfeld der Plots gibt es dafür Rechtsklick-Menüs.
 - **Quellen ein- und ausschalten** (Spezifikation **1.4**, MINOR, voll kompatibel zu 1.3): im Tab „Quellen“ per Häkchen oder
   mit `nucdb sources --disable/--enable`. Gilt für alle Tools, die Datenbank bleibt unverändert; Standard: alle an. Der Tab
   zeigt, was jede Quelle liefert und was ohne sie fehlt oder aus einer anderen nachrückt. Lese-API: `NucDB(sources="all")`,

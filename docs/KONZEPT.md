@@ -490,7 +490,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
 - Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
-## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 3 erledigt)
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 4 erledigt)
 
 Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
 
@@ -549,7 +549,10 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Spezifikation 1.4 (MINOR, nur Ergänzungen) mit Versionshistorie, dazu `NUCDB-INTEGRATION.md`, Handbuch und HTML-Doku. Abschnitt 14 bekommt dadurch 1.5.
 - Tests: ohne Einstellung identisches Verhalten; je Quelle aus und wieder an; Cs-137 → Ba-137m bleibt ohne ENSDF erhalten; Build und Validierung sind unabhängig von der Einstellung; die Tests lesen nie die echte Benutzereinstellung.
 
-### Schritt 4: Nachschlagen in externen Quellen
+### Schritt 4: Nachschlagen in externen Quellen (erledigt 2026-12-17)
+- Umgesetzt wie geplant: `lookup.py` (Vorlagen, Einstellung `lookup_targets.json`), `gui/lookup_menu.py` (Knopf, Menüs, Dialog), Tests in `tests/test_lookup.py`. Der Rechtsklick im Tab „Zerfallsreihen“ kommt mit Schritt 5.
+- DDEP-PDFs erscheinen nur bei Nukliden mit `ddep_reference`, also in lokalen Datenbanken. Die verteilte Datenbank weiß nicht, was DDEP auswertet; dort führt ein Eintrag zur Liste des LNHB. Die PDFs aller 24 DDEP-Isomere sind unter dem kanonischen Namen vorhanden.
+- Eigene Adressen werden streng geprüft: nur `http`/`https`, nur die fünf Platzhalter, keine im Servernamen.
 - Geteilter Knopf „Nachschlagen: NuDat ▾“ neben der Nuklidkarte. Dasselbe Menü per Rechtsklick in Nuklidliste, Peak-Suche, Zerfallsreihen und im Datenfeld der Plots. Ohne gewähltes Nuklid ist der Knopf ausgegraut.
 - Online-Ziele (Adressen am 2026-12-16 geprüft):
 
@@ -559,7 +562,7 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 | NuDat 3, Niveaus | `https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=60Co&unc=NDS` | |
 | ENSDF-Datenblatt (PDF) | `https://www.nndc.bnl.gov/ensnds/60/Co/adopted.pdf` | frei, je Nuklid, auch n und Og-294; Isomere über den Grundzustand |
 | DDEP-Tabelle, -Kommentar (PDF) | `https://www.lnhb.fr/nuclides/Co-60_tables.pdf`, `…_com.pdf` | nur bei Nukliden mit DDEP-Daten anbieten; Isomere haben eigene Dateien (Ba-137m, Tc-99m) |
-| LiveChart (IAEA) | `https://www-nds.iaea.org/relnsd/vcharthtml/VChartHTML.html#lastnuc=…` | Parameter im Seitencode gefunden, Sprung noch im Browser prüfen; sonst nur die Startseite öffnen |
+| LiveChart (IAEA) | `https://www-nds.iaea.org/relnsd/vcharthtml/VChartHTML.html#&showtype=0&lastnuc=60Co` | im Browser geprüft (2026-12-17), auch für das Neutron; Isomere beim Grundzustand |
 
 - Nuclear Data Sheets: Die Zeitschrift erscheint bei Elsevier; freier Volltext ist nicht gesichert. Die ENSDF-Datenblätter des NNDC enthalten die zugrunde liegenden Auswertungen und sind frei, deshalb sind sie das Standardziel für Data Sheets.
 - „Ziele verwalten …“: Adressen sind Vorlagen mit Platzhaltern (`{A}`, `{symbol}`, `{Z}`, `{N}`, `{name}`). Eigene Ziele ergänzen, Ziele ausblenden und sortieren; ändert ein Anbieter seine Adresse, lässt sie sich ohne neue Version anpassen.
