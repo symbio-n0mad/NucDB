@@ -130,6 +130,12 @@ def create_base(root: str | Path, *, data_version: str | None = None) -> Path:
     return root
 
 
+#: Importgrenzen der verteilten Datenbank (Spezifikation 4.1)
+IMPORT_LIMITS = {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"], "min_half_life_s": 1}
+#: Lokale Datenbanken (``build --local``): alle ENSDF-Linien, alle Nuklide mit Zwischenspeicher
+LOCAL_IMPORT_LIMITS = {"min_intensity": 0.0, "min_intensity_sources": ["ENSDF-LiveChart"], "min_half_life_s": 0}
+
+
 def update_manifest(root: str | Path, *, data_version: str | None = None, **extra) -> dict:
     """Prüfsummen und Datensatzzahlen aller Dateien ins Manifest schreiben."""
     root = Path(root)
@@ -137,8 +143,7 @@ def update_manifest(root: str | Path, *, data_version: str | None = None, **extr
     manifest = read_json(mp) if mp.is_file() else {}
     manifest.update({"format": "nucdb/manifest", "schema_version": schema.SCHEMA_VERSION})
     manifest["license"] = DATA_LICENSE
-    manifest["import"] = {"min_intensity": 0.001, "min_intensity_sources": ["ENSDF-LiveChart"],
-                          "min_half_life_s": 1}
+    manifest.setdefault("import", dict(IMPORT_LIMITS))          # build --local trägt eigene Grenzen ein
     manifest.setdefault("source_priority", ["DDEP", "ENSDF-LiveChart", "NUBASE2020", "AME2020"])
     if data_version:
         manifest["data_version"] = data_version
@@ -199,6 +204,7 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
     for p in root.glob("*.json"):
         p.unlink()
     create_base(root, data_version=data_version)
+    limits = LOCAL_IMPORT_LIMITS if local else IMPORT_LIMITS
     for name, module, sub in BUILD_STEPS:
         if name in LOCAL_ONLY and not local:
             continue
@@ -207,13 +213,14 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
         if download and name not in ("pgaa", "placement"):
             if name == "livechart":
                 from .importers import livechart_fetch
-                livechart_fetch.main(["--db", str(root), "--out", str(src)])
+                livechart_fetch.main(["--db", str(root), "--out", str(src),
+                                      "--min-half-life", str(limits["min_half_life_s"])])
             else:
                 mod.fetch(src)
-        res = mod.run(root, src)
+        res = mod.run(root, src, min_intensity=limits["min_intensity"]) if name == "livechart" else mod.run(root, src)
         log(res["summary"])
     if curation is not None and Path(curation).is_dir():
         from .curation import apply
         counts = apply(curation, root, distributable=not local)
         log(f"Kuration {curation}: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "nichts zu tun"))
-    update_manifest(root, data_version=data_version)
+    update_manifest(root, data_version=data_version, **{"import": dict(limits)})

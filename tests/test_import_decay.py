@@ -234,6 +234,24 @@ def test_strongest_weak_lines_kept_only_without_others():
     assert livechart._strongest_weak("decay_electron", [], [{"intensity": 1e-5}]) == []
 
 
+def test_local_build_keeps_all_lines(tmp_path):
+    from nucdb.maintenance import IMPORT_LIMITS, LOCAL_IMPORT_LIMITS
+    from nucdb.fileformat import read_file
+    counts = {}
+    for name, limit in (("dist", livechart.MIN_INTENSITY), ("local", 0.0)):
+        r = create_base(tmp_path / name)
+        write_file(r / "nuclides.json", "nuclides", NUCLIDES)
+        livechart.run(r, DATA / "livechart", min_intensity=limit)
+        counts[name] = [x for x in read_file(r / "decay_gamma.json")[1] if x.get("source") == "ENSDF-LiveChart"]
+    weak = [x for x in counts["local"] if x.get("intensity") is not None and x["intensity"] < livechart.MIN_INTENSITY]
+    assert weak and len(counts["local"]) == len(counts["dist"]) + len(weak) - \
+        sum(1 for x in counts["dist"] if x.get("intensity") is not None and x["intensity"] < livechart.MIN_INTENSITY)
+    m = update_manifest(tmp_path / "local", **{"import": dict(LOCAL_IMPORT_LIMITS)})
+    assert m["import"]["min_intensity"] == 0.0
+    assert update_manifest(tmp_path / "local")["import"] == LOCAL_IMPORT_LIMITS      # bleibt bei nucdb manifest
+    assert update_manifest(tmp_path / "dist")["import"] == IMPORT_LIMITS
+
+
 def test_series_members_in_packaged_db():
     from nucdb import series
     from nucdb.importers.livechart_fetch import targets_from_db

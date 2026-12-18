@@ -330,7 +330,8 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
   Nuklid durch die Schwelle keine einzige Gamma- bzw. Alphalinie, bleiben seine stärksten Linien (ab 1 % der
   stärksten) trotzdem erhalten, z. B. Po-210 803 keV mit 0,00122 %.
   <code>min_half_life_s</code>: ENSDF-Strahlung nur für Nuklide mit T½ ≥ 1 s; die Glieder der vier Zerfallsreihen sind
-  immer dabei (Po-214, At-217 …).</li>
+  immer dabei (Po-214, At-217 …). Lokale Datenbanken (4.12) werden seit 1.5 ohne Grenzen gebaut
+  (<code>min_intensity: 0</code>, <code>min_half_life_s: 0</code>); Tools lesen die Grenzen deshalb aus dem Manifest, statt sie anzunehmen.</li>
 <li><code>license</code>: Freitext. Eine gemeinsame Lizenz für alle Daten gibt es nicht, maßgeblich ist <code>license</code> je
   Quelle in <code>sources.json</code>.</li>
 <li><code>source_priority</code>: Rangfolge der Quellen; sie darf Quellen nennen, die in der Datenbank nicht vorkommen
@@ -1140,7 +1141,7 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <tr>
 <td>1.5 (in Arbeit)</td>
 <td>2026-12-18</td>
-<td>Niveaus: neue Dateien <code>decay_placement.json</code> (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), <code>levels.json</code> (4.7b) und <code>level_gammas.json</code> (4.7c, adoptierte Niveaus und Übergänge); Quelle <code>ENSDF-LEVELS</code>, vorerst nur lokal (4.12). API <code>db.placement_of()</code>, <code>db.placements()</code>, <code>db.has_placements()</code>, <code>db.levels()</code>, <code>db.level()</code>, <code>db.level_gammas()</code>, <code>db.has_levels()</code>, Klassen <code>Placement</code>, <code>Level</code>, <code>LevelGamma</code>. Prompt-Gammas (4.9): Quelle <code>EGAF</code> mit optionalen Feldern <code>primary</code>, <code>start_level_kev</code>, <code>end_level_kev</code>, <code>capture_state_kev</code>, <code>per_capture</code> u. a., Vorrang EGAF vor PGAA-XLS je Target, <code>all_sources=True</code> in <code>prompt_gammas()</code>/<code>find_prompt_gammas()</code>. Vorhandene Dateien unverändert, voll kompatibel zu 1.4</td>
+<td>Niveaus: neue Dateien <code>decay_placement.json</code> (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), <code>levels.json</code> (4.7b) und <code>level_gammas.json</code> (4.7c, adoptierte Niveaus und Übergänge); Quelle <code>ENSDF-LEVELS</code>, vorerst nur lokal (4.12). API <code>db.placement_of()</code>, <code>db.placements()</code>, <code>db.has_placements()</code>, <code>db.levels()</code>, <code>db.level()</code>, <code>db.level_gammas()</code>, <code>db.has_levels()</code>, Klassen <code>Placement</code>, <code>Level</code>, <code>LevelGamma</code>. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle <code>EGAF</code> mit optionalen Feldern <code>primary</code>, <code>start_level_kev</code>, <code>end_level_kev</code>, <code>capture_state_kev</code>, <code>per_capture</code> u. a., Vorrang EGAF vor PGAA-XLS je Target, <code>all_sources=True</code> in <code>prompt_gammas()</code>/<code>find_prompt_gammas()</code>. Vorhandene Dateien unverändert, voll kompatibel zu 1.4</td>
 </tr>
 </tbody>
 </table><footer>Erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code>.</footer></main>

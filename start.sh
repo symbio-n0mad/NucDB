@@ -8,7 +8,9 @@
 #   ./start.sh ORDNER             -> Editor mit einer bestimmten Datenbank
 #                                    (z. B. db-local mit den PGAA-Daten)
 #   ./start.sh karte [karte.pdf]  -> Nuklidkarten-Betrachter (nucdb-chart)
-#   ./start.sh show Co-60         -> Kommandozeile (jeder nucdb-Befehl)
+#   ./start.sh show Co-60         -> Kommandozeile (jeder nucdb-Befehl; ohne --db
+#                                    mit db-local, wenn vorhanden)
+#   Der Editor merkt sich die Datenbank (Datei → Datenbank wählen), derzeit db-local.
 #   ./start.sh find 609.3 --tol 1.5
 #   ./start.sh --help             -> alle Befehle (info, show, find, chain,
 #                                    convert, validate, build, manifest, …)
@@ -56,5 +58,9 @@ fi
 if [[ $1 == karte || $1 == chart ]]; then
     shift
     exec "$BIN/nucdb-chart" "$@"
+fi
+# Kommandozeile: ohne --db die lokale Datenbank (db-local, mit allen lokalen Quellen), wenn es sie gibt
+if [[ -f "$HIER/db-local/manifest.json" && " $* " != *" --db "* && " $* " != *" --db="* ]]; then
+    exec "$BIN/nucdb" --db "$HIER/db-local" "$@"
 fi
 exec "$BIN/nucdb" "$@"

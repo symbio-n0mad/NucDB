@@ -28,6 +28,8 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   Intensität pro Einfang. EGAF gilt vor der Excel-Liste (PGAA-XLS); `prompt_gammas(all_sources=True)` zeigt beide.
   Linienvergleich: 31 615 der 31 616 Excel-Linien finden sich in EGAF, Median des σγ-Verhältnisses 1,000.
   `nucdb fetch egaf` prüft die Installation, `nucdb find --prompt` nennt Produkt, σγ, Quelle und „primär“.
+- **Lokale Datenbank ohne Importgrenzen:** `build --local` übernimmt alle ENSDF-Linien (auch unter 0,1 %) und die Strahlung
+  kurzlebiger Nuklide (T½ < 1 s), sofern abgerufen; das Manifest nennt die Grenzen. Die verteilte Datenbank bleibt gleich.
 - **Einfang-Niveauschema** im Tab „Niveauschema“: `Fe-56(n,γ)` zeigt Primärgammas vom Einfangzustand; die Peak-Suche
   kennzeichnet Primärgammas und zeigt Übergang und Kaskade auch für Prompt-Gammas.
 

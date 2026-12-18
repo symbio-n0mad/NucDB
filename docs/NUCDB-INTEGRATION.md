@@ -158,7 +158,8 @@ Ebenso optional sind die Kernniveaus `db.levels(name)` und `db.level_gammas(name
 Niveauschema. Ihre `relative_intensity` ist **nicht** pro Zerfall; für Aktivitäten immer `decay_gamma.json` nehmen.
 Prompt-Gammas aus EGAF (lokal) tragen `fields["primary"]`, `start_level_kev`, `end_level_kev` und `per_capture`
 (Spezifikation 4.9). `db.prompt_gammas()` liefert je Target nur noch die bevorzugte Quelle (EGAF vor PGAA-XLS);
-wer beide vergleichen will, gibt `all_sources=True` an.
+wer beide vergleichen will, gibt `all_sources=True` an. Lokale Datenbanken haben keine Importgrenzen (auch Linien
+unter 0,1 % und Nuklide mit T½ < 1 s, `manifest.json` → `import`); wer Kandidaten zählt, filtert selbst nach Intensität.
 
 ### 1.7 Was nicht geht
 

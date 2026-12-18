@@ -531,7 +531,8 @@ Nur für die Pflege im Repository (Rohdaten in `db-source/`, nicht im Repository
 
 ```
 nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
-nucdb build db-local --src db-source --local                # zusätzlich DDEP, PGAA (nie weitergeben)
+nucdb build db-local --src db-source --local                # zusätzlich DDEP, PGAA, EGAF, Niveaus, alle Linien (nie weitergeben)
+python -m nucdb.importers.livechart_fetch --db db-local --out db-source/livechart --min-half-life 0   # auch T½ < 1 s
 nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
 nucdb fetch levels --out db-source/levels                   # Kernniveaus holen (≈ 25 min, fortsetzbar, nur lokal)
 nucdb import levels db-local --src db-source/levels         # Niveaus in die lokale Datenbank, ohne Neubau
@@ -551,7 +552,14 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   Ein Niveau trägt den Namen eines Isomers aus NUBASE, wenn die Energie passt (±1 keV bzw. 0,1 %) oder, bei
   abweichender Energie, die Halbwertszeit (Faktor 1,5). So erkennt NucDB 658 der 896 Isomere wieder; bei den übrigen
   widersprechen sich NUBASE und ENSDF (Al-34: Grundzustand und Isomer vertauscht), dann bleibt das Niveau ohne Namen.
-- Quellen mit `redistributable: false` (DDEP, PGAA, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
+- **Lokal ohne Importgrenzen:** `build --local` übernimmt alle ENSDF-Linien (auch unter 0,1 %) und die Strahlung
+  aller Nuklide, die im Zwischenspeicher liegen, auch mit T½ < 1 s (dafür den Abruf oben einmal mit
+  `--min-half-life 0` laufen lassen, ≈ 4700 Abfragen). Das Manifest nennt die Grenzen (`import`). In der Peak-Suche
+  blendet „I ≥“ schwache Linien aus.
+- **EGAF** (Prompt-Gammas mit Niveauschema, nur lokal): `pip install pyEGAF` bringt die Daten mit, `build --local` liest
+  sie. Gibt es ein Target auch in der Excel-Liste (PGAA-XLS), gilt EGAF; die Excel-Liste ist ein Auszug daraus
+  (31 615 von 31 616 Linien wiedergefunden).
+- Quellen mit `redistributable: false` (DDEP, PGAA, EGAF, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
   und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).
 - **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`

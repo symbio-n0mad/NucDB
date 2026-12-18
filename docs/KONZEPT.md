@@ -503,6 +503,10 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Import nach `prompt_gamma.json` mit Quelle `EGAF`, weiter strikt getrennt von Zerfallslinien. Primärgammas werden gekennzeichnet und sind im Niveauschema ab dem Einfangniveau darstellbar.
 - EGAF bekommt Vorrang vor `PGAA-XLS`. Die Excel-Daten bleiben lokal zum Vergleich. CapGam (NNDC) dient nur als Gegenprobe.
 
+### Lokale Datenbank aufforsten (2026-12-18)
+- Wunsch: lokal so vollständig wie möglich, weitergegeben wird nur Erlaubtes. Daher baut `build --local` ohne Importgrenzen: alle ENSDF-Linien (vorher ab 0,1 %) und die Strahlung kurzlebiger Nuklide (T½ < 1 s, einmaliger Abruf mit `--min-half-life 0`). Das Manifest nennt die Grenzen, die verteilte Datenbank bleibt unverändert.
+- Der Editor startet mit `db-local` (gemerkte Wahl), `start.sh` gibt der Kommandozeile ohne `--db` ebenfalls `db-local`.
+
 ### Reihenfolge und Prüfung
 - Beginn nach Abschnitt 15, Schritte 1 bis 5 (entschieden 2026-12-16).
 - Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit; Push auf main erlaubt (2026-12-18).

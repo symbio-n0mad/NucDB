@@ -128,8 +128,8 @@ class _StateMap:
         return None
 
 
-def _is_weak(rec: dict) -> bool:
-    return rec.get("intensity") is not None and rec["intensity"] < MIN_INTENSITY
+def _is_weak(rec: dict, limit: float = MIN_INTENSITY) -> bool:
+    return rec.get("intensity") is not None and rec["intensity"] < limit
 
 
 def _strongest_weak(kind: str, lines: list[dict], weak: list[dict]) -> list[dict]:
@@ -287,7 +287,8 @@ def isomer_feedings(db, states: "_StateMap", src_dir: Path, z: int, a: int) -> l
              "method": "ENSDF-Niveaubilanz"} for (p, m, i), v in sorted(acc.items())]
 
 
-def run(root: Path, src_dir: Path) -> dict:
+def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY) -> dict:
+    """``min_intensity=0``: alle Linien (lokale Datenbanken, ``build --local``)."""
     root, src_dir = Path(root), Path(src_dir)
     if not src_dir.is_dir():
         raise FileNotFoundError(f"Zwischenspeicher fehlt: {src_dir} (python -m nucdb.importers.livechart_fetch)")
@@ -313,7 +314,7 @@ def run(root: Path, src_dir: Path) -> dict:
             if name is None:
                 unmatched[f"{stem}@{raw.get('p_energy')}"] += 1
                 continue
-            if kind != "decay_beta" and _is_weak(rec):
+            if kind != "decay_beta" and _is_weak(rec, min_intensity):
                 weak[kind, name].append({"nuclide": name, **rec})
                 continue
             out[kind].append({"nuclide": name, **rec})
