@@ -229,8 +229,17 @@ class CascadePartner:
     end_level_kev: float
 
 
+def _is_prompt(line: Any) -> bool:
+    return hasattr(line, "target") and hasattr(line, "sigma_partial_b") and not hasattr(line, "half_life_s")
+
+
 def _line_key(line: Any) -> tuple:
-    return (line.nuclide, line.source, line.energy_kev, line.intensity, line.fields.get("decay_mode"))
+    return (getattr(line, "nuclide", None) or getattr(line, "target", None), line.source, line.energy_kev,
+            getattr(line, "intensity", None), line.fields.get("decay_mode"))
+
+
+def _strength_of(line: Any) -> float:
+    return (line.fields.get("per_capture") if _is_prompt(line) else getattr(line, "intensity", None)) or 0.0
 
 
 def transition_text(p: Any) -> str:
@@ -259,6 +268,13 @@ class PeakSearcher:
     # --- Niveaus und Kaskaden (nur mit decay_placement.json, also lokalen Datenbanken) -------
     def placement(self, line: Any) -> Any:
         """Niveauzuordnung einer Gammalinie oder ``None`` (andere Linienarten, nicht zugeordnet)."""
+        if _is_prompt(line):                        # EGAF nennt die Niveaus selbst
+            s, e = line.fields.get("start_level_kev"), line.fields.get("end_level_kev")
+            if s is None or e is None:
+                return None
+            from .models import Placement
+            return Placement(nuclide=line.target, energy_kev=line.energy_kev, line_source=line.source, match="exact",
+                             source=line.source, start_level_kev=float(s), end_level_kev=float(e), daughter=line.product)
         if getattr(line, "kind", None) != "gamma":
             return None
         return self.db.placement_of(line)
@@ -271,10 +287,12 @@ class PeakSearcher:
         key = _line_key(line)
         if key not in self._cascades:
             out: list[CascadePartner] = []
-            for other in self.db.gammas(line.nuclide, radiation="G"):
+            partners = (self.db.prompt_gammas(target=line.target) if _is_prompt(line)
+                        else self.db.gammas(line.nuclide, radiation="G"))
+            for other in partners:
                 if other.source != line.source or _line_key(other) == key:
                     continue
-                q = self.db.placement_of(other)
+                q = self.placement(other)
                 if q is None or not q.placed or q.daughter != p.daughter:
                     continue
                 if abs(q.end_level_kev - p.start_level_kev) <= LEVEL_TOL_KEV:
@@ -285,7 +303,7 @@ class PeakSearcher:
                     continue
                 out.append(CascadePartner(other, pos, line.energy_kev + other.energy_kev,
                                           q.start_level_kev, q.end_level_kev))
-            out.sort(key=lambda c: (-(c.line.intensity or 0.0), c.line.energy_kev))
+            out.sort(key=lambda c: (-_strength_of(c.line), c.line.energy_kev))
             self._cascades[key] = out
         return self._cascades[key]
 

@@ -151,7 +151,7 @@ class EditorActions(QObject):
         m.addSeparator()
         self.lookup.add_to(m, name[0] if name else self.win.selected_nuclide())
 
-    def nuclide_menu(self, name: str, line_kev: float | None = None) -> QMenu:
+    def nuclide_menu(self, name: str, line_kev: float | None = None, capture: bool = False) -> QMenu:
         """Kontextmenü zu einem Nuklid außerhalb der Nuklidliste (Peak-Suche, Datenfeld der Plots)."""
         menu = QMenu(self.win)
         menu.addAction(f"{name} öffnen", lambda: self.win.select_nuclide(name))
@@ -159,7 +159,10 @@ class EditorActions(QObject):
         menu.addAction(f"{name} in der Zerfallsreihe zeigen", lambda: self.win.show_in_series(name))
         menu.addAction(f"Linien von {name} in der Peak-Suche", lambda: self.win.show_peak_lines(name))
         menu.addAction(f"{name} im Niveauschema zeigen", lambda: self.win.show_level_scheme(name))
-        if line_kev is not None:
+        if line_kev is not None and capture:
+            menu.addAction(f"Linie {line_kev:g} keV im Einfang-Niveauschema {name}(n,γ)",
+                           lambda: self.win.show_level_scheme(name, line_kev, capture=True))
+        elif line_kev is not None:
             menu.addAction(f"Linie {line_kev:g} keV im Niveauschema", lambda: self.win.show_level_scheme(name, line_kev))
         self.lookup.submenu(menu, name)
         return menu

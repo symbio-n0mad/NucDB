@@ -178,6 +178,10 @@ def cmd_find(args) -> int:
             or getattr(line, "kind", "")
         it = getattr(line, "intensity", None)
         it_s = "" if it is None else f"{100 * it:.4g} %"
+        if m.kind == "prompt":
+            sig = line.sigma_partial_b
+            it_s = (f"→ {line.product or '?':8s} " + ("" if sig is None else f"σγ {sig:.4g} b ") + f"({line.source}"
+                    + (", primär)" if line.fields.get("primary") else ")"))
         print(f"{m.energy_kev:12.4f} keV  Δ={m.delta_kev:+8.3f}  {m.kind:14s} {who!s:12s} {it_s}")
     return 0
 
@@ -239,6 +243,17 @@ def _g_or(x) -> str:
 
 
 def cmd_fetch(args) -> int:
+    if args.what == "egaf":
+        from .importers import egaf
+        d = egaf.data_dir()
+        if d is None:
+            print("EGAF kommt mit dem Python-Paket pyEGAF (Daten als JSON, rund 115 MB):\n"
+                  "  pip install pyEGAF\n"
+                  "danach: nucdb build db-local --src db-source --local")
+            return 1
+        print(f"EGAF vorhanden: {d} ({len(list(d.glob('j_EGAF_*.json')))} Dateien); "
+              "nucdb build db-local --src db-source --local baut sie ein")
+        return 0
     from .importers import levels_fetch
     return 1 if levels_fetch.fetch(args.out, args.db, workers=args.workers) else 0
 
@@ -484,7 +499,8 @@ def cmd_build_base(args) -> int:
 IMPORTERS = {"amdc2020": "nucdb.importers.amdc2020", "ddep": "nucdb.importers.ddep",
              "livechart": "nucdb.importers.livechart", "pgaa": "nucdb.importers.pgaa_xls",
              "endf": "nucdb.importers.endf", "ciaaw": "nucdb.importers.ciaaw",
-             "placement": "nucdb.importers.placement", "levels": "nucdb.importers.levels"}
+             "placement": "nucdb.importers.placement", "levels": "nucdb.importers.levels",
+             "egaf": "nucdb.importers.egaf"}
 
 
 def cmd_import(args) -> int:
@@ -666,7 +682,9 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(func=cmd_import)
 
     s = sub.add_parser("fetch", help="Daten nicht weitergebbarer Quellen selbst herunterladen (nur für db-local)")
-    s.add_argument("what", choices=["levels"], help="levels: Kernniveaus und Übergänge (ENSDF über LiveChart, ~25 min)")
+    s.add_argument("what", choices=["levels", "egaf"],
+                   help="levels: Kernniveaus und Übergänge (ENSDF über LiveChart, ~25 min); "
+                        "egaf: prüft, ob pyEGAF (Prompt-Gammas) installiert ist")
     s.add_argument("--out", default="db-source/levels", help="Zwischenspeicher (Standard: db-source/levels)")
     s.add_argument("--workers", type=int, default=3, help="gleichzeitige Verbindungen (höchstens 3)")
     s.set_defaults(func=cmd_fetch)

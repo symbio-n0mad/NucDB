@@ -170,11 +170,12 @@ BUILD_STEPS = [
     ("levels", "nucdb.importers.levels", "levels"),               # adoptierte Niveaus; ohne Zwischenspeicher übersprungen
     ("endf", "nucdb.importers.endf", "endf-b8.1"),
     ("pgaa", "nucdb.importers.pgaa_xls", "."),
+    ("egaf", "nucdb.importers.egaf", "egaf"),                     # Daten aus pyEGAF, ohne Ordner übersprungen
 ]
 
 
 #: Schritte nur für lokale Datenbanken (Quellen mit redistributable: false)
-LOCAL_ONLY = frozenset({"ddep", "levels", "placement", "pgaa"})
+LOCAL_ONLY = frozenset({"ddep", "egaf", "levels", "placement", "pgaa"})
 
 
 def build_all(root: str | Path, src_root: str | Path, *, data_version: str | None = None,

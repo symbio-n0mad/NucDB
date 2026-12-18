@@ -416,10 +416,24 @@ Felder:
 - `k0`, `k0_unc`
 - `source`
 
-Die bisherige Quelle (PGAA-Excel, Schlüssel `PGAA-XLS`) ist noch nicht zur Weitergabe freigegeben.
-Bis zur Klärung ist diese Datei in der verteilten Datenbank **leer** und nur in lokalen Datenbanken
-befüllt (4.12). Tools müssen mit einer leeren Datei umgehen können. Eine mögliche freie Quelle ist
-IAEA EGAF.
+Seit 1.5 optional (Quelle `EGAF`, mit Niveauschema):
+
+- `primary`: `true` für Primärgammas vom Einfangzustand, `false` für Sekundärgammas
+- `start_level_kev`, `end_level_kev`: Niveaus im Produktkern; `capture_state_kev`: Einfangzustand
+  (Neutronenseparationsenergie)
+- `per_capture`, `per_capture_unc`: Intensität pro Einfang eines thermischen Neutrons (absolut, 1 = 100 %)
+- `sigma_isotopic_b`, `sigma_isotopic_b_unc`: partieller Querschnitt bezogen auf das Isotop statt auf das Element
+- `sigma_capture_b`: gesamter thermischer Einfangquerschnitt des Targets
+- `multipolarity` (unsicher in Klammern), `mixing_ratio`, `conversion_coeff` (gesamt, berechnet)
+
+Quellen: `PGAA-XLS` (Excel-Tabelle, Herkunft nicht belegt) und seit 1.5 `EGAF` (Evaluated Gamma-ray
+Activation File, IAEA/LBNL, über das Python-Paket `pyEGAF`). Für beide ist die Weitergabe nicht geklärt:
+Die Datei ist in der verteilten Datenbank **leer** und nur in lokalen Datenbanken befüllt (4.12). Tools
+müssen mit einer leeren Datei umgehen können.
+
+Gibt es ein Target in mehreren Quellen, liefern `prompt_gammas()` und `find_prompt_gammas()` seit 1.5 nur
+die bevorzugte (`EGAF` vor `PGAA-XLS`, `NucDB.PROMPT_PRIORITY`), mit `all_sources=True` alle. Vor 1.5
+standen beide Listen nebeneinander; mit nur einer Quelle ändert sich nichts.
 
 ### 4.10 `activation_gamma.json` (NAA)
 
@@ -436,7 +450,7 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.
 
 ### 4.12 Lokale Datenbanken und nicht weitergebbare Quellen
 
-- Quellen mit `redistributable: false` (derzeit `DDEP`, `PGAA-XLS` und seit 1.5 `ENSDF-LEVELS`, außerdem `user` im Overlay) dürfen
+- Quellen mit `redistributable: false` (derzeit `DDEP`, `PGAA-XLS` und seit 1.5 `ENSDF-LEVELS` und `EGAF`, außerdem `user` im Overlay) dürfen
   **nie** in die verteilte Datenbank (`src/nucdb/data`, Releases, NucOffice-Verteilung).
 - Für den eigenen Gebrauch gibt es eine **lokale Datenbank** = verteilte Daten + nicht weitergebbare
   Quellen: `nucdb build db-local --src db-source --local`. Der Ordner `db-local/` steht in
@@ -656,7 +670,8 @@ db.find_gammas(609.3, tol_kev=1.5)             # Peak-ID: LineMatch(kind=decay|s
 db.find_gammas(1460.8, 1.0, nuclides=bibliothek)            # nur Kandidaten einer Nuklidbibliothek
 db.find_gammas(1460.8, 1.0, min_half_life_s=3600)           # nur Nuklide mit T½ ≥ 1 h
 db.prompt_gammas(element="Fe")                 # lädt prompt_gamma.json erst hier
-db.find_prompt_gammas(2223.2, tol_kev=1.0)
+db.find_prompt_gammas(2223.2, tol_kev=1.0)    # je Target bevorzugte Quelle (EGAF vor PGAA-XLS), seit 1.5
+db.prompt_gammas(target="Fe-56", all_sources=True)       # alle Quellen nebeneinander (seit 1.5)
 db.activation_gammas(element="Al")             # NAA-Daten (nur lokale Datenbanken, sonst leer)
 db.chain("Rn-222")                             # Kette mit Verzweigungen bis zu stabilen Nukliden
 db.chain("Th-232", min_branching=1e-6, include_unknown=False)   # ohne extrem seltene/unbekannte Zweige
@@ -752,4 +767,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |
 | 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
-| 1.5 (in Arbeit) | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
+| 1.5 (in Arbeit) | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |

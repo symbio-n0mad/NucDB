@@ -156,6 +156,9 @@ Summenpeaks zeigen will (plotSPE), fragt `db.placement_of(linie)` (Spezifikation
 Zuordnungen (`p.ambiguous`) nicht als Niveau anzeigen, sondern höchstens die `candidates` nennen.
 Ebenso optional sind die Kernniveaus `db.levels(name)` und `db.level_gammas(name)` (4.7b, 4.7c), z. B. für ein
 Niveauschema. Ihre `relative_intensity` ist **nicht** pro Zerfall; für Aktivitäten immer `decay_gamma.json` nehmen.
+Prompt-Gammas aus EGAF (lokal) tragen `fields["primary"]`, `start_level_kev`, `end_level_kev` und `per_capture`
+(Spezifikation 4.9). `db.prompt_gammas()` liefert je Target nur noch die bevorzugte Quelle (EGAF vor PGAA-XLS);
+wer beide vergleichen will, gibt `all_sources=True` an.
 
 ### 1.7 Was nicht geht
 

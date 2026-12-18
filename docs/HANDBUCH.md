@@ -60,7 +60,7 @@ nucdb sources --disable AME2020    # abschalten, für alle Tools; wieder an: --e
 nucdb show Co-60 [--unit a]        # Nuklid mit Werten, Molmasse, spez. Aktivität, Zerfällen, Linien
 nucdb element U                    # Atomgewicht (CIAAW), Molmasse, natürliche Isotope
 nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
-nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
+nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank), mit Produkt, σγ, Quelle, „primär“
 nucdb chain Rn-222                 # Zerfallskette
 nucdb chain U-238 --all-paths      # mit seltenen und vermuteten Wegen wie im Editor; --csv für eine Tabelle
 nucdb --db db-local levels Ni-60 --gammas --max-energy 3000   # Kernniveaus und Übergänge (nur lokal)
@@ -306,6 +306,15 @@ stehen Einzelheiten, Kaskadenpartner mit Summenpeak Σ und die Zerfallslinien oh
 öffnet es. Aus der Peak-Suche führt Rechtsklick auf einen Gamma-Treffer → *Linie … keV im Niveauschema* direkt zur
 Linie (bei Eu-152 und 344 keV also nach Gd-152). *Exportieren …* speichert SVG, PNG oder CSV (Niveaus, Übergänge,
 Fütterung). Die Daten stammen aus ENSDF und sind nicht weitergebbar.
+
+**Neutroneneinfang (n,γ):** Mit EGAF (`pip install pyEGAF`, dann `nucdb build db-local --src db-source --local`;
+`nucdb fetch egaf` prüft, ob es installiert ist) zeigt der Tab auch Einfang-Niveauschemata. Eingabe `Fe-56(n,γ)`
+(oder `Fe-56(n,g)`), oder im Kern Fe-57 unter *Zerfall/Einfang* „Fe-56(n,γ) – Neutroneneinfang“ wählen. Oben steht
+der Einfangzustand (Neutronenseparationsenergie, Jπ aus dem Spin des Targets bei s-Wellen-Einfang), von dort laufen
+die Primärgammas; die Intensität ist pro eingefangenem Neutron, der Tooltip nennt zusätzlich σγ. Spin/Parität und T½
+der Niveaus kommen aus ENSDF, sofern geladen. In der Peak-Suche (Liste Prompt-γ) steht bei Primärgammas „primär“,
+*Übergang* und *Kaskade* funktionieren auch für Prompt-Gammas, und Rechtsklick → *Linie … keV im
+Einfang-Niveauschema* springt hin. Gibt es ein Target in EGAF und in der Excel-Liste (PGAA-XLS), gilt EGAF.
 
 ## 5. Plots
 

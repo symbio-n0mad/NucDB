@@ -824,7 +824,23 @@ class NucDB:
     # ------------------------------------------------------------------------------------
     # Prompt-Gammas (getrennt!)
     # ------------------------------------------------------------------------------------
-    def _prompt(self) -> tuple[list[float], list[PromptGamma]]:
+    #: Gibt es ein Target in mehreren Quellen, gilt die erste dieser Liste (Spezifikation 4.9, seit 1.5)
+    PROMPT_PRIORITY = ("EGAF", "PGAA-XLS")
+
+    def _prompt(self, all_sources: bool = False) -> tuple[list[float], list[PromptGamma]]:
+        if not all_sources:
+            if "prompt_preferred" not in self._cache:
+                _e, every = self._prompt(True)
+                rank = {s: i for i, s in enumerate(self.PROMPT_PRIORITY)}
+                best: dict[str, tuple] = {}
+                for x in every:
+                    if not x.user:
+                        r = (rank.get(x.source, len(rank)), x.source)
+                        if x.target not in best or r < best[x.target]:
+                            best[x.target] = r
+                keep = [x for x in every if x.user or (rank.get(x.source, len(rank)), x.source) == best[x.target]]
+                self._cache["prompt_preferred"] = ([x.energy_kev for x in keep], keep)
+            return self._cache["prompt_preferred"]
         if "prompt" not in self._cache:
             lines = []
             for rec, user in self._raw("prompt_gamma"):
@@ -844,15 +860,19 @@ class NucDB:
             self._cache["prompt"] = ([x.energy_kev for x in lines], lines)
         return self._cache["prompt"]
 
-    def prompt_gammas(self, *, element: str | None = None, target: str | None = None) -> list[PromptGamma]:
-        """Prompt-Gammas (n,γ), optional nach Element oder Target-Nuklid gefiltert."""
-        _e, lines = self._prompt()
+    def prompt_gammas(self, *, element: str | None = None, target: str | None = None,
+                      all_sources: bool = False) -> list[PromptGamma]:
+        """Prompt-Gammas (n,γ), optional nach Element oder Target-Nuklid gefiltert.
+
+        Je Target nur die bevorzugte Quelle (EGAF vor PGAA-XLS, :attr:`PROMPT_PRIORITY`); ``all_sources=True``: alle."""
+        _e, lines = self._prompt(all_sources)
         sym = None if element is None else _elements.symbol(_elements.z_of(element))
         tgt = None if target is None else names.normalize(target)
         return [x for x in lines if (sym is None or x.element == sym) and (tgt is None or x.target == tgt)]
 
-    def find_prompt_gammas(self, energy_kev: float, tol_kev: float = 1.0) -> list[LineMatch]:
-        energies, lines = self._prompt()
+    def find_prompt_gammas(self, energy_kev: float, tol_kev: float = 1.0, *,
+                           all_sources: bool = False) -> list[LineMatch]:
+        energies, lines = self._prompt(all_sources)
         lo = bisect.bisect_left(energies, energy_kev - tol_kev)
         hi = bisect.bisect_right(energies, energy_kev + tol_kev)
         out = [LineMatch("prompt", x.energy_kev, energy_kev - x.energy_kev, x) for x in lines[lo:hi]]

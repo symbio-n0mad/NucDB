@@ -34,7 +34,8 @@ die Pfeiltasten folgen den Zerfallswegen. Cluster-Emission, Spaltung und 2β ste
 zerfallendes Nuklid (z. B. Co-60) erscheint das Zerfallsschema: Mutter links oben, β-, EC- und α-Zweige, Intensitäten pro
 Zerfall. Filter für Energie, Intensität, Spin/Parität, Multipolarität und T½ lassen sich als Voreinstellung speichern.
 Klick hebt Wege hervor, Rechtsklick filtert auf ein Niveau oder auf Kaskaden durch eine Linie. Aus der Peak-Suche springt
-<i>Linie … im Niveauschema</i> (Rechtsklick auf einen Treffer) direkt zur Linie.</p>
+<i>Linie … im Niveauschema</i> (Rechtsklick auf einen Treffer) direkt zur Linie. Mit EGAF (lokal) zeigt
+<code>Fe-56(n,γ)</code> das Einfang-Niveauschema: Primärgammas vom Einfangzustand, Intensität pro eingefangenem Neutron.</p>
 <h3>Vergleichen und darstellen</h3>
 <p>Der Tab <b>Plots</b> trägt beliebige Größen gegeneinander auf. Ein Klick auf einen Punkt zeigt die Daten des
 Nuklids.</p>

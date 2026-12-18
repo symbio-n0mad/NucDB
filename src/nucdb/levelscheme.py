@@ -110,11 +110,17 @@ class Scheme:
     hidden_levels: int = 0              # durch max_levels weggelassen
     total_levels: int = 0
     total_transitions: int = 0
+    capture: bool = False               # Einfangansicht: parent = "Fe-56(n,γ)", parent_level = Einfangzustand
 
     @property
     def same_nucleus(self) -> bool:
         """Mutter liegt im selben Kern (Isomerieübergang, z. B. Tc-99m → Tc-99)."""
-        return self.parent is not None and nucleus_of(self.parent) == self.nucleus
+        return self.parent is not None and not self.capture and nucleus_of(self.parent) == self.nucleus
+
+    @property
+    def target(self) -> str | None:
+        """Target der Einfangansicht (``Fe-56``)."""
+        return capture_target(self.parent) if self.capture else None
 
     def transition_at(self, energy_kev: float, tol_kev: float = 1.0) -> Transition | None:
         near = [(abs(t.energy_kev - energy_kev), i) for i, t in enumerate(self.transitions)
@@ -141,6 +147,28 @@ class Scheme:
                         "" if f.energy_kev is None else f.energy_kev,
                         "" if f.intensity is None else 100 * f.intensity, "", "", "", "", ""])
         return out
+
+
+CAPTURE_SUFFIX = "(n,γ)"
+#: Index des Einfangzustands (gehört zu keinem Niveau in levels.json)
+CAPTURE_INDEX = -1
+
+
+def capture_name(target: str) -> str:
+    return f"{names.normalize(target)}{CAPTURE_SUFFIX}"
+
+
+def capture_target(text: str | None) -> str | None:
+    """``"Fe-56(n,γ)"``, ``"Fe-56(n,g)"`` oder ``"fe56 (n,gamma)"`` → ``"Fe-56"``; sonst ``None``."""
+    if not text:
+        return None
+    m = re.match(r"^\s*(.+?)\s*\(\s*n\s*,\s*(?:γ|g|gamma)\s*\)\s*$", text, re.IGNORECASE)
+    if not m:
+        return None
+    try:
+        return names.normalize(m.group(1))
+    except names.NuclideNameError:
+        return None
 
 
 def nucleus_of(name: str) -> str:
@@ -177,6 +205,26 @@ def daughters(db: NucDB, parent: str) -> list[str]:
         if p.daughter and p.placed:
             count[p.daughter] = count.get(p.daughter, 0) + 1
     return sorted(count, key=lambda d: (-count[d], names.sort_key(d)))
+
+
+def _capture_index(db: NucDB) -> dict[str, list[str]]:
+    key = "levelscheme_captures"
+    if key not in db._cache:
+        idx: dict[str, set[str]] = {}
+        for x in db.prompt_gammas():
+            if x.product and x.fields.get("start_level_kev") is not None:
+                idx.setdefault(x.product, set()).add(x.target)
+        db._cache[key] = {k: sorted(v, key=names.sort_key) for k, v in idx.items()}
+    return db._cache[key]
+
+
+def captures(db: NucDB, nucleus: str) -> list[str]:
+    """Einfangreaktionen mit Niveauschema, die in diesem Kern enden: ``["Fe-56(n,γ)"]`` für Fe-57."""
+    return [capture_name(t) for t in _capture_index(db).get(nucleus_of(nucleus), ())]
+
+
+def has_capture_data(db: NucDB) -> bool:
+    return bool(_capture_index(db))
 
 
 def default_view(db: NucDB, name: str, energy_kev: float | None = None) -> tuple[str, str | None]:
@@ -218,6 +266,8 @@ def build(db: NucDB, nucleus: str, parent: str | None = None, flt: SchemeFilter 
     """Niveaus und Übergänge eines Kerns, mit Mutter als Zerfallsansicht; Filter siehe :class:`SchemeFilter`."""
     flt = flt or SchemeFilter()
     nucleus = nucleus_of(nucleus)
+    if capture_target(parent):
+        return _build_capture(db, nucleus, capture_target(parent), flt)
     parent = names.normalize(parent) if parent else None
     all_levels = db.levels(nucleus)
     by_index = {x.index: x for x in all_levels}
@@ -316,11 +366,17 @@ def build(db: NucDB, nucleus: str, parent: str | None = None, flt: SchemeFilter 
             populated.add(sc.parent_level.index)
         sc.feedings = [f for f in sc.feedings if f.intensity is None or f.intensity > 0]
 
-    # --- Niveaus filtern ----------------------------------------------------------------------------
-    wanted_jp = _jp_tokens(flt.jp)
     keep_always = {x.index for x in all_levels if x.energy_kev == 0 and not x.energy_shift}
     if sc.same_nucleus and sc.parent_level is not None:
         keep_always.add(sc.parent_level.index)
+    return _finish(sc, all_levels, trans, populated, placed_keys, keep_always, flt, bool(parent))
+
+
+def _finish(sc: Scheme, all_levels: list, trans: dict, populated: set, placed_keys: set, keep_always: set,
+            flt: SchemeFilter, parent: bool) -> Scheme:
+    """Filter auf Niveaus und Übergänge anwenden (Zerfalls-, Kern- und Einfangansicht)."""
+    # --- Niveaus filtern ----------------------------------------------------------------------------
+    wanted_jp = _jp_tokens(flt.jp)
 
     def level_ok(x: Level) -> bool:
         if x.index in keep_always:
@@ -370,6 +426,70 @@ def build(db: NucDB, nucleus: str, parent: str | None = None, flt: SchemeFilter 
     sc.transitions = sorted(ts, key=lambda t: (-t.start.energy_kev, -t.energy_kev))
     sc.feedings = [f for f in sc.feedings if f.level.index in ids]
     return sc
+
+
+def _capture_jp(db: NucDB, target: str) -> str | None:
+    """Spin/Parität des Einfangzustands für s-Wellen-Einfang: I ± 1/2 mit der Parität des Targets."""
+    gs = next((x for x in db.levels(target) if x.energy_kev == 0 and not x.energy_shift), None)
+    jp = (gs.jp if gs else None) or ""
+    m = re.fullmatch(r"\(?(\d+)(/2)?([+-])\)?", jp.replace(" ", ""))
+    if not m:
+        return None
+    two_i = int(m.group(1)) * (1 if m.group(2) else 2)
+    js = sorted({two_i + 1, two_i - 1} - {-1})
+    text = ", ".join((f"{j // 2}" if j % 2 == 0 else f"{j}/2") + m.group(3) for j in js)
+    return text
+
+
+def _build_capture(db: NucDB, nucleus: str, target: str, flt: SchemeFilter) -> Scheme:
+    """Einfangansicht: Primärgammas vom Einfangzustand, Sekundärgammas zwischen den Niveaus (EGAF), Intensität pro Einfang."""
+    from .models import Level
+    lines = [x for x in db.prompt_gammas(target=target) if x.product == nucleus]
+    placed = [x for x in lines if x.fields.get("start_level_kev") is not None and x.fields.get("end_level_kev") is not None]
+    sc = Scheme(nucleus=nucleus, parent=capture_name(target), capture=True,
+                unplaced=[x for x in lines if x not in placed])
+    if not placed:
+        return sc
+    sn = next((x.fields.get("capture_state_kev") for x in placed if x.fields.get("capture_state_kev")), None)
+    sn = sn or max(x.fields["start_level_kev"] for x in placed if x.fields.get("primary"))
+    sc.q_value_kev = sn
+    capture = Level(nuclide=nucleus, index=CAPTURE_INDEX, energy_kev=float(sn), source=placed[0].source,
+                    jp=_capture_jp(db, target), fields={"capture": True, "target": target})
+    sc.parent_level = capture
+    adopted = db.levels(nucleus)
+    by_e: dict[float, Level] = {}
+    synthetic = 0
+
+    def level_at(e: float) -> Level:
+        nonlocal synthetic
+        if abs(e - sn) <= 1e-3:
+            return capture
+        key = round(e, 3)
+        if key not in by_e:
+            lv = db.level(nucleus, e, tol_kev=_tol(e)) if adopted else None
+            if lv is None or any(v.index == lv.index for v in by_e.values()):
+                synthetic += 1
+                lv = Level(nuclide=nucleus, index=-1 - synthetic, energy_kev=e, source=placed[0].source)
+            by_e[key] = lv
+        return by_e[key]
+    trans: dict[tuple[int, int, float], Transition] = {}
+    gam_by_pair: dict[tuple[int, int], list] = {}
+    for g in db.level_gammas(nucleus):
+        gam_by_pair.setdefault((g.start_index, g.end_index), []).append(g)
+    for x in placed:
+        s, e = level_at(x.fields["start_level_kev"]), level_at(x.fields["end_level_kev"])
+        if s.index == e.index:
+            continue
+        cands = [g for g in gam_by_pair.get((s.index, e.index), ()) if abs(g.energy_kev - x.energy_kev) <= GAMMA_MATCH_KEV]
+        g = min(cands, key=lambda g: abs(g.energy_kev - x.energy_kev)) if cands else None
+        trans[(s.index, e.index, x.energy_kev)] = Transition(s, e, x.energy_kev, gamma=g, line=x,
+                                                             intensity=x.fields.get("per_capture"),
+                                                             relative_intensity=g.relative_intensity if g else None)
+    all_levels = sorted({id(v): v for v in [capture, *by_e.values()]}.values(), key=lambda v: (v.energy_kev, v.index))
+    sc.total_levels, sc.total_transitions = len(all_levels), len(trans)
+    populated = {v.index for v in all_levels}
+    keep = {v.index for v in all_levels if v.energy_kev == 0} | {CAPTURE_INDEX}
+    return _finish(sc, all_levels, trans, populated, set(trans), keep, flt, True)
 
 
 def _with_levels(preferred: list, every: list) -> list:

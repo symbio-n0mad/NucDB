@@ -23,6 +23,13 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   Export SVG, PNG, CSV. Sprung aus der Peak-Suche hebt die Linie hervor. Datenteil `nucdb.levelscheme` (Standardbibliothek).
 - Peak-Suche: Spalten „Übergang“ und „Kaskade“ (mit Summenpeaks), einzeln einschaltbar, anfangs aus, werden gemerkt.
 - `nucdb validate` prüft die neue Datei.
+- **Prompt-Gammas aus EGAF** (nur lokal): `build --local` liest die Daten des Python-Pakets `pyEGAF` (37 777 Linien für
+  245 Targets, 8 172 primär) nach `prompt_gamma.json`, Quelle `EGAF`, mit Start-/Endniveau, Einfangzustand und
+  Intensität pro Einfang. EGAF gilt vor der Excel-Liste (PGAA-XLS); `prompt_gammas(all_sources=True)` zeigt beide.
+  Linienvergleich: 31 615 der 31 616 Excel-Linien finden sich in EGAF, Median des σγ-Verhältnisses 1,000.
+  `nucdb fetch egaf` prüft die Installation, `nucdb find --prompt` nennt Produkt, σγ, Quelle und „primär“.
+- **Einfang-Niveauschema** im Tab „Niveauschema“: `Fe-56(n,γ)` zeigt Primärgammas vom Einfangzustand; die Peak-Suche
+  kennzeichnet Primärgammas und zeigt Übergang und Kaskade auch für Prompt-Gammas.
 
 - **Editor mit Menüleiste:** Datei, Bearbeiten, Nachschlagen, Ansicht und Hilfe ersetzen die Knöpfe der Werkzeugleiste
   und unter den Tabellen; nur „Externe Nuklidkarte“ bleibt als Knopf. Dazu Rechtsklick-Menüs in allen Tabellen,

@@ -47,6 +47,7 @@ NO_DATA_TEXT = ("<h3>Keine Niveaudaten</h3><p>Kernniveaus und die Zuordnung der 
                 "<p>Holen und einbauen (einmalig, etwa 25 Minuten):</p>"
                 "<pre>nucdb fetch levels --out db-source/levels\n"
                 "nucdb build db-local --src db-source --local</pre>"
+                "<p>Für Einfang-Niveauschemata (n,γ) zusätzlich <code>pip install pyEGAF</code> vor dem Bau.</p>"
                 "<p>Dann den Editor mit <code>nucdb --db db-local editor</code> starten.</p>")
 
 
@@ -197,7 +198,7 @@ class LevelSchemeTab(QWidget):
         row = QHBoxLayout()
         row.addWidget(QLabel("Kern oder Nuklid:"))
         self.name_edit = QLineEdit()
-        self.name_edit.setPlaceholderText("z. B. Ni-60, Co-60 (zeigt den Zerfall), Ba-137m")
+        self.name_edit.setPlaceholderText("z. B. Ni-60, Co-60 (Zerfall), Fe-56(n,γ) (Einfang)")
         self.name_edit.setClearButtonEnabled(True)
         self.name_edit.setMaximumWidth(260)
         self.name_edit.returnPressed.connect(lambda: self.show_for(self.name_edit.text()))
@@ -206,10 +207,11 @@ class LevelSchemeTab(QWidget):
         b.clicked.connect(lambda: self.show_for(self.name_edit.text()))
         row.addWidget(b)
         row.addSpacing(12)
-        row.addWidget(QLabel("Zerfall von:"))
+        row.addWidget(QLabel("Zerfall/Einfang:"))
         self.parent_combo = QComboBox()
         self.parent_combo.setMinimumWidth(160)
-        self.parent_combo.setToolTip("Mutternuklid: Intensitäten pro Zerfall und Fütterung (β, EC, α) einblenden")
+        self.parent_combo.setToolTip("Mutternuklid: Intensitäten pro Zerfall und Fütterung (β, EC, α) einblenden; "
+                                     "„(n,γ)“: Neutroneneinfang mit Primärgammas vom Einfangzustand (EGAF)")
         self.parent_combo.activated.connect(lambda _i: self.show_scheme(self.nucleus, self.parent_combo.currentData()))
         row.addWidget(self.parent_combo)
         row.addSpacing(12)
@@ -464,14 +466,30 @@ class LevelSchemeTab(QWidget):
             self.render()
 
     def has_data(self) -> bool:
-        return self.db.has_levels()
+        return self.db.has_levels() or levelscheme.has_capture_data(self.db)
 
-    def show_for(self, name: str, energy_kev: float | None = None) -> bool:
+    def show_for(self, name: str, energy_kev: float | None = None, *, capture: bool = False) -> bool:
         """Nuklid: zerfällt es mit zugeordneten Linien, sein Zerfallsschema, sonst sein Kern. ``energy_kev`` hebt
-        die Linie hervor (Sprung aus der Peak-Suche)."""
+        die Linie hervor (Sprung aus der Peak-Suche). ``capture=True`` oder ``"Fe-56(n,γ)"``: Einfang am Target."""
         name = (name or "").strip()
         if not name:
             return False
+        target = levelscheme.capture_target(name) or (name if capture else None)
+        if target:
+            if not self.has_data():
+                self.stack.setCurrentWidget(self.no_data)
+                return False
+            try:
+                target = names.normalize(target)
+            except names.NuclideNameError as e:
+                self.message.emit(str(e), 4000)
+                return False
+            prods = {x.product for x in self.db.prompt_gammas(target=target)
+                     if x.product and x.fields.get("start_level_kev") is not None}
+            if not prods:
+                self.message.emit(f"Kein Einfang-Niveauschema für {target} (nur mit EGAF)", 4000)
+                return False
+            return self.show_scheme(sorted(prods)[0], levelscheme.capture_name(target), highlight_kev=energy_kev)
         try:
             canon = names.normalize(name)
         except names.NuclideNameError as e:
@@ -544,6 +562,7 @@ class LevelSchemeTab(QWidget):
                 QApplication.restoreOverrideCursor()
                 self.message.emit("", 0)
         self.level_by_index = {x.index: x for x in self.db.levels(self.nucleus)}
+        self.level_by_index.update({x.index: x for x in self.data.levels})
         if self.selected and self.selected[0] == "transition":
             old = self.selected[1]
             same = [t for t in self.data.transitions if t.start.index == old.start.index and t.end.index == old.end.index
@@ -564,10 +583,15 @@ class LevelSchemeTab(QWidget):
         self.parent_combo.clear()
         self.parent_combo.addItem("— (nur Kern)", None)
         ps = levelscheme.parents(self.db, self.nucleus)
-        if self.parent_name and self.parent_name not in ps:
+        if self.parent_name and self.parent_name not in ps and not levelscheme.capture_target(self.parent_name):
             ps = [self.parent_name] + ps
         for p in ps:
             self.parent_combo.addItem(p, p)
+        caps = levelscheme.captures(self.db, self.nucleus)
+        if self.parent_name and levelscheme.capture_target(self.parent_name) and self.parent_name not in caps:
+            caps = [self.parent_name] + caps
+        for c in caps:
+            self.parent_combo.addItem(f"{c} – Neutroneneinfang", c)
         self.parent_combo.setCurrentIndex(max(0, self.parent_combo.findData(self.parent_name)))
         self.parent_combo.blockSignals(False)
         self.populated.setEnabled(self.parent_name is not None)
@@ -591,7 +615,7 @@ class LevelSchemeTab(QWidget):
         dark = is_dark(self)
         self._col, self._dark = col, dark
         emax = max(x.energy_kev for x in sc.levels)
-        q = sc.q_value_kev if sc.parent and not sc.same_nucleus else None
+        q = sc.q_value_kev if sc.parent and not sc.same_nucleus and not sc.capture else None
         self._q_to_scale = q is not None and q <= Q_TO_SCALE * max(emax, 1.0)
         top = max(emax, q if self._q_to_scale else 0) or 1.0
         height = min(2600.0, max(360.0, 24.0 * len(sc.levels)))
@@ -607,7 +631,7 @@ class LevelSchemeTab(QWidget):
         order = sorted(sc.levels, key=lambda x: -x.energy_kev)          # oben zuerst (kleines y)
         wanted = [self._y(x.energy_kev) for x in order]
         ys = levelscheme.spread(wanted, LABEL_GAP)
-        parent_state = sc.parent_level.index if sc.same_nucleus and sc.parent_level else None
+        parent_state = sc.parent_level.index if (sc.same_nucleus or sc.capture) and sc.parent_level else None
         for x, y_label in zip(order, ys):
             y = self._y(x.energy_kev)
             path = QPainterPath(QPointF(0, y))
@@ -626,6 +650,8 @@ class LevelSchemeTab(QWidget):
                      (x.jp or "", 74, False), (short_hl(x), 134, False)]
             if x.state and (x.energy_kev or x.state == sc.nucleus):
                 parts.append((x.state, 220, True))
+            if x.fields.get("capture"):
+                parts.append(("Einfangzustand", 220, True))
             for text, dx, right in parts:
                 if not text:
                     continue
@@ -678,7 +704,7 @@ class LevelSchemeTab(QWidget):
                 lab.setPos(x - r.height() / 2, y1 - 3)
             self.scene.addItem(item)
             self.arrow_items.append((t, item))
-        if sc.parent and not sc.same_nucleus:
+        if sc.parent and not sc.same_nucleus and not sc.capture:
             self._draw_parent(sc, col, small)
         title = self.scene.addSimpleText(self._title())
         f = QFont(font)
@@ -691,6 +717,8 @@ class LevelSchemeTab(QWidget):
 
     def _title(self) -> str:
         sc = self.data
+        if sc.capture:
+            return f"{sc.target}(n,γ){sc.nucleus}: Einfang thermischer Neutronen"
         if sc.parent and not sc.same_nucleus:
             return f"{sc.parent} → {sc.nucleus}"
         if sc.parent:
@@ -827,6 +855,9 @@ class LevelSchemeTab(QWidget):
             item.setPen(pen)
 
     def _level_tip(self, x) -> str:
+        if x.fields.get("capture"):
+            return (f"Einfangzustand {x.energy_kev:g} keV (Neutronenseparationsenergie)\n"
+                    f"{x.fields.get('target')} + n, s-Wellen-Einfang: Jπ = {x.jp or '?'}")
         rows = [f"Niveau {x.energy_text} keV" + (f" ± {x.energy_kev_unc:g}" if x.energy_kev_unc else "")]
         if x.jp:
             rows.append(f"Jπ = {x.jp}")
@@ -844,7 +875,11 @@ class LevelSchemeTab(QWidget):
     def _transition_tip(self, t: Transition) -> str:
         rows = [f"γ {t.energy_kev:g} keV" + (f" ± {t.gamma.energy_kev_unc:g}" if t.gamma and t.gamma.energy_kev_unc else ""),
                 f"{t.start.energy_text} → {t.end.energy_text} keV"]
-        if t.intensity is not None:
+        if t.intensity is not None and self.data and self.data.capture:
+            sig = t.line.sigma_partial_b
+            rows.append(f"{fmt_pct(t.intensity)} pro Einfang" + (f", σγ = {sig:.4g} b (elementar)" if sig else "")
+                        + f" ({t.line.source}" + (", primär)" if t.line.fields.get("primary") else ")"))
+        elif t.intensity is not None:
             rows.append(f"{fmt_pct(t.intensity)} pro Zerfall ({t.line.source}, {t.line.energy_kev:g} keV)")
         if t.relative_intensity is not None:
             rows.append(f"relativ {t.relative_intensity:g} (stärkster aus dem Niveau = 100)")
@@ -888,13 +923,21 @@ class LevelSchemeTab(QWidget):
             parts.append(f"<p>{len(sc.levels)} von {sc.total_levels} Niveaus, {len(sc.transitions)} Übergänge."
                          " Klick auf ein Niveau oder einen Pfeil hebt Wege hervor, Rechtsklick filtert.</p>")
         if sc.unplaced:
-            top = sorted(sc.unplaced, key=lambda x: -(x.intensity or 0))[:8]
+            top = sorted(sc.unplaced, key=lambda x: -(getattr(x, "intensity", None) or x.fields.get("per_capture")
+                                                       or getattr(x, "sigma_partial_b", None) or 0))[:8]
             parts.append("<p><b>Linien ohne Niveau</b> (nicht oder mehrdeutig zugeordnet):<br>" + "<br>".join(
-                f"{x.energy_kev:g} keV {fmt_pct(x.intensity)} ({x.source})" for x in top)
+                f"{x.energy_kev:g} keV {self._line_strength(x)} ({x.source})" for x in top)
                 + (f"<br>… und {len(sc.unplaced) - len(top)} weitere" if len(sc.unplaced) > len(top) else "") + "</p>")
         link = "#8ab4f8" if is_dark(self) else "#1a5fb4"
         self.info.document().setDefaultStyleSheet(f"a {{ color: {link}; }}")
         self.info.setHtml("".join(parts))
+
+    @staticmethod
+    def _line_strength(x) -> str:
+        if getattr(x, "intensity", None) is not None:
+            return fmt_pct(x.intensity)
+        sig = getattr(x, "sigma_partial_b", None)
+        return f"σγ {sig:.3g} b" if sig else ""
 
     def _t_line(self, t: Transition) -> str:
         i = fmt_pct(t.intensity) if t.intensity is not None else (
@@ -915,7 +958,11 @@ class LevelSchemeTab(QWidget):
             bits.append(f"{sc.hidden_levels} höhere Niveaus ausgeblendet (max. Niveaus oder Energie „bis“ ändern).")
         if self.db.disabled_sources:
             bits.append("Abgeschaltete Quellen: " + ", ".join(self.db.disabled_sources))
-        bits.append("Quelle: ENSDF über die IAEA LiveChart (nur lokal). Gestrichelt: im Zerfall nicht beobachtet.")
+        if sc is not None and sc.capture:
+            bits.append("Quelle: EGAF (Budapester Reaktor, IAEA/LBNL; nur lokal), Spin/Parität und T½ aus ENSDF. "
+                        "Intensität pro Einfang eines thermischen Neutrons.")
+        else:
+            bits.append("Quelle: ENSDF über die IAEA LiveChart (nur lokal). Gestrichelt: im Zerfall nicht beobachtet.")
         self.note.setText(" ".join(bits))
 
     def context_menu(self, item: QGraphicsItem | None, pos) -> None:

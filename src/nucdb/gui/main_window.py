@@ -190,12 +190,15 @@ class MainWindow(QMainWindow):
         return self.current
 
     def _nuclide_context(self, name: str, pos) -> None:
-        line = None
+        line, capture = None, False
         if self.tabs.currentWidget() is self.peak_tab:
             h = self.peak_tab.current_hit()
-            if h is not None and getattr(h.line, "kind", None) == "gamma" and h.nuclide == name:
+            if h is not None and h.nuclide == name and getattr(h.line, "kind", None) == "gamma":
                 line = h.line.energy_kev
-        menu = self.act.nuclide_menu(name, line_kev=line)
+            elif h is not None and h.nuclide == name and h.list_key == "prompt" and \
+                    h.line.fields.get("start_level_kev") is not None:
+                line, capture = h.line.energy_kev, True
+        menu = self.act.nuclide_menu(name, line_kev=line, capture=capture)
         menu.exec(pos)
         menu.deleteLater()
 
@@ -383,12 +386,13 @@ class MainWindow(QMainWindow):
         self.levels_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
         return self.levels_tab
 
-    def show_level_scheme(self, name: str | None, energy_kev: float | None = None) -> None:
-        """Zerfallsschema des Nuklids (sonst Niveaus seines Kerns), optional mit hervorgehobener Linie."""
+    def show_level_scheme(self, name: str | None, energy_kev: float | None = None, capture: bool = False) -> None:
+        """Zerfallsschema des Nuklids (sonst Niveaus seines Kerns), optional mit hervorgehobener Linie;
+        ``capture=True``: Einfang-Niveauschema mit dem Nuklid als Target."""
         if not name:
             return
         self.tabs.setCurrentWidget(self.levels_tab)
-        self.levels_tab.show_for(name, energy_kev)
+        self.levels_tab.show_for(name, energy_kev, capture=capture)
 
     def show_levels_tab(self) -> None:
         self.tabs.setCurrentWidget(self.levels_tab)

@@ -669,10 +669,23 @@ Zerfall. Ein Kern steht unter dem Namen seines Grundzustands: Das Niveau von Ba-
 <li><code>k0</code>, <code>k0_unc</code></li>
 <li><code>source</code></li>
 </ul>
-<p>Die bisherige Quelle (PGAA-Excel, Schlüssel <code>PGAA-XLS</code>) ist noch nicht zur Weitergabe freigegeben.
-Bis zur Klärung ist diese Datei in der verteilten Datenbank <strong>leer</strong> und nur in lokalen Datenbanken
-befüllt (4.12). Tools müssen mit einer leeren Datei umgehen können. Eine mögliche freie Quelle ist
-IAEA EGAF.</p>
+<p>Seit 1.5 optional (Quelle <code>EGAF</code>, mit Niveauschema):</p>
+<ul>
+<li><code>primary</code>: <code>true</code> für Primärgammas vom Einfangzustand, <code>false</code> für Sekundärgammas</li>
+<li><code>start_level_kev</code>, <code>end_level_kev</code>: Niveaus im Produktkern; <code>capture_state_kev</code>: Einfangzustand
+  (Neutronenseparationsenergie)</li>
+<li><code>per_capture</code>, <code>per_capture_unc</code>: Intensität pro Einfang eines thermischen Neutrons (absolut, 1 = 100 %)</li>
+<li><code>sigma_isotopic_b</code>, <code>sigma_isotopic_b_unc</code>: partieller Querschnitt bezogen auf das Isotop statt auf das Element</li>
+<li><code>sigma_capture_b</code>: gesamter thermischer Einfangquerschnitt des Targets</li>
+<li><code>multipolarity</code> (unsicher in Klammern), <code>mixing_ratio</code>, <code>conversion_coeff</code> (gesamt, berechnet)</li>
+</ul>
+<p>Quellen: <code>PGAA-XLS</code> (Excel-Tabelle, Herkunft nicht belegt) und seit 1.5 <code>EGAF</code> (Evaluated Gamma-ray
+Activation File, IAEA/LBNL, über das Python-Paket <code>pyEGAF</code>). Für beide ist die Weitergabe nicht geklärt:
+Die Datei ist in der verteilten Datenbank <strong>leer</strong> und nur in lokalen Datenbanken befüllt (4.12). Tools
+müssen mit einer leeren Datei umgehen können.</p>
+<p>Gibt es ein Target in mehreren Quellen, liefern <code>prompt_gammas()</code> und <code>find_prompt_gammas()</code> seit 1.5 nur
+die bevorzugte (<code>EGAF</code> vor <code>PGAA-XLS</code>, <code>NucDB.PROMPT_PRIORITY</code>), mit <code>all_sources=True</code> alle. Vor 1.5
+standen beide Listen nebeneinander; mit nur einer Quelle ändert sich nichts.</p>
 <h3 id="410-activation_gammajson-naa">4.10 <code>activation_gamma.json</code> (NAA)</h3>
 <p>Zerfallslinien von Aktivierungsprodukten, aber mit Werten <strong>pro Target</strong> statt pro Zerfall:
 <code>target</code> (z. B. <code>Al-27</code>), <code>product</code> (<code>Al-28</code>), <code>element</code>, <code>energy_kev</code> (+ <code>_unc</code>), <code>sigma_partial_b</code>
@@ -684,7 +697,7 @@ pro Zerfall stehen weiterhin in <code>decay_gamma.json</code>. Python: <code>db.
 Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.</p>
 <h3 id="412-lokale-datenbanken-und-nicht-weitergebbare-quellen">4.12 Lokale Datenbanken und nicht weitergebbare Quellen</h3>
 <ul>
-<li>Quellen mit <code>redistributable: false</code> (derzeit <code>DDEP</code>, <code>PGAA-XLS</code> und seit 1.5 <code>ENSDF-LEVELS</code>, außerdem <code>user</code> im Overlay) dürfen
+<li>Quellen mit <code>redistributable: false</code> (derzeit <code>DDEP</code>, <code>PGAA-XLS</code> und seit 1.5 <code>ENSDF-LEVELS</code> und <code>EGAF</code>, außerdem <code>user</code> im Overlay) dürfen
   <strong>nie</strong> in die verteilte Datenbank (<code>src/nucdb/data</code>, Releases, NucOffice-Verteilung).</li>
 <li>Für den eigenen Gebrauch gibt es eine <strong>lokale Datenbank</strong> = verteilte Daten + nicht weitergebbare
   Quellen: <code>nucdb build db-local --src db-source --local</code>. Der Ordner <code>db-local/</code> steht in
@@ -970,7 +983,8 @@ db.find_gammas(609.3, tol_kev=1.5)             # Peak-ID: LineMatch(kind=decay|s
 db.find_gammas(1460.8, 1.0, nuclides=bibliothek)            # nur Kandidaten einer Nuklidbibliothek
 db.find_gammas(1460.8, 1.0, min_half_life_s=3600)           # nur Nuklide mit T½ ≥ 1 h
 db.prompt_gammas(element=&quot;Fe&quot;)                 # lädt prompt_gamma.json erst hier
-db.find_prompt_gammas(2223.2, tol_kev=1.0)
+db.find_prompt_gammas(2223.2, tol_kev=1.0)    # je Target bevorzugte Quelle (EGAF vor PGAA-XLS), seit 1.5
+db.prompt_gammas(target=&quot;Fe-56&quot;, all_sources=True)       # alle Quellen nebeneinander (seit 1.5)
 db.activation_gammas(element=&quot;Al&quot;)             # NAA-Daten (nur lokale Datenbanken, sonst leer)
 db.chain(&quot;Rn-222&quot;)                             # Kette mit Verzweigungen bis zu stabilen Nukliden
 db.chain(&quot;Th-232&quot;, min_branching=1e-6, include_unknown=False)   # ohne extrem seltene/unbekannte Zweige
@@ -1126,7 +1140,7 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <tr>
 <td>1.5 (in Arbeit)</td>
 <td>2026-12-18</td>
-<td>Niveaus: neue Dateien <code>decay_placement.json</code> (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), <code>levels.json</code> (4.7b) und <code>level_gammas.json</code> (4.7c, adoptierte Niveaus und Übergänge); Quelle <code>ENSDF-LEVELS</code>, vorerst nur lokal (4.12). API <code>db.placement_of()</code>, <code>db.placements()</code>, <code>db.has_placements()</code>, <code>db.levels()</code>, <code>db.level()</code>, <code>db.level_gammas()</code>, <code>db.has_levels()</code>, Klassen <code>Placement</code>, <code>Level</code>, <code>LevelGamma</code>. Vorhandene Dateien unverändert, voll kompatibel zu 1.4</td>
+<td>Niveaus: neue Dateien <code>decay_placement.json</code> (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), <code>levels.json</code> (4.7b) und <code>level_gammas.json</code> (4.7c, adoptierte Niveaus und Übergänge); Quelle <code>ENSDF-LEVELS</code>, vorerst nur lokal (4.12). API <code>db.placement_of()</code>, <code>db.placements()</code>, <code>db.has_placements()</code>, <code>db.levels()</code>, <code>db.level()</code>, <code>db.level_gammas()</code>, <code>db.has_levels()</code>, Klassen <code>Placement</code>, <code>Level</code>, <code>LevelGamma</code>. Prompt-Gammas (4.9): Quelle <code>EGAF</code> mit optionalen Feldern <code>primary</code>, <code>start_level_kev</code>, <code>end_level_kev</code>, <code>capture_state_kev</code>, <code>per_capture</code> u. a., Vorrang EGAF vor PGAA-XLS je Target, <code>all_sources=True</code> in <code>prompt_gammas()</code>/<code>find_prompt_gammas()</code>. Vorhandene Dateien unverändert, voll kompatibel zu 1.4</td>
 </tr>
 </tbody>
 </table><footer>Erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code>.</footer></main>

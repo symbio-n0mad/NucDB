@@ -70,6 +70,8 @@ def hit_kind_text(h: Hit) -> str:
     t = KIND_TEXT.get(h.kind, h.kind)
     if h.kind == "special":
         t += f" ({h.line.kind})"
+    if h.list_key == "prompt" and getattr(h.line, "fields", {}).get("primary"):
+        t += " · primär"
     return t
 
 

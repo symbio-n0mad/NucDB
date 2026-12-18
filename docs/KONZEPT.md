@@ -444,14 +444,14 @@ vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
 - Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
 
-## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritte 1 bis 3 erledigt)
+## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritte 1 bis 4 erledigt)
 
 Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mit zitierbarer Quelle.
 
 ### Grundregel: vorerst nur lokal
 - Alle neuen Niveau- und Prompt-Daten kommen nur nach `db-local/` (gitignore), nie in `src/nucdb/data`, Releases oder Programmpakete.
 - Eigene Quellen `ENSDF-LEVELS` und `EGAF` mit `redistributable: false`. `validate --distributable` sperrt sie, ein Test sichert das ab.
-- Veröffentlicht wird nur Code. Bleibt die Lizenz offen, holt sich jeder Benutzer die Daten selbst (`nucdb fetch levels`, `nucdb fetch egaf`).
+- Veröffentlicht wird nur Code. Bleibt die Lizenz offen, holt sich jeder Benutzer die Daten selbst (`nucdb fetch levels`, `pip install pyEGAF`; `nucdb fetch egaf` prüft das).
 - Lizenz klären: Anfrage an IAEA-NDS und NNDC entwerfen, abschicken würdest du sie. Für LiveChart sind inzwischen Nutzungsbedingungen gefunden (Abschnitt 16), für EGAF nicht.
 
 ### Schritt 1: Niveaus an den Gammalinien (erledigt 2026-12-18)
@@ -482,7 +482,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Fütterung aus `decay_beta`/`decay_alpha` mit `daughter_level_kev`; DDEP nennt bei α keine Tochterniveaus, dann ENSDF (Quelle im Tooltip). Zweige in einen anderen Kern (Tc-99m β⁻ nach Ru-99) werden über ΔZ/ΔA ausgeschlossen.
 - Q-Wert aus den Nuklidwerten (AME); ist er mehr als 1,6-mal so groß wie das höchste Niveau, steht die Mutter nicht maßstäblich darüber.
 - Geprüft an Co-60, Cs-137/Ba-137m, Eu-152 (beide Töchter), Ra-226 (α), Tc-99m (IT), Na-22 (β⁺/EC), hell und dunkel.
-- Nicht umgesetzt: Primärgammas ab dem Einfangniveau (Schritt 4), Winkel- oder Zeitkorrelationen.
+- Nicht umgesetzt: Winkel- oder Zeitkorrelationen. Primärgammas ab dem Einfangniveau kamen mit Schritt 4.
 - Ursprünglicher Plan:
 - Klassische Darstellung: waagrechte Niveaus, links Spin/Parität, rechts Energie und T½, senkrechte Pfeile mit Energie und Intensität.
 - Zerfallsansicht: Mutterniveau versetzt, mit α-, β- und EC-Zweigen. Pfeildicke oder Farbe nach Intensität, Farbe nach Multipolarität wählbar.
@@ -490,7 +490,13 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Filter, kombinierbar: im Zerfall bevölkert, Energiebereich, Mindestintensität, Spin/Parität, Multipolarität, T½, Übergänge von/zu einem Niveau, Kaskaden durch eine Linie, nur platzierte Linien.
 - Filter als Voreinstellungen speicherbar. Sprung aus der Peak-Suche hebt die Linie hervor. Export als SVG, PNG, CSV.
 
-### Schritt 4: Prompt-Gammas aus EGAF
+### Schritt 4: Prompt-Gammas aus EGAF (erledigt 2026-12-18)
+- Umgesetzt: `importers/egaf.py` (Bauschritt `egaf`, nur `--local`, ohne pyEGAF übersprungen; Quelle `EGAF`, nicht weitergebbar), optionale Felder in Spezifikation 4.9 (`primary`, Niveaus, `per_capture` …), Vorrang EGAF vor PGAA-XLS je Target (`all_sources=True` zeigt beide), Linienvergleich `egaf.compare()`, Einfangansicht `Fe-56(n,γ)` im Tab „Niveauschema“, Primärgammas und Kaskaden in der Peak-Suche, `nucdb fetch egaf`. Tests mit erfundenen Daten (`tests/test_egaf.py`).
+- Ergebnis: 37 777 Linien, 245 Targets, 8 172 primär. Vergleich mit der Excel-Liste: 245 gemeinsame Targets, 31 615 von 31 616 Excel-Linien in EGAF wiedergefunden (6 162 nur in EGAF, im Wesentlichen schwache Übergänge), Median σγ-Verhältnis 1,000, 31 198 von 31 218 innerhalb 5 %. Die Excel-Liste ist also ein Auszug aus EGAF.
+- Einfangzustand: Neutronenseparationsenergie aus EGAF, Jπ = I ± 1/2 mit der Parität des Targets (s-Wellen-Einfang). Niveaus über Energie den ENSDF-Niveaus zugeordnet (Jπ, T½), sonst eigene Niveaus.
+- Geprüft: H-1(n,γ) 2223,2 keV, Fe-56(n,γ) 7631,1 und 7645,5 keV (27 % bzw. 23 % pro Einfang), Cl-35(n,γ), Gd-157(n,γ).
+- Offen: Lizenz der EGAF-Daten; CapGam als Gegenprobe nicht nötig, nachdem der Vergleich mit der Excel-Liste aufging.
+- Ursprünglicher Plan:
 - EGAF (IAEA/LBNL, Budapester Reaktor) ist zitierbar: 245 Nuklide, 37 777 γ, davon 8172 primäre, mit 12 564 Niveaus.
 - Deine Excel-Liste hat ebenfalls 245 Produktnuklide und stammt vermutlich aus derselben Datenfamilie. Ein Linienvergleich soll das prüfen.
 - Bezug über das Python-Paket `pyEGAF` (enthält die Daten als JSON). Dessen BSD-Lizenz gilt sicher für den Code, für die Daten ist das zu klären.
@@ -499,7 +505,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 
 ### Reihenfolge und Prüfung
 - Beginn nach Abschnitt 15, Schritte 1 bis 5 (entschieden 2026-12-16).
-- Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit, Push nur auf Anweisung.
+- Reihenfolge 1, 2, 3, 4. Schritt 4 ist unabhängig und kann vorgezogen werden. Je Schritt Tests und ein eigener Commit; Push auf main erlaubt (2026-12-18).
 - Prüffälle: Co-60, Cs-137/Ba-137m, Eu-152, ein α-Strahler, dazu H(n,γ) 2223 keV und Fe(n,γ).
 
 ### Entscheidungen (2026-12-16)
