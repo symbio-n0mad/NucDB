@@ -3,9 +3,9 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht (wird 1.6.0, Release am Ende von KONZEPT Abschnitt 14)
+## 1.6.0 – 2026-12-18
 
-Spezifikation **1.5** (in Arbeit; MINOR, voll kompatibel zu 1.3 und 1.4). Datenstand 2026.12.2, Werte der verteilten
+Spezifikation **1.5** (MINOR, voll kompatibel zu 1.3 und 1.4). Datenstand 2026.12.2, Werte der verteilten
 Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Paket.
 
 - **Englische Oberfläche**: *Ansicht → Sprache / Language* (Deutsch/Englisch, gilt nach Neustart, erster Start nach
@@ -15,7 +15,6 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   Kapitel **Physik und Rechenwege** (`docs/PHYSIK.md`, Formeln offline als SVG), Spezifikation, Einbindung,
   **API-Referenz** aus den Docstrings und eine Volltextsuche. Editor: *Hilfe → Dokumentation*, *Physik und Rechenwege*,
   *API-Referenz*. `tools/build_docs.py` baut alles; `docs/html/` entfällt.
-
 - **Niveaus der Gammalinien** (nur lokale Datenbanken): `nucdb build … --local` schreibt `decay_placement.json` mit
   Start- und Endniveau aus dem vorhandenen LiveChart-Zwischenspeicher (Quelle `ENSDF-LEVELS`, nicht weitergebbar).
   DDEP-Linien werden über Tochter und Energie zugeordnet, notfalls über die Intensität; Mehrdeutiges bleibt markiert.

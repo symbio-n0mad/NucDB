@@ -42,11 +42,11 @@ ohne weitere Einrichtung.
 
 | Wann | Eintrag in `pyproject.toml` bzw. `requirements.txt` |
 |---|---|
-| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0` (ab Erscheinen `@v1.6.0`) |
+| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.6.0` |
 | alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.5.0-py3-none-any.whl` |
 | beim Entwickeln an NucDB selbst | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
 
-Immer auf ein **Release-Tag** festlegen (`@v1.5.0`), nicht auf `main`. Ein Update auf `v1.x` ist
+Immer auf ein **Release-Tag** festlegen (`@v1.6.0`), nicht auf `main`. Ein Update auf `v1.x` ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
 Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
@@ -148,7 +148,7 @@ Der Benutzer kann im Editor oder mit `nucdb sources` einzelne Quellen abschalten
 - **Tests** dürfen nicht von der Einstellung des Benutzers abhängen: `NucDB(…, sources="all")` verwenden oder
   `XDG_CONFIG_HOME` (Windows: `APPDATA`) auf einen leeren Ordner setzen.
 
-### 1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)
+### 1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, nur lokale Datenbanken)
 
 Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben unverändert. Wer Kaskaden oder
 Summenpeaks zeigen will (plotSPE), fragt `db.placement_of(linie)` (Spezifikation 4.7a). Das liefert

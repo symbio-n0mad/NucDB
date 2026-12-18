@@ -4,6 +4,8 @@ import hashlib
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "src" / "nucdb" / "docs"
 SOURCES = {"handbuch.html": "HANDBUCH.md", "physik.html": "PHYSIK.md", "spezifikation.html": "NUCDB-SPEC.md",
@@ -41,6 +43,7 @@ def test_package_data():
 
 
 def test_local_docs_found():
+    pytest.importorskip("PySide6")
     from nucdb.gui import help
     assert help.local_docs() == OUT / "index.html"
     assert help.local_docs("physik.html") == OUT / "physik.html"

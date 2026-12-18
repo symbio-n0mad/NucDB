@@ -19,7 +19,7 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   Quellen ohne belegte Erlaubnis zur Weitergabe nur lokal (`redistributable: false`, `LOCAL_ONLY` in
   `maintenance.py`); auch keine Auszüge als Testdaten. Begründung: `docs/KONZEPT.md` Abschnitt 16.
   Vor jeder Veröffentlichung: `nucdb validate src/nucdb/data --distributable`.
-- Spezifikation ist 1.4 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
+- Spezifikation ist 1.5 (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML mit Formeln, Suche, API-Referenz nach `src/nucdb/docs/`,
   wird mitgeliefert; `tests/test_docs.py` merkt veraltete HTML). Rechenwege und Formeln: `docs/PHYSIK.md` (bei Änderungen

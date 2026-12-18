@@ -338,7 +338,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Paketversion und Spezifikation sind getrennt nummeriert (1.3.0 implementiert Spezifikation 1.2).
    - **Offen: Umstellung der Konsumenten** in deren eigenen Projekten nach `NUCDB-INTEGRATION.md`
      (plotSPE über die Werkstatt, ActivityPartitioner, radonlab), jeweils mit `@v1.3.0`.
-8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30): siehe Abschnitt 12.
+8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30; Sprache, Hilfe und HTML-Doku erledigt
+   2026-12-18, offen Dunkelmodus und CLI-Sprache): siehe Abschnitt 12.
 9. **Spezifikation 1.3 – Molmassen und Atomgewichte** (2026-12-01, erledigt, Paket 1.4.0): siehe
    Abschnitt 13.
 10. **Später – Eingabeformular für eigene Prompt-Gammas** (vorgemerkt 2026-12-12): im Editor
@@ -346,7 +347,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     `prompt_gamma.json`/`activation_gamma.json` von Hand anzulegen. Braucht Schreibfunktionen in
     `db.user` (Spezifikation 8, MINOR-Erweiterung) und einen Dialog wie `EmissionDialog`.
 11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16; Schritte 1 bis 5
-    erledigt 2026-12-18; Release 1.6.0 erst am Ende von Etappe 10, entschieden 2026-12-18; Schritt 6 erledigt 2026-12-18): siehe Abschnitt 15.
+    erledigt 2026-12-18; Schritt 6 erledigt 2026-12-18; Release 1.6.0 am 2026-12-18): siehe Abschnitt 15.
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
@@ -664,7 +665,7 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 ### Reihenfolge und Abschluss
 - 1, 2, 3, 4, 5, dann Abschnitt 14, dann 6. Je Schritt Tests, Handbuch, `CHANGELOG.md` und ein eigener Commit. Push und Tags nur auf Anweisung.
 - Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
-- Release: nicht nach Schritt 5, sondern am Ende von Abschnitt 14 als Paket 1.6.0 (Spezifikation 1.5, enthält 1.4); entschieden 2026-12-18. Erst danach stellen die anderen Tools auf die Quellenwahl um. Entwickelt wird direkt auf `main`, ohne eigene Zweige.
+- Release: nicht nach Schritt 5, sondern am Ende von Abschnitt 14 als Paket 1.6.0 (Spezifikation 1.5, enthält 1.4); entschieden 2026-12-18; erschienen am 2026-12-18 (zusätzlich englische Oberfläche und HTML-Doku). Jetzt stellen die anderen Tools auf die Quellenwahl um. Entwickelt wird direkt auf `main`, ohne eigene Zweige.
 
 ## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16)
 

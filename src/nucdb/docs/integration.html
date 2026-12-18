@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="3fc84dcee86df60f5bfc653d9f56d25649af184af276a2dd6449f02292bd6dc7">
+<meta name="nucdb-source" content="a4f479454bbbc3ed0cd07b6878c30de200964e31dabd7a8be2506cebf741059a">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -52,7 +52,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#15-halbwertszeiten-und-einheiten">1.5 Halbwertszeiten und Einheiten</a></li>
 <li><a href="#16-erganzungsdatenbank-overlay-richtig-nutzen">1.6 Ergänzungsdatenbank (Overlay) richtig nutzen</a></li>
 <li><a href="#16a-abgeschaltete-quellen-beachten-ab-spezifikation-14-paket-160">1.6a Abgeschaltete Quellen beachten (ab Spezifikation 1.4, Paket 1.6.0)</a></li>
-<li><a href="#16b-niveaus-der-gammalinien-ab-spezifikation-15-in-arbeit-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)</a></li>
+<li><a href="#16b-niveaus-der-gammalinien-ab-spezifikation-15-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, nur lokale Datenbanken)</a></li>
 <li><a href="#17-was-nicht-geht">1.7 Was nicht geht</a></li>
 <li><a href="#18-lizenz">1.8 Lizenz</a></li>
 </ul>
@@ -120,7 +120,7 @@ ohne weitere Einrichtung.</p>
 <tbody>
 <tr>
 <td>empfohlen</td>
-<td><code>nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0</code> (ab Erscheinen <code>@v1.6.0</code>)</td>
+<td><code>nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.6.0</code></td>
 </tr>
 <tr>
 <td>alternativ: Wheel aus dem <a href="https://github.com/symbio-n0mad/NucDB/releases">GitHub-Release</a></td>
@@ -132,7 +132,7 @@ ohne weitere Einrichtung.</p>
 </tr>
 </tbody>
 </table>
-<p>Immer auf ein <strong>Release-Tag</strong> festlegen (<code>@v1.5.0</code>), nicht auf <code>main</code>. Ein Update auf <code>v1.x</code> ist
+<p>Immer auf ein <strong>Release-Tag</strong> festlegen (<code>@v1.6.0</code>), nicht auf <code>main</code>. Ein Update auf <code>v1.x</code> ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
 Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
@@ -224,7 +224,7 @@ die Quelle des einzelnen Wertes mit ausgeben.</p>
 <li><strong>Tests</strong> dürfen nicht von der Einstellung des Benutzers abhängen: <code>NucDB(…, sources="all")</code> verwenden oder
   <code>XDG_CONFIG_HOME</code> (Windows: <code>APPDATA</code>) auf einen leeren Ordner setzen.</li>
 </ul>
-<h3 id="16b-niveaus-der-gammalinien-ab-spezifikation-15-in-arbeit-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)</h3>
+<h3 id="16b-niveaus-der-gammalinien-ab-spezifikation-15-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, nur lokale Datenbanken)</h3>
 <p>Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben unverändert. Wer Kaskaden oder
 Summenpeaks zeigen will (plotSPE), fragt <code>db.placement_of(linie)</code> (Spezifikation 4.7a). Das liefert
 <code>None</code>, wenn die Datenbank keine Niveaus hat; in der verteilten Datenbank ist das immer so. Mehrdeutige
