@@ -37,6 +37,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#im-netz-nachschlagen">Im Netz nachschlagen</a></li>
 <li><a href="#quellen-ein-und-ausschalten">Quellen ein- und ausschalten</a></li>
 <li><a href="#peak-suche">Peak-Suche</a></li>
+<li><a href="#zerfallsreihen">Zerfallsreihen</a></li>
 </ul>
 </li>
 <li><a href="#5-plots">5. Plots</a></li>
@@ -122,6 +123,7 @@ nucdb element U                    # Atomgewicht (CIAAW), Molmasse, natürliche 
 nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikation)
 nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
 nucdb chain Rn-222                 # Zerfallskette
+nucdb chain U-238 --all-paths      # mit seltenen und vermuteten Wegen wie im Editor; --csv für eine Tabelle
 nucdb convert &quot;5,27 a&quot; d           # Einheiten, auch T½ → λ: convert &quot;3.8235 d&quot; 1/h
 nucdb convert &quot;1 Ci/mmol&quot; GBq/µmol # auch Masse (g, mg …), Molmasse, spez./molare Aktivität
 nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
@@ -158,7 +160,7 @@ mit allen.</p>
 </tr>
 <tr>
 <td>Ansicht</td>
-<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Quellen wählen</td>
+<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Quellen wählen</td>
 </tr>
 <tr>
 <td>Hilfe</td>
@@ -176,6 +178,7 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
   lassen sich mit Doppelklick ändern (siehe unten).</li>
 <li><strong>Peak-Suche:</strong> Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
   siehe unten.</li>
+<li><strong>Zerfallsreihen:</strong> die vier natürlichen Reihen und jede andere Kette als Schema, siehe unten.</li>
 <li><strong>Plots:</strong> siehe Abschnitt 5.</li>
 <li><strong>Eigene Einträge:</strong> alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank. Der Tab
   erscheint nur, wenn es eigene Einträge gibt; <em>Bearbeiten → Eigene Einträge</em> öffnet ihn immer.</li>
@@ -185,7 +188,7 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <h3 id="im-netz-nachschlagen">Im Netz nachschlagen</h3>
 <p>Der Knopf <strong>Nachschlagen</strong> (Strg+L) öffnet das gewählte Nuklid im Browser; der Pfeil daneben zeigt alle Ziele. Der Knopf
 merkt sich das zuletzt benutzte. Dieselben Ziele stehen im Menü <em>Nachschlagen</em> und nach einem Rechtsklick auf ein Nuklid in
-der Nuklidliste, in der Peak-Suche und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.</p>
+der Nuklidliste, in der Peak-Suche, im Tab „Zerfallsreihen“ und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.</p>
 <table>
 <thead>
 <tr>
@@ -305,6 +308,65 @@ im Format der Spezifikation (Abschnitte 4.9 und 4.10), zum Beispiel:</p>
 <p>Danach „Neu laden“ (F5). Die Linien erscheinen als eigene Einträge in der Peak-Suche und in allen
 Tools, die die Lese-API verwenden. Wer die lizenzierten PGAA-Daten hat, baut stattdessen eine lokale
 Datenbank (<code>nucdb build db-local --src db-source --local</code>, Abschnitt 2).</p>
+<h3 id="zerfallsreihen">Zerfallsreihen</h3>
+<p>Oben vier Knöpfe für die natürlichen Reihen, daneben <strong>Kette ab …</strong> für jedes andere Nuklid (z. B. <code>Rn-222</code>,
+<code>Cs-137</code>). Aus der Nuklidliste führt <em>In Zerfallsreihe zeigen</em> (Rechtsklick oder Menü <em>Ansicht</em>) zur Reihe, zu der
+das Nuklid gehört, sonst zu seiner eigenen Kette.</p>
+<table>
+<thead>
+<tr>
+<th>Reihe</th>
+<th>A</th>
+<th>Start → Ende</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Thorium</td>
+<td>4n</td>
+<td>Th-232 → Pb-208</td>
+</tr>
+<tr>
+<td>Neptunium</td>
+<td>4n+1</td>
+<td>Np-237 → Bi-209 (praktisch stabil) → Tl-205; in der Natur praktisch ausgestorben</td>
+</tr>
+<tr>
+<td>Uran-Radium</td>
+<td>4n+2</td>
+<td>U-238 → Pb-206</td>
+</tr>
+<tr>
+<td>Uran-Actinium</td>
+<td>4n+3</td>
+<td>U-235 → Pb-207</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Darstellung:</strong> Spalten nach Element (Z), Zeilen nach Massenzahl (A): α geht nach unten links, β⁻ nach rechts. So
+sieht jede Reihe immer gleich aus. Isomer und Grundzustand teilen sich eine Zelle (Isomer oben, IT als kurzer Pfeil).
+Die Farbe der Kachel zeigt die Hauptzerfallsart wie in den Plots; Endprodukte haben einen dicken Rahmen, praktisch
+stabile einen gestrichelten, Nuklide ohne bekannte Zerfallsart einen roten. Pfeile tragen Zerfallsart und Anteil,
+die Strichstärke folgt dem Anteil, Zweige unter 1 % sind gestrichelt. Zoom mit dem Mausrad, Verschieben durch Ziehen,
+<em>Einpassen</em> zeigt alles. <em>Exportieren …</em> speichert als SVG oder PNG. <em>Historische Namen</em> ergänzt RaA, ThC″, AcB ….</p>
+<p><strong>Zerfallswege in drei Stufen:</strong></p>
+<ul>
+<li><em>Hauptwege:</em> Zweige der bevorzugten Quelle, dieselben Werte wie <code>db.chain()</code> und alle anderen Tools.</li>
+<li><em>Seltene Wege</em> (violett, an): nachgewiesene Zweige, die nur eine andere Quelle nennt, z. B. Bi-212 β⁻α. Sie werden
+  nie zu den Hauptwegen addiert.</li>
+<li><em>Vermutete Wege</em> (grau, gepunktet, aus): Zweige ohne bekannten Anteil, z. B. 2β⁻ von Th-232.</li>
+</ul>
+<p>Cluster-Emission (¹⁴C, ²⁴Ne …), Spaltung (SF), Doppel-Beta (2β⁻) und Zweige in eine andere Reihe (↗, z. B. β⁻n von
+Tl-210) erscheinen als <strong>Marke</strong> unten rechts an der Kachel. Die Ansicht folgt ihnen nicht, sonst vermischten sich die
+Reihen. Nennt die bevorzugte Quelle einen auf 0 gerundeten Anteil (DDEP: Pb-210 → Hg-206), steht „sehr selten“ am
+Pfeil und, falls vorhanden, der Wert einer anderen Quelle.</p>
+<p><strong>Bedienung:</strong> Ein Klick auf ein Nuklid hebt alle Wege von der Mutter dorthin und weiter bis zum Ende hervor. Rechts
+stehen Halbwertszeit, Zerfallswege mit Quelle, die stärksten Linien und der Anteil der Zerfälle der Mutter, der über
+dieses Nuklid läuft (Tl-208 in der Thorium-Reihe: 35,9 %). Die Auswahl gilt auch für Nuklidliste, Nuklidkarte und
+Plots. Ein Klick auf einen Pfeil oder eine Marke zeigt Zerfallsart, Anteil, Q-Wert und Quelle. Doppelklick oder
+Eingabe öffnet das Nuklid, die Pfeiltasten folgen den Zerfallswegen. Rechtsklick: öffnen, Nuklidkarte, Linien in der
+Peak-Suche, Nachschlagen. Sind Quellen abgeschaltet und bricht die Reihe deshalb ab, steht unter dem Schema, an
+welchem Nuklid und warum.</p>
 <h2 id="5-plots">5. Plots</h2>
 <table>
 <thead>

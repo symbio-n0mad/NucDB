@@ -904,6 +904,15 @@ class PeakTab(QWidget):
         if self.live.isChecked() and self.energy.text().strip():
             self._timer.start()
 
+    def show_lines(self, nuclides: list[str]) -> None:
+        """Alle Linien dieser Nuklide: Filter „Eigene Liste“, Energie ab 0 keV ohne obere Grenze.
+
+        Die übrigen Filter (Listen, Intensität …) bleiben, wie sie sind.
+        """
+        self.set_state({**self.get_state(), "energy": "0", "mode": "plus", "tol": "∞", "group": GROUP_OWN,
+                        "group_exclude": False, "group_list": ", ".join(nuclides)})
+        self.search()
+
     def reset_filters(self) -> None:
         keep = {k: v for k, v in self.get_state().items() if k in ("energy", "view", "filters_visible", "live")}
         self.set_state({**DEFAULT_STATE, **keep})

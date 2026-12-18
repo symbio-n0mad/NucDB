@@ -345,8 +345,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     Prompt-Gammas (und Aktivierungslinien) in die Ergänzungsdatenbank eintragen und löschen, statt
     `prompt_gamma.json`/`activation_gamma.json` von Hand anzulegen. Braucht Schreibfunktionen in
     `db.user` (Spezifikation 8, MINOR-Erweiterung) und einen Dialog wie `EmissionDialog`.
-11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16, als
-    Nächstes): siehe Abschnitt 15.
+11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16; Schritte 1 bis 5
+    erledigt 2026-12-18, offen: Release 1.6.0 und Schritt 6 nach Etappe 10): siehe Abschnitt 15.
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
@@ -490,7 +490,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
 - Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
-## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 4 erledigt)
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 5 erledigt)
 
 Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
 
@@ -569,7 +569,21 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Der Editor ruft selbst nichts ab, er öffnet nur den Browser. Neues Modul `lookup.py` (Standardbibliothek: Vorlagen, Adressen) und `gui/lookup_menu.py`.
 - Tests: Adressen für Co-60, Tc-99m, Ba-137m, n-1 und Og-294; Sonderzeichen werden maskiert; nur `http` und `https` sind erlaubt; kein Test greift aufs Netz zu.
 
-### Schritt 5: Tab „Zerfallsreihen“
+### Schritt 5: Tab „Zerfallsreihen“ (erledigt 2026-12-18)
+- Umgesetzt wie geplant: `series.py` (Reihen, drei Stufen, Raster, Anteile, historische Namen), `gui/series_tab.py`,
+  gemeinsamer Teil für das Niveauschema in `gui/graphics.py` (Zoom, Einpassen, Farben, SVG/PNG). CLI
+  `nucdb chain --all-paths` und `--csv`. Tests in `tests/test_series.py` und `tests/test_series_tab.py`.
+- Ergänzung: Innerhalb der vier Reihen folgt die Ansicht nur Zweigen, die die Klasse A mod 4 behalten. β⁻n von Tl-210
+  (→ Pb-209) erscheint deshalb wie Cluster-Zweige als Marke „↗“. Gehört das Startnuklid einer Kette zu einer Reihe
+  (Rn-222), gilt das auch dort.
+- Die Zahlen der Tabelle unten gelten für die lokale Datenbank mit DDEP und stimmen dort genau. In der verteilten
+  Datenbank (ohne DDEP): Thorium 12 (NUBASE kennt Ac-228 → Fr-224 nicht), Neptunium 16, Uran-Radium 20 (Rn-218 nur
+  vermutet, At-218 β⁻ ohne Anteil), Uran-Actinium 19.
+- Peak-Suche: Die Gruppen kommen jetzt aus `series.members()`. In der verteilten Datenbank fallen Pb-209, Bi-209 und
+  Tl-205 aus der U-238-Reihe (nur über β⁻n erreichbar).
+- Ergeben die Zweige eines Nuklids wegen Rundung mehr als 100 % (NUBASE: Pa-234m β⁻ ~100 %, IT 0,16 %), kürzt die
+  Ansicht sie für die Anteile aus der Mutter auf 100 %. Die angezeigten Zweigwerte bleiben unverändert.
+- Offen: Die Häkchen (seltene/vermutete Wege, historische Namen) werden nicht gemerkt.
 - Vier Knöpfe oben, dazu ein Feld „Kette ab …“ für jedes andere Nuklid:
 
 | Reihe | A | Start → Ende | Nuklide |

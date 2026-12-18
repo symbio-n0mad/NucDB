@@ -19,6 +19,14 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Hinweise für Tools:
   `NUCDB-INTEGRATION.md` Abschnitt 1.6a.
 - **Hilfe im Programm:** Kurzanleitung (F1), Dokumentation im Browser, Über-Fenster mit Versionen, Lizenz und Quellen.
+- **Tab „Zerfallsreihen“:** die vier natürlichen Reihen (Knöpfe) und jede andere Kette („Kette ab …“) als festes Raster
+  nach Z und A. Hauptwege, seltene Wege anderer Quellen und vermutete Wege lassen sich zeigen; Cluster-Emission,
+  Spaltung, 2β und Wege in andere Reihen sind Marken an der Kachel. Klick hebt die Wege hervor und zeigt den Anteil der
+  Zerfälle der Mutter, Doppelklick öffnet das Nuklid, Pfeiltasten folgen den Zerfallswegen, Export als SVG und PNG.
+  Aus der Nuklidliste: „In Zerfallsreihe zeigen“; überall per Rechtsklick: „Linien in der Peak-Suche“.
+- `nucdb chain --all-paths` zeigt alle drei Stufen der Wege wie der Editor, `--csv` gibt die Zweige als Tabelle aus.
+- **Peak-Suche:** Die Gruppen der Zerfallsreihen folgen keinen Zweigen mehr, die die Reihe verlassen. In der verteilten
+  Datenbank gehören Pb-209, Bi-209 und Tl-205 (nur über β⁻n von Tl-210 erreichbar) nicht mehr zur U-238-Reihe.
 
 ## 1.5.0 – 2026-12-16
 

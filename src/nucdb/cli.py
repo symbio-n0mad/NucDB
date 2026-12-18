@@ -184,7 +184,17 @@ def cmd_find(args) -> int:
 
 def cmd_chain(args) -> int:
     db = _open(args)
+    if args.all_paths:
+        return _chain_all_paths(db, args)
     ch = db.chain(args.nuclide)
+    if args.csv:
+        import csv
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        w.writerow(["parent", "mode", "daughter", "branching", "effective_branching", "q_value_kev", "source"])
+        for e in ch.edges:
+            w.writerow([e.parent, e.mode or "", e.daughter or "", _csv_num(e.branching),
+                        _csv_num(e.effective_branching), _csv_num(e.q_value_kev), e.source])
+        return 0
     for name in ch.nuclides:
         n = db.nuclide(name)
         print(f"{name:12s} {n.format_half_life()}")
@@ -195,6 +205,45 @@ def cmd_chain(args) -> int:
         print(f"FEHLER: Tochter {u} fehlt in der Datenbank")
     for o in ch.open_ends:
         print(f"Hinweis: {o} ist instabil, Zerfall unbekannt")
+    return 0
+
+
+def _csv_num(x) -> str:
+    return "" if x is None else f"{x:.10g}"
+
+
+def _chain_all_paths(db, args) -> int:
+    """Kette mit Haupt-, seltenen und vermuteten Wegen (wie im Tab „Zerfallsreihen“)."""
+    from . import series
+    v = series.build(db, args.nuclide)
+    if args.csv:
+        import csv
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        w.writerow(["parent", "mode", "daughter", "branching", "tier", "followed", "marker", "very_rare",
+                    "q_value_kev", "source", "fraction_of_root"])
+        for b in v.branches:
+            w.writerow([b.parent, b.mode or "", b.daughter or "", _csv_num(b.branching), b.tier,
+                        int(b.followed), b.marker or "", int(b.very_rare), _csv_num(b.q_value_kev), b.source,
+                        _csv_num(v.fractions.get(b.parent)) if v.tier_of.get(b.parent) == series.MAIN else ""])
+        return 0
+    head = v.info.label + f" ({v.info.a_text})" if v.info else f"Kette ab {v.root}"
+    print(f"{head}: {len(v.members())} Nuklide über Hauptwege, Endprodukte {', '.join(v.ends()) or '—'}")
+    for name in v.nuclides:
+        n = db.nuclide(name)
+        tier = v.tier_of[name]
+        frac = series.format_fraction(v.fractions[name]) if tier == series.MAIN and v.fractions[name] else ""
+        mark = "" if tier == series.MAIN else f"  [{series.TIER_TEXT[tier]}]"
+        print(f"{name:12s} {n.format_half_life():22s} {frac:>12s}{mark}")
+        for b in v.out(name):
+            extra = [series.TIER_TEXT[b.tier]] if b.tier != series.MAIN else []
+            if b.marker:
+                extra.append(f"{series.MARKER_TEXT[b.marker]}, nicht weiterverfolgt")
+            print(f"    → {b.target_text:12s} {series.mode_text(b.mode):10s} {b.branching_text():24s} "
+                  f"[{b.source}]" + (f"  ({'; '.join(extra)})" if extra else ""))
+    for n, why in v.open_ends.items():
+        print(f"Hinweis: {n}: {why}")
+    for u in v.unknown:
+        print(f"FEHLER: Tochter {u} fehlt in der Datenbank")
     return 0
 
 
@@ -460,6 +509,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("chain", help="Zerfallskette anzeigen")
     s.add_argument("nuclide")
+    s.add_argument("--all-paths", action="store_true",
+                   help="auch seltene und vermutete Wege; Cluster, Spaltung und 2β als Marke (wie im Editor)")
+    s.add_argument("--csv", action="store_true", help="Zweige als CSV ausgeben")
     s.set_defaults(func=cmd_chain)
 
     s = sub.add_parser("plot", help="Plot (B/A, Massenexzess, Nuklidkarte …) als Bild oder Daten speichern")

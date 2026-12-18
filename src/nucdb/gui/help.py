@@ -23,6 +23,11 @@ erscheinen auch die nicht bevorzugten Werte.</p>
 <h3>Linie zuordnen</h3>
 <p>Im Tab <b>Peak-Suche</b> eine oder mehrere Energien in keV eingeben, getrennt durch Semikolon. Nuklide, die
 mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid.</p>
+<h3>Zerfallsreihen</h3>
+<p>Der Tab <b>Zerfallsreihen</b> zeigt die vier natürlichen Reihen und über <i>Kette ab …</i> jede andere Kette. Ein
+Klick auf ein Nuklid hebt seine Wege hervor und zeigt rechts Anteil, Zerfallswege und Linien; Doppelklick öffnet es,
+die Pfeiltasten folgen den Zerfallswegen. Cluster-Emission, Spaltung und 2β stehen als Marke an der Kachel.
+<i>In Zerfallsreihe zeigen</i> gibt es auch per Rechtsklick in der Nuklidliste.</p>
 <h3>Vergleichen und darstellen</h3>
 <p>Der Tab <b>Plots</b> trägt beliebige Größen gegeneinander auf. Ein Klick auf einen Punkt zeigt die Daten des
 Nuklids.</p>

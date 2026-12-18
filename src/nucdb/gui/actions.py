@@ -52,12 +52,18 @@ class EditorActions(QObject):
                          "mitgeliefert (Strg+K)")
         self.chart_nuclide = new("Gewähltes Nuklid in der Nuklidkarte zeigen",
                                  lambda: win.open_chart(win.selected_nuclide()))
+        self.show_series = new("In Zerfallsreihe zeigen", lambda: win.show_in_series(win.selected_nuclide()),
+                               tip="Reihe, zu der das gewählte Nuklid gehört, sonst seine eigene Zerfallskette")
+        self.peak_lines = new("Linien in der Peak-Suche", lambda: win.show_peak_lines(win.selected_nuclide()),
+                              tip="Alle Linien des gewählten Nuklids in der Peak-Suche auflisten")
         self.lookup = Lookup(win.db, win.selected_nuclide, win)
         self.lookup.message.connect(lambda text, ms: win.statusBar().showMessage(text, ms))
         # Ansicht
         self.chart_follow = self._check("Nuklidkarte folgt der Auswahl", True,
                                         "Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
         self.all_sources = self._check("Werte aller Quellen zeigen", False, "Sonst nur die bevorzugte Quelle")
+        self.series = new("Zerfallsreihen", win.show_series_tab,
+                          tip="Die vier natürlichen Zerfallsreihen und jede andere Kette als Schema")
         self.sources = new("Quellen wählen …", win.show_sources_tab,
                            tip="Quellen für alle Programme ein- und ausschalten, die NucDB nutzen")
         # Hilfe
@@ -122,6 +128,8 @@ class EditorActions(QObject):
         m = bar.addMenu("&Ansicht")
         m.addActions([self.chart_follow, self.all_sources])
         m.addSeparator()
+        m.addActions([self.series, self.show_series, self.peak_lines])
+        m.addSeparator()
         m.addAction(self.sources)
         m = bar.addMenu("&Hilfe")
         m.addActions([self.guide, self.docs])
@@ -141,13 +149,15 @@ class EditorActions(QObject):
         menu = QMenu(self.win)
         menu.addAction(f"{name} öffnen", lambda: self.win.select_nuclide(name))
         menu.addAction(f"{name} in der Nuklidkarte zeigen", lambda: self.win.open_chart(name))
+        menu.addAction(f"{name} in der Zerfallsreihe zeigen", lambda: self.win.show_in_series(name))
+        menu.addAction(f"Linien von {name} in der Peak-Suche", lambda: self.win.show_peak_lines(name))
         self.lookup.submenu(menu, name)
         return menu
 
     def table_menu(self, kind: str) -> QMenu:
         """Kontextmenü einer Tabelle: ``nuclides``, ``value``, ``decay``, eine Strahlungsart oder ``overlay``."""
         menu = QMenu(self.win)
-        groups = {"nuclides": [[self.chart_nuclide], [self.new_nuclide]],
+        groups = {"nuclides": [[self.chart_nuclide, self.show_series, self.peak_lines], [self.new_nuclide]],
                   "value": [[self.edit, self.remove], [self.add_value]],
                   "decay": [[self.open_daughter], [self.remove], [self.add_decay]],
                   "overlay": [[self.open_entry], [self.remove] + ([self.adopt] if self.win.curation else [])],
@@ -175,7 +185,9 @@ class EditorActions(QObject):
         self.own_entries.setEnabled(win.db.user is not None)
         self.target["overlay"].setEnabled(win.db.user is not None)
         self.target["central" if win.central else "overlay"].setChecked(True)
-        self.chart_nuclide.setEnabled(win.selected_nuclide() is not None)
+        selected = win.selected_nuclide() is not None
+        for a in (self.chart_nuclide, self.show_series, self.peak_lines):
+            a.setEnabled(selected)
         self.lookup.update()
         self.open_daughter.setEnabled(kind == "decay" and row is not None and bool(row.daughter)
                                       and win.db.has_nuclide(row.daughter))

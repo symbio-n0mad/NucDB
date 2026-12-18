@@ -73,6 +73,7 @@ class MainWindow(QMainWindow):
         self.nuclide_tab = self._build_nuclide_tab()
         self.tabs.addTab(self.nuclide_tab, "Nuklide")
         self.tabs.addTab(self._build_peak_tab(), "Peak-Suche")
+        self.tabs.addTab(self._build_series_tab(), "Zerfallsreihen")
         self.tabs.addTab(self._build_plot_tab(), "Plots")
         self.overlay_tab = self._build_overlay_tab()              # nur sichtbar, wenn es Einträge gibt
         self.tabs.addTab(self.overlay_tab, "Eigene Einträge")
@@ -81,7 +82,7 @@ class MainWindow(QMainWindow):
         self.sources_tab.enable_all_requested.connect(self.enable_all_sources)
         self.tabs.addTab(self.sources_tab, "Quellen")
         self.tabs.addTab(self._build_log_tab(), "Änderungsprotokoll")
-        self.tabs.currentChanged.connect(lambda _i: self._refresh_aux())
+        self.tabs.currentChanged.connect(lambda _i: self._tab_changed())
         self.detail.currentChanged.connect(lambda _i: self.act.update())
         self.refresh_all()
 
@@ -181,6 +182,8 @@ class MainWindow(QMainWindow):
             return e.nuclide if e is not None and self.db.has_nuclide(e.nuclide) else None
         if self.plot_tab is not None and page is self.plot_tab:
             return self.plot_tab.panel.current
+        if page is getattr(self, "series_tab", None):
+            return self.series_tab.current_nuclide()
         return self.current
 
     def _nuclide_context(self, name: str, pos) -> None:
@@ -350,6 +353,38 @@ class MainWindow(QMainWindow):
         self.peak_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
         return self.peak_tab
 
+    def _build_series_tab(self) -> QWidget:
+        """Zerfallsreihen: Klick wählt das Nuklid für alle Tabs, Doppelklick öffnet es."""
+        from .series_tab import SeriesTab
+        self.series_tab = SeriesTab(self.db, self)
+        self.series_tab.nuclide_selected.connect(self._series_selected)
+        self.series_tab.nuclide_activated.connect(self.select_nuclide)
+        self.series_tab.current_changed.connect(self.act.update)
+        self.series_tab.context_requested.connect(self._nuclide_context)
+        self.series_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
+        return self.series_tab
+
+    def _series_selected(self, name: str) -> None:
+        if name != self.current:
+            self.show_nuclide(name)
+
+    def show_in_series(self, name: str | None) -> None:
+        """Reihe, zu der das Nuklid gehört, sonst seine eigene Kette (Tab „Zerfallsreihen“)."""
+        if not name or not self.db.has_nuclide(name):
+            return
+        self.tabs.setCurrentWidget(self.series_tab)
+        self.series_tab.show_for(name)
+
+    def show_series_tab(self) -> None:
+        self.tabs.setCurrentWidget(self.series_tab)
+
+    def show_peak_lines(self, name: str | None) -> None:
+        """Alle Linien eines Nuklids in der Peak-Suche (Filter „Eigene Liste“, Energie ab 0)."""
+        if not name or not self.db.has_nuclide(name):
+            return
+        self.tabs.setCurrentWidget(self.peak_tab)
+        self.peak_tab.show_lines([name])
+
     def _peak_selected(self, name: str) -> None:
         if self.chart is not None and self.chart.isVisible() and self.chart_follow.isChecked():
             self.chart.show_nuclide(name)
@@ -429,6 +464,12 @@ class MainWindow(QMainWindow):
             self.plot_tab.reload()
         self._apply_filter()
         self.show_nuclide(self.current)
+        self.series_tab.reload(self.db)
+        self._refresh_aux()
+
+    def _tab_changed(self) -> None:
+        if self.tabs.currentWidget() is self.series_tab and self.current:
+            self.series_tab.sync(self.current)          # gewähltes Nuklid übernehmen, falls es in der Reihe steht
         self._refresh_aux()
 
     def _refresh_aux(self) -> None:

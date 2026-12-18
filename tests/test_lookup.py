@@ -196,7 +196,8 @@ def test_context_menus(win, opened):
     sub = entries(win.act.table_menu("nuclides"))["Co-60 nachschlagen"].menu()
     assert "Ziele verwalten …" in entries(sub)
     menu = win.act.nuclide_menu("Bi-214")
-    assert list(entries(menu)) == ["Bi-214 öffnen", "Bi-214 in der Nuklidkarte zeigen", "Bi-214 nachschlagen"]
+    assert list(entries(menu)) == ["Bi-214 öffnen", "Bi-214 in der Nuklidkarte zeigen", "Bi-214 in der Zerfallsreihe zeigen",
+                                   "Linien von Bi-214 in der Peak-Suche", "Bi-214 nachschlagen"]
     entries(entries(menu)["Bi-214 nachschlagen"].menu())["NuDat 3, Niveaus und Gammas"].trigger()
     assert opened == ["https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=214Bi&unc=NDS"]
     entries(menu)["Bi-214 öffnen"].trigger()
