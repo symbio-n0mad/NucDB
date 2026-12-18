@@ -182,3 +182,25 @@ def test_own_decays_skip_isomer_feeding(tmp_path):
     modes = db.decay_modes("Mo-99")
     assert sorted((m.daughter, m.effective_branching) for m in modes) == [("Tc-99", 0.1225), ("Tc-99m", 0.8775)]
     assert all(m.user for m in modes)
+
+
+def test_own_value_does_not_allow_redefining_central_nuclide(db):
+    db.user.add_value("Co-60", "half_life_s", "5.3 a")
+    with pytest.raises(ValueError, match="zentralen"):
+        db.user.add_nuclide("Co-60", half_life="1 s")
+    assert not db.nuclide("Co-60").stable and db.nuclide("Co-60").half_life("a") == pytest.approx(5.3)
+
+
+def test_value_input_text_units_and_checks(db):
+    db.user.add_value("Co-60", "spin_parity", "5+")
+    assert db.nuclide("Co-60").preferred("spin_parity").value == "5+"
+    db.user.add_value("Co-60", "mass_excess_kev", "-61.649 MeV", unc="0,5")
+    v = db.nuclide("Co-60").preferred("mass_excess_kev")
+    assert v.value == pytest.approx(-61649) and v.unc == pytest.approx(500)     # Einheit des Werts
+    db.user.add_value("Co-60", "half_life_s", "5,27 a", unc="0,01")
+    assert db.nuclide("Co-60").preferred("half_life_s").unc == pytest.approx(0.01 * 365.25 * 86400, rel=1e-3)
+    for bad in ("0 s", "-5 s"):
+        with pytest.raises(ValueError, match="größer als 0"):
+            db.user.add_value("Co-60", "half_life_s", bad)
+    with pytest.raises(ValueError, match="stabil"):
+        db.user.add_nuclide("Og-300", half_life="1 s", stable=True)

@@ -109,3 +109,19 @@ def test_format():
 def test_no_float_noise():
     assert units.from_base(30.018 * units.YEAR_S, "a", "time") == 30.018
     assert units.convert(3.8235, "d", "h") == 91.764
+
+
+@pytest.mark.parametrize("unit", ["mBq/g", "meV", "Mb", "Ms"])
+def test_case_never_changes_prefix(unit):
+    """mBq ≠ MBq, meV ≠ MeV: Groß-/Kleinschreibung darf die Größenordnung nicht ändern."""
+    with pytest.raises(units.UnitError):
+        units.parse_quantity(f"5 {unit}", {"mBq/g": "specific_activity", "meV": "energy",
+                                           "Mb": "cross_section", "Ms": "time"}[unit])
+
+
+def test_parenthesised_absolute_uncertainty_and_infinite_values():
+    q = units.parse_quantity("12.3(1.2) keV", "energy")
+    assert q.value == pytest.approx(12.3) and q.unc == pytest.approx(1.2)
+    assert units.format_measurement(float("inf")) == "∞"
+    assert units.format_measurement(float("nan")) == "?"
+    assert units.format_time(float("inf")).startswith("∞")

@@ -128,19 +128,54 @@ class UserDB:
         self._save("changelog", log)
 
     @staticmethod
-    def _parse_value(quantity: str, value: Any, unc: Any) -> tuple[Any, float | None, str | None]:
-        """Zahl oder Text mit Einheit → (Wert in Basiseinheit, Unsicherheit, Originaltext)."""
-        if isinstance(value, str):
-            kind = _QUANTITY_INPUT_KIND.get(quantity)
+    def _parse_value(quantity: str, value: Any, unc: Any,
+                     info: dict | None = None) -> tuple[Any, float | None, str | None]:
+        """Zahl oder Text mit Einheit → (Wert in der Einheit der Größe, Unsicherheit, Originaltext).
+
+        :param info: Eintrag aus ``quantities()`` (``unit``, ``dtype``). Textgrößen (z. B.
+            ``spin_parity``) werden unverändert gespeichert; bei Zahlen ist jede Einheit derselben
+            Größenart erlaubt (``1.2 MeV`` für eine Größe in keV), ohne Einheit gilt die der Größe.
+        """
+        info = info or {}
+        if info.get("dtype") == "text":
+            text = "" if value is None else str(value).strip()
+            if not text:
+                raise ValueError("Bitte einen Text eingeben")
+            return text, None, None
+        unit = str(info.get("unit") or "")
+        kind = _QUANTITY_INPUT_KIND.get(quantity)
+        if kind is None and unit:
+            try:
+                kind = units.lookup(unit)[0]
+            except units.UnitError:
+                kind = None
+        target = "s" if kind == "half_life" else unit
+
+        def read(text: str, default: str | None) -> tuple[float, float | None]:
             if kind is None:
-                v, u = units.parse_number(value)
-                return v, (u if unc is None else float(unc)), value
-            q = units.parse_quantity(value, kind)
-            u2 = q.unc
-            if unc is not None:
-                u2 = units.parse_quantity(unc, kind).value if isinstance(unc, str) else float(unc)
-            return q.value, u2, value
-        return value, (None if unc is None else float(unc)), None
+                return units.parse_number(text)
+            q = units.parse_quantity(text, kind, default_unit=default)
+            f = 1.0 if not target else units.convert(1.0, q.unit, target, None if kind == "half_life" else kind)
+            return q.value * f, (None if q.unc is None else q.unc * f)
+
+        if isinstance(value, str):
+            v, u = read(value, unit or None)
+            text: str | None = value
+            if unc is not None and str(unc).strip():
+                if isinstance(unc, str):
+                    # Unsicherheit ohne Einheit: Einheit des Werts („5,27 a“ ± „0,01“)
+                    vunit = units._parse_parts(value)[2] if kind is not None else None
+                    u = abs(read(unc, vunit or unit or None)[0])
+                else:
+                    u = float(unc)
+        else:
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ValueError(f"Wert {value!r} ist keine Zahl")
+            v, text = float(value), None
+            u = None if unc is None else (abs(read(unc, unit or None)[0]) if isinstance(unc, str) else float(unc))
+        if quantity == "half_life_s" and not v > 0:
+            raise ValueError("Die Halbwertszeit muss größer als 0 sein")
+        return v, u, text
 
     def _decay_records(self, parent: str, decays: Sequence[tuple]) -> list[dict]:
         """``(Tochter, Anteil[, Art[, Unsicherheit]])`` → Datensätze für ``decay_modes``."""
@@ -194,11 +229,13 @@ class UserDB:
         """
         canon = names.normalize(name)
         nid = names.parse(canon)
-        if self._db.has_nuclide(canon) and canon not in self.nuclide_names():
+        if self._db.has_nuclide(canon) and not self._db.nuclide(canon).user:
             raise ValueError(f"{canon} steht schon in der zentralen Datenbank. Für eigene Werte "
                              "add_value() bzw. set_decays() verwenden.")
         if stable and decays:
             raise ValueError("Ein stabiles Nuklid hat keine Zerfallswege")
+        if stable and half_life is not None:
+            raise ValueError("Ein stabiles Nuklid hat keine Halbwertszeit")
         dec_recs = self._decay_records(canon, decays)
 
         rec: dict[str, Any] = {"name": canon, "z": nid.z, "a": nid.a, "isomer": nid.isomer,
@@ -233,7 +270,7 @@ class UserDB:
             raise ValueError(f"Unbekanntes Nuklid {canon}")
         if quantity not in self._db.quantities():
             raise ValueError(f"Unbekannte Größe {quantity!r}; bekannt: {', '.join(sorted(self._db.quantities()))}")
-        v, u, text = self._parse_value(quantity, value, unc)
+        v, u, text = self._parse_value(quantity, value, unc, self._db.quantities().get(quantity))
         self._ensure_base()
         nucs = self._load("nuclides")
         rec = next((r for r in nucs if r.get("name") == canon), None)

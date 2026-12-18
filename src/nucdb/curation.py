@@ -91,7 +91,8 @@ def _blocked_sources(*source_lists: Iterable[dict]) -> set[str]:
 # ------------------------------------------------------------------------------------------
 # Anwenden
 # ------------------------------------------------------------------------------------------
-def _merge_nuclides(existing: list[dict], recs: list[dict], rems: list[dict]) -> list[dict]:
+def _merge_nuclides(existing: list[dict], recs: list[dict], rems: list[dict],
+                    priority: Sequence[str] = ()) -> list[dict]:
     by = {str(r.get("name")): r for r in existing}
     for rem in rems:
         n = by.get(str(rem["key"][0]))
@@ -103,6 +104,9 @@ def _merge_nuclides(existing: list[dict], recs: list[dict], rems: list[dict]) ->
         if vals is not None:
             keep = [v for v in vals if v.get("source") != rem.get("value_source")]
             if keep:
+                if not any(v.get("preferred") for v in keep):     # sonst wäre keiner mehr bevorzugt
+                    from .importers.common import choose_preferred
+                    choose_preferred(keep, list(priority))
                 n["values"][rem["quantity"]] = keep
             else:
                 n["values"].pop(rem["quantity"], None)
@@ -164,15 +168,25 @@ def apply(curation_dir: str | Path, db_dir: str | Path, *, files: Iterable[str] 
         target = root / f"{name}.json"
         existing = read_file(target)[1] if target.is_file() else []
         if name == "nuclides":
-            merged = _merge_nuclides(existing, recs, rems)
+            merged = _merge_nuclides(existing, recs, rems, _priority(root))
         else:
             drop = {_kj(record_key(name, r)) for r in recs} | {_kj(r["key"]) for r in rems}
             merged = [r for r in existing if _kj(record_key(name, r)) not in drop] + copy.deepcopy(recs)
         write_file(target, name, merged)
         counts[name] = len(recs) + len(rems)
-    write_file(root / "changelog.json", "changelog", _load(cur, "changelog"))
+    # Import-Protokoll der Datenbank behalten, Kurationsprotokoll dazu (idempotent)
+    imports = [r for r in _load(root, "changelog") if r.get("file") == "*"]
+    write_file(root / "changelog.json", "changelog",
+               sorted(imports + _load(cur, "changelog"), key=lambda r: str(r.get("changed_at") or "")))
     update_manifest(root)
     return counts
+
+
+def _priority(root: Path) -> list[str]:
+    try:
+        return list(json.loads((root / "manifest.json").read_text(encoding="utf-8")).get("source_priority") or [])
+    except (OSError, ValueError, AttributeError):
+        return []
 
 
 def _strip_blocked_values(rec: dict, blocked: set[str]) -> dict | None:
@@ -380,7 +394,7 @@ class Curation:
         source = self._check_source(source)
         if quantity not in self.central.quantities():
             raise ValueError(f"Unbekannte Größe {quantity!r}")
-        v, u, text = UserDB._parse_value(quantity, value, unc)
+        v, u, text = UserDB._parse_value(quantity, value, unc, self.central.quantities().get(quantity))
         old = next((x.value for x in self.central.nuclide(canon).values(quantity) if x.source == source), None)
         nid = names.parse(canon)
         nucs = _load(self.location, "nuclides")
@@ -437,24 +451,34 @@ class Curation:
                              "bzw. add_decay_mode() verwenden.")
         if stable and decays:
             raise ValueError("Ein stabiles Nuklid hat keine Zerfallswege")
+        if stable and half_life is not None:
+            raise ValueError("Ein stabiles Nuklid hat keine Halbwertszeit")
         modes = []
         for d in decays:
             daughter, frac, *rest = d
             dcanon = names.normalize(daughter)
             if dcanon != canon and not self.central.has_nuclide(dcanon):
                 raise ValueError(f"Tochter {dcanon} steht nicht in der zentralen Datenbank")
-            modes.append({"parent": canon, "daughter": dcanon, "branching": float(frac), "source": source,
-                          "mode": (str(rest[0]) if rest and rest[0] else None)})
+            if frac is not None and not 0 <= float(frac) <= 1:
+                raise ValueError("Verzweigung als Bruchteil 0…1 angeben")
+            modes.append({"parent": canon, "daughter": dcanon, "branching": None if frac is None else float(frac),
+                          "source": source, "mode": (str(rest[0]) if rest and rest[0] else None)})
         rec: dict[str, Any] = {"name": canon, "z": nid.z, "a": nid.a, "isomer": nid.isomer, "stable": bool(stable),
                                "decay_source": source, "note": note or None, "values": {}}
+        old = next((r for r in _load(self.location, "nuclides") if r.get("name") == canon), None)
+        if old is not None:                 # kuratierte Werte behalten (nur T½ wird neu gesetzt)
+            rec["values"] = copy.deepcopy({q: v for q, v in (old.get("values") or {}).items()
+                                           if not (q == "half_life_s" and half_life is not None)})
         if half_life is not None:
             v, u, text = UserDB._parse_value("half_life_s", half_life, half_life_unc)
             rec["values"]["half_life_s"] = [{"value": v, "unc": u, "text": text, "source": source,
                                              "preferred": True}]
+        keys = {_kj(record_key("decay_modes", m)) for m in modes}
         self.location.mkdir(parents=True, exist_ok=True)
         self._save("nuclides", [r for r in _load(self.location, "nuclides") if r.get("name") != canon] + [rec])
         self._save("decay_modes", [r for r in _load(self.location, "decay_modes")
                                    if not (r.get("parent") == canon and r.get("source") == source)] + modes)
+        self._save(REMOVALS, self._replace_paths(canon, source, keys, comment))
         self._commit(["nuclides", "decay_modes"],
                      [self._log("nuclides", canon, None, None, "angelegt", source, comment)])
         return canon
@@ -481,6 +505,25 @@ class Curation:
                                                  rec["branching"], source, comment)])
         return rec
 
+    def _replace_paths(self, parent: str, source: str, keys: set[str], comment: str | None) -> list[dict]:
+        """Entfernungsliste, nachdem alle Wege einer Mutter aus einer Quelle neu gesetzt wurden.
+
+        Wege derselben Quelle, die schon in der Datenbank stehen und nicht mehr vorkommen, werden
+        entfernt (sonst blieben z. B. alte Töchter stehen und die Summe läge über 1).
+        """
+        rems = [r for r in _load(self.location, REMOVALS)
+                if not (r.get("file") == "decay_modes" and _kj(r["key"]) in keys)]
+        have = {_kj(r["key"]) for r in rems if r.get("file") == "decay_modes"}
+        for r in _load(self.db_dir, "decay_modes"):
+            if r.get("parent") != parent or r.get("source") != source:
+                continue
+            k = _kj(record_key("decay_modes", r))
+            if k not in keys and k not in have:
+                rems.append({"file": "decay_modes", "key": json.loads(k), "changed_at": _now(),
+                             "comment": comment or "durch neu gesetzte Zerfallswege ersetzt"})
+                have.add(k)
+        return rems
+
     def set_decays(self, parent: str, decays: Sequence[tuple], *, source: str,
                    comment: str | None = None) -> list[dict]:
         """Alle Zerfallswege eines Nuklids aus einer Quelle setzen und diese Quelle bevorzugen.
@@ -506,8 +549,7 @@ class Curation:
         self.location.mkdir(parents=True, exist_ok=True)
         self._save("decay_modes", [r for r in _load(self.location, "decay_modes")
                                    if not (r.get("parent") == p and r.get("source") == source)] + modes)
-        self._save(REMOVALS, [r for r in _load(self.location, REMOVALS)
-                              if not (r.get("file") == "decay_modes" and _kj(r["key"]) in keys)])
+        self._save(REMOVALS, self._replace_paths(p, source, keys, comment))
         nucs = _load(self.location, "nuclides")
         rec = next((r for r in nucs if r.get("name") == p), None)
         if rec is None:
@@ -641,8 +683,8 @@ class Curation:
         self.add_nuclide(name, source=source, stable=bool(rec.get("stable")), note=rec.get("note"),
                          half_life=None if hl is None else (hl.get("text") or hl.get("value")),
                          half_life_unc=None if hl is None or hl.get("text") else hl.get("unc"),
-                         decays=[(m["daughter"], m.get("branching") if m.get("branching") is not None else 0.0,
-                                  m.get("mode")) for m in modes], comment=comment)
+                         decays=[(m["daughter"], m.get("branching"), m.get("mode")) for m in modes],
+                         comment=comment)
         for q, vals in (rec.get("values") or {}).items():
             if q == "half_life_s":
                 continue

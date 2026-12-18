@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import json
+import os
 from pathlib import Path
 
 from . import elements, schema
@@ -198,29 +199,76 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
     if local and root.resolve() == (Path(__file__).parent / "data").resolve():
         raise ValueError("Eine lokale Datenbank (mit nicht weitergebbaren Quellen) darf nicht in "
                          "die mitgelieferte Momentaufnahme src/nucdb/data gebaut werden")
+    import shutil
+    final, src_root = Path(root), Path(src_root)
+    old_json = list(final.glob("*.json")) if final.is_dir() else []
+    if old_json and not (final / "manifest.json").is_file():
+        raise ValueError(f"{final} enthält JSON-Dateien, aber kein manifest.json – das sieht nicht nach "
+                         "einer NucDB aus; bitte einen leeren Ordner oder eine bestehende NucDB angeben")
+    # in einen Nachbarordner bauen und erst am Ende tauschen: bricht ein Schritt ab, bleibt die alte DB
+    root = final.parent / f".{final.name}.build"
+    if root.exists():
+        shutil.rmtree(root)
+    root.mkdir(parents=True)
+    try:
+        create_base(root, data_version=data_version)
+        limits = LOCAL_IMPORT_LIMITS if local else IMPORT_LIMITS
+        for name, _module, sub in BUILD_STEPS:
+            if name in LOCAL_ONLY and not local:
+                continue
+            res = _run_step(root, name, src_root / sub, download=download, limits=limits, log=log)
+            log(res["summary"])
+        if curation is not None and Path(curation).is_dir():
+            from .curation import apply
+            counts = apply(curation, root, distributable=not local)
+            log(f"Kuration {curation}: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "nichts zu tun"))
+        update_manifest(root, data_version=data_version, **{"import": dict(limits)})
+        final.mkdir(parents=True, exist_ok=True)
+        for p in old_json:
+            p.unlink()
+        for p in root.glob("*.json"):
+            os.replace(p, final / p.name)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def _run_step(root: Path, name: str, src: Path, *, download: bool, limits: dict, log=print) -> dict:
     import importlib
-    root, src_root = Path(root), Path(src_root)
-    root.mkdir(parents=True, exist_ok=True)
-    for p in root.glob("*.json"):
-        p.unlink()
-    create_base(root, data_version=data_version)
-    limits = LOCAL_IMPORT_LIMITS if local else IMPORT_LIMITS
-    for name, module, sub in BUILD_STEPS:
-        if name in LOCAL_ONLY and not local:
-            continue
-        mod = importlib.import_module(module)
-        src = src_root / sub
-        if download and name not in ("pgaa", "placement"):
-            if name == "livechart":
-                from .importers import livechart_fetch
-                livechart_fetch.main(["--db", str(root), "--out", str(src),
-                                      "--min-half-life", str(limits["min_half_life_s"])])
-            else:
-                mod.fetch(src)
-        res = mod.run(root, src, min_intensity=limits["min_intensity"]) if name == "livechart" else mod.run(root, src)
-        log(res["summary"])
-    if curation is not None and Path(curation).is_dir():
-        from .curation import apply
-        counts = apply(curation, root, distributable=not local)
-        log(f"Kuration {curation}: " + (", ".join(f"{k} {v}" for k, v in counts.items()) or "nichts zu tun"))
-    update_manifest(root, data_version=data_version, **{"import": dict(limits)})
+    module = next(m for n, m, _sub in BUILD_STEPS if n == name)
+    mod = importlib.import_module(module)
+    if download:
+        if name == "livechart":
+            from .importers import livechart_fetch
+            rc = livechart_fetch.main(["--db", str(root), "--out", str(src),
+                                       "--min-half-life", str(limits["min_half_life_s"])])
+            if rc:
+                log("WARNUNG: Nicht alle LiveChart-Abfragen sind gelungen; diesen Nukliden fehlen Linien. "
+                    "Den Download später wiederholen.")
+        elif hasattr(mod, "fetch"):
+            mod.fetch(src)
+        elif name not in ("pgaa", "placement"):
+            raise ValueError(f"Für {name} gibt es keinen Download")
+    if name == "livechart":
+        return mod.run(root, src, min_intensity=limits["min_intensity"])
+    return mod.run(root, src)
+
+
+def import_step(root: str | Path, name: str, src: str | Path, *, download: bool = False, log=print) -> dict:
+    """Einen einzelnen Importschritt auf eine bestehende Datenbank anwenden (wie in build_all).
+
+    Nicht weitergebbare Quellen (LOCAL_ONLY) werden nicht in die mitgelieferte Momentaufnahme
+    geschrieben. Die Grenzen (Mindestintensität …) stammen aus dem Manifest der Datenbank.
+    """
+    root = Path(root)
+    if name not in {n for n, _m, _s in BUILD_STEPS}:
+        raise ValueError(f"Unbekannter Importer {name!r}")
+    if name in LOCAL_ONLY and root.resolve() == (Path(__file__).parent / "data").resolve():
+        raise ValueError(f"{name} ist nicht weitergebbar und darf nicht in src/nucdb/data importiert werden")
+    if download and name in ("pgaa", "placement"):
+        raise ValueError(f"Für {name} gibt es keinen Download")
+    try:
+        limits = dict(json.loads((root / "manifest.json").read_text(encoding="utf-8")).get("import") or {})
+    except (OSError, ValueError, AttributeError):
+        limits = {}
+    limits = {**IMPORT_LIMITS, **limits}
+    return _run_step(root, name, Path(src), download=download, limits=limits, log=log)

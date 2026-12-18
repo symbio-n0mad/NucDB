@@ -54,6 +54,23 @@ def dumps_file(name: str, records: Iterable[dict], schema_version: str = schema.
     return head + body + ("\n" if recs else "") + "]}\n"
 
 
+def _copy_mode(path: Path, tmp: str) -> None:
+    """Rechte der alten Datei übernehmen, sonst die üblichen (0666 ohne umask) statt 0600 von mkstemp."""
+    umask = os.umask(0)
+    os.umask(umask)
+    mode = 0o666 & ~umask
+    try:
+        old = os.stat(path).st_mode & 0o7777
+        if old != 0o600:                    # 0600 stammt von älteren Versionen dieser Funktion
+            mode = old
+    except OSError:
+        pass
+    try:
+        os.chmod(tmp, mode)
+    except OSError:
+        pass
+
+
 def atomic_write_text(path: Path, text: str) -> None:
     """Datei ersetzen, ohne dass bei einem Absturz eine halbe Datei zurückbleibt."""
     path = Path(path)
@@ -62,6 +79,7 @@ def atomic_write_text(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
+        _copy_mode(path, tmp)
         os.replace(tmp, path)
     except BaseException:
         try:

@@ -173,10 +173,26 @@ class NuclidePanel(QWidget):
 
 def edit_text(db: NucDB, quantity: str, v: Value) -> tuple[str, str]:
     """Vorbelegung für den Bearbeiten-Dialog: (Wert, Unsicherheit) als Eingabetext."""
-    if v.text:
+    if v.text and _reads_back(db, quantity, v):
         unc = "" if "(" in v.text or v.unc is None else _input(quantity, v.unc)
         return v.text, unc
     return _input(quantity, v.value), "" if v.unc is None else _input(quantity, v.unc)
+
+
+def _reads_back(db: NucDB, quantity: str, v: Value) -> bool:
+    """Originaltext nur vorbelegen, wenn er sich wieder speichern lässt (NUBASE-Texte wie
+    „609.8 s 0.6“ nicht) und denselben Wert ergibt."""
+    from ..overlay import UserDB
+    try:
+        got = UserDB._parse_value(quantity, v.text, None, db.quantities().get(quantity))[0]
+    except (ValueError, TypeError):
+        return False
+    if isinstance(got, str) or isinstance(v.value, str):
+        return got == v.value
+    try:
+        return abs(got - float(v.value)) <= 1e-9 * max(abs(got), abs(float(v.value)), 1e-300)
+    except (TypeError, ValueError):
+        return False
 
 
 def _input(quantity: str, x: Any) -> str:

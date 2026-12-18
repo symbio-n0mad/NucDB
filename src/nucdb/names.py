@@ -47,7 +47,7 @@ def canonical_name(z: int, a: int, isomer: int = 0) -> str:
 _ALIASES = {"d": NuclideId(1, 2), "t": NuclideId(1, 3), "n": NuclideId(0, 1)}
 
 # Isomer-Zusatz: m, m1, m2 … oder g (Grundzustand)
-_ISO = r"(?:(?P<m>[mM])(?P<mn>\d)?|(?P<g>[gG]))?"
+_ISO = r"(?:(?P<m>[mM])(?P<mn>[1-9])?|(?P<g>[gG]))?"
 _SEP = r"\s*[-_ ]?\s*"
 _SYM_FIRST = re.compile(rf"^(?P<sym>[A-Za-z]{{1,3}}){_SEP}(?P<a>\d{{1,3}})\s*{_ISO}$")
 _A_FIRST = re.compile(rf"^(?P<a>\d{{1,3}})\s*{_ISO}{_SEP}(?P<sym>[A-Za-z]{{1,3}})$")
@@ -88,12 +88,17 @@ def _candidates(text: str) -> list[NuclideId]:
     return list(dict.fromkeys(found))
 
 
+# typografische Striche und hochgestellte Ziffern (aus PDFs, Wikipedia: „Co–60“, „⁶⁰Co“)
+_TYPO = str.maketrans({**{c: "-" for c in "‐‑‒–—−"},
+                       **{s: str(i) for i, s in enumerate("⁰¹²³⁴⁵⁶⁷⁸⁹")}})
+
+
 @lru_cache(maxsize=4096)
 def parse(text: str) -> NuclideId:
     """Text → :class:`NuclideId`. Wirft :class:`NuclideNameError` bei unklaren Angaben."""
     if not isinstance(text, str):
         raise NuclideNameError(f"Nuklidname muss Text sein, nicht {type(text).__name__}")
-    t = text.strip()
+    t = text.strip().translate(_TYPO)
     if t.casefold() in _ALIASES and t not in ("N",):  # "N" allein wäre Stickstoff ohne A
         return _ALIASES[t.casefold()]
     cands = _candidates(t)

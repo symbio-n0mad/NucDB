@@ -142,3 +142,78 @@ def test_adopt_own_decays_of_central_nuclide(cur, db, dbdir):
     # übersteht den Neuaufbau (erneutes Anwenden) unverändert
     apply(cur.location, dbdir)
     assert [m.daughter for m in NucDB(dbdir, overlay=False).decay_modes("Po-218")] == ["Pb-214"]
+
+
+def test_set_decays_replaces_old_paths_of_same_source(cur, dbdir):
+    cur.set_decays("Po-218", [("Pb-214", 1.0, "A")], source="TEST-A", comment="neu bewertet")
+    modes = NucDB(dbdir, overlay=False, sources="all").decay_modes("Po-218")
+    assert [(m.daughter, m.branching) for m in modes] == [("Pb-214", 1.0)]
+    # nach einem „Neuaufbau“ ebenso
+    from conftest import MODES
+    write_file(dbdir / "decay_modes.json", "decay_modes", MODES)
+    apply(cur.location, dbdir)
+    assert [m.daughter for m in NucDB(dbdir, overlay=False, sources="all").decay_modes("Po-218")] == ["Pb-214"]
+
+
+def test_readd_nuclide_keeps_values_and_unknown_branching(cur, dbdir):
+    cur.add_nuclide("Og-300", source="TEST-A", half_life="1 s", decays=[("Co-60", None, "A")])
+    cur.add_value("Og-300", "mass_excess_kev", 1000.0, source="TEST-A")
+    cur.add_nuclide("Og-300", source="TEST-A", half_life="2 s", decays=[("Co-60", None, "A")])
+    rec = next(r for r in read_file(cur.location / "nuclides.json")[1] if r["name"] == "Og-300")
+    assert "mass_excess_kev" in rec["values"]
+    db = NucDB(dbdir, overlay=False, sources="all")
+    assert db.nuclide("Og-300").half_life("s") == pytest.approx(2)
+    assert [m.branching for m in db.decay_modes("Og-300")] == [None]
+    with pytest.raises(ValueError, match="0…1"):
+        cur.add_nuclide("Og-301", source="TEST-A", half_life="1 s", decays=[("Co-60", 2.0, "A")])
+
+
+def test_remove_value_leaves_a_preferred_one(cur, dbdir):
+    cur.add_value("Co-60", "half_life_s", "5.3 a", source="TEST-A")
+    cur.remove_value("Co-60", "half_life_s", "TEST-A", comment="Tippfehler")
+    vals = NucDB(dbdir, overlay=False).nuclide("Co-60").values("half_life_s")
+    assert vals and any(v.preferred for v in vals)
+    assert not _errors(dbdir)
+
+
+def test_apply_keeps_import_log(cur, dbdir):
+    from nucdb.importers.common import log_import
+    log_import(dbdir, "TEST-A", "10 Linien")
+    cur.add_value("Co-60", "half_life_s", "5.3 a", source="TEST-B")
+    log = read_file(dbdir / "changelog.json")[1]
+    assert any(r["file"] == "*" for r in log) and any(r["file"] == "nuclides" for r in log)
+    apply(cur.location, dbdir)
+    assert read_file(dbdir / "changelog.json")[1] == log
+
+
+def test_import_step_refuses_local_only_into_package_data():
+    from nucdb.locate import PACKAGE_DATA
+    from nucdb.maintenance import import_step
+    with pytest.raises(ValueError, match="nicht weitergebbar"):
+        import_step(PACKAGE_DATA, "ddep", "db-source/ddep")
+    with pytest.raises(ValueError, match="Download"):
+        import_step(PACKAGE_DATA.parent / "gibt-es-nicht", "placement", "x", download=True)
+
+
+def test_build_all_keeps_old_db_on_failure(tmp_path):
+    from nucdb.maintenance import build_all, create_base
+    root = tmp_path / "db"
+    create_base(root)
+    before = sorted(p.name for p in root.glob("*.json"))
+    with pytest.raises(Exception):
+        build_all(root, tmp_path / "fehlt")
+    assert sorted(p.name for p in root.glob("*.json")) == before
+    other = tmp_path / "fremd"
+    other.mkdir()
+    (other / "x.json").write_text("{}")
+    with pytest.raises(ValueError, match="NucDB"):
+        build_all(other, tmp_path / "fehlt")
+    assert (other / "x.json").is_file()
+
+
+def test_atomic_write_is_readable_for_others(tmp_path):
+    import os, stat
+    from nucdb.fileformat import atomic_write_text
+    p = tmp_path / "a.json"
+    atomic_write_text(p, "{}")
+    assert os.stat(p).st_mode & stat.S_IROTH or os.umask(0o22) & 0o004

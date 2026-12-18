@@ -163,8 +163,17 @@ def _lookup_in(kind: str, unit: str) -> str | None:
     hits = {c for c in table if c.casefold() == folded}
     hits |= {t for a, t in aliases.items() if a.casefold() == folded}
     if len(hits) == 1:
-        return hits.pop()
+        hit = hits.pop()
+        # kein Wechsel der Größenordnung durch die Schreibweise (mBq ≠ MBq, meV ≠ MeV, Ms ≠ ms);
+        # durchgehend groß oder klein Geschriebenes (MS, KEV, mev) bleibt erlaubt
+        if len(hit) == len(u) and not (u.isupper() or u.islower()) and any(a != b and a.casefold() in _CASE_PREFIXES for a, b in zip(u, hit)):
+            return None
+        return hit
     return None
+
+
+#: Präfixe, deren Groß- und Kleinschreibung verschiedene Größenordnungen sind (milli/Mega, pico/Peta)
+_CASE_PREFIXES = frozenset("mp")
 
 
 def lookup(unit: str, kind: str | None = None) -> tuple[str, str]:
@@ -240,7 +249,7 @@ def lambda_to_half_life(lam: float, unc: float | None = None) -> tuple[float, fl
 _NUM = (r"[+\-−]?(?:\d+(?:[   ']\d{3}(?!\d))*(?:[.,]\d+)*|[.,]\d+)"
         r"(?:[eE][+\-−]?\d+)?")
 _QTY = re.compile(
-    rf"^\s*(?P<num>{_NUM})\s*(?:\((?P<paren>\d+)\))?"
+    rf"^\s*(?P<num>{_NUM})\s*(?:\((?P<paren>\d+(?:[.,]\d+)?)\))?"
     rf"(?:\s*(?:±|\+/-|\+-)\s*(?P<pm>{_NUM}))?"
     rf"\s*(?P<unit>.*?)\s*$"
 )
@@ -304,7 +313,11 @@ def _parse_parts(text: str) -> tuple[float, float | None, str]:
     exponent = int(exp_match.group(1).replace("−", "-")) if exp_match else 0
     unc: float | None = None
     if m.group("paren"):
-        unc = int(m.group("paren")) * 10.0 ** (exponent - decimals)
+        p = m.group("paren")
+        if p.isdigit():
+            unc = int(p) * 10.0 ** (exponent - decimals)
+        else:                               # „12.3(1.2)“: Unsicherheit ausgeschrieben, gleiche Einheit
+            unc = float(p.replace(",", ".")) * 10.0 ** exponent
     elif m.group("pm"):
         unc, _ = _clean_number(m.group("pm"))
         unc = abs(unc)
@@ -350,6 +363,8 @@ _AUTO_TIME = ["fs", "ps", "ns", "µs", "ms", "s", "min", "h", "d", "a"]
 def auto_time_unit(seconds: float) -> str:
     """Gut lesbare Zeiteinheit: die größte, in der der Wert noch ≥ 1 ist."""
     s = abs(seconds)
+    if not math.isfinite(s):
+        return "a"
     best = "fs"
     for u in _AUTO_TIME:
         if s >= _TIME[u]:
@@ -374,6 +389,8 @@ def format_measurement(value: float, unc: float | None = None, digits: int = 4) 
     Die Unsicherheit wird auf zwei signifikante Stellen gerundet (bzw. eine, wenn sie mit
     3…9 beginnt), der Wert auf dieselbe Stelle. Ohne Unsicherheit: ``digits`` signifikante Stellen.
     """
+    if not math.isfinite(value):
+        return "∞" if value > 0 else "−∞" if value < 0 else "?"
     if unc is None or unc <= 0 or not math.isfinite(unc):
         return _fmt_number(value, digits)
     umag = math.floor(math.log10(unc))

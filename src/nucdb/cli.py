@@ -542,14 +542,12 @@ IMPORTERS = {"amdc2020": "nucdb.importers.amdc2020", "ddep": "nucdb.importers.dd
 
 
 def cmd_import(args) -> int:
-    import importlib
-    from pathlib import Path
-    from .maintenance import update_manifest
-    mod = importlib.import_module(IMPORTERS[args.source])
-    src = Path(args.src)
-    if args.download:
-        mod.fetch(src)
-    res = mod.run(Path(args.path), src)
+    from .maintenance import import_step, update_manifest
+    try:
+        res = import_step(args.path, args.source, args.src, download=args.download)
+    except ValueError as e:
+        print(f"Fehler: {e}", file=sys.stderr)
+        return 2
     update_manifest(args.path, data_version=args.data_version)
     print(res["summary"])
     return 0

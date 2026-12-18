@@ -68,7 +68,7 @@ class FormDialog(QDialog):
     def try_accept(self) -> bool:
         try:
             self.result_value = self._submit(self.values())
-        except (ValueError, KeyError, OverlayLockedError) as e:
+        except (ValueError, KeyError, TypeError, OSError, OverlayLockedError) as e:
             msg = e.args[0] if isinstance(e, KeyError) and e.args else str(e)
             self.error.setText(str(msg))
             self.error.show()
@@ -168,7 +168,9 @@ class ValueDialog(FormDialog, _CentralMixin):
             self.quantity.setCurrentIndex(max(0, self.quantity.findData(quantity)))
         self.value = self.line("Wert *", "z. B. 5,2714(5) a  ·  2.92e-6 1/s  ·  59.9338", value_text)
         self.unc = self.line("Unsicherheit", "leer = aus der Eingabe (Klammer) bzw. unbekannt", unc_text)
-        self.preferred = self.check("bevorzugter Wert (übersteuert die anderen)", True)
+        self.preferred = self.check("bevorzugter Wert (übersteuert die anderen)",
+                                    True if current is None or not (central or current.user)
+                                    else bool(current.preferred))
         self.add_source_and_comment(central, sources, new_source)
         if current is not None:
             self.quantity.setEnabled(False)
@@ -231,7 +233,8 @@ class EmissionDialog(FormDialog, _CentralMixin):
                 "note": _opt(self.note), **fields, **self.common()}
 
 
-_DECAY_LINE = re.compile(r"^\s*(\S+)\s+(.+?)(?:\s+([A-Za-z][A-Za-z0-9+\-]*))?\s*$")
+# Art darf mit Ziffern beginnen (2B-, 14C, 24Ne, 2p), muss aber einen Buchstaben enthalten
+_DECAY_LINE = re.compile(r"^\s*(\S+)\s+(.+?)(?:\s+(\d*[A-Za-z][A-Za-z0-9+\-]*))?\s*$")
 
 
 def parse_decays(text: str) -> list[tuple]:

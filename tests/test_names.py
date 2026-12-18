@@ -35,3 +35,13 @@ def test_sort_key_order():
 def test_is_canonical():
     assert names.is_canonical("Co-60")
     assert not names.is_canonical("60Co")
+
+
+@pytest.mark.parametrize("text", ["Co–60", "Co‑60", "Co−60", "⁶⁰Co"])
+def test_typographic_dashes_and_superscripts(text):
+    assert names.normalize(text) == "Co-60"
+
+
+def test_isomer_m0_rejected():
+    with pytest.raises(names.NuclideNameError):
+        names.parse("Tc-99m0")

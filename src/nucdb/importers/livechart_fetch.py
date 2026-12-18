@@ -102,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         time.sleep(args.delay)
 
     from concurrent.futures import ThreadPoolExecutor, as_completed
-    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as ex:
+    with ThreadPoolExecutor(max_workers=min(3, max(1, args.workers))) as ex:
         futs = {ex.submit(work, j): j for j in todo}
         for fut in as_completed(futs):
             done += 1

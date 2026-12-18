@@ -20,6 +20,23 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 - Der Editor beendet sich bei SIGTERM sauber (z. B. „Stoppen“ in NucOffice).
 - Behoben: nach Dunkel → Hell blieb ein zuvor markiertes Eingabefeld (T½-Filter) dunkel; `nucdb plot --help` brach
   wegen eines `%` im Hilfetext ab; `| head` hinter einem Befehl führte zu einer Fehlermeldung.
+- Behoben (Gesamtprüfung, Daten): Einheiten in gemischter Schreibweise wechseln nicht mehr die Größenordnung
+  (`mBq/g`, `meV`, `Mb`, `Ms` wurden als MBq/g, MeV, mb, ms gelesen; `mev`, `MS` bleiben erlaubt).
+  `add_nuclide` im Overlay ersetzte ein zentrales Nuklid, wenn es schon eigene Werte hatte. Kuration: neu gesetzte
+  Zerfallswege entfernen die alten derselben Quelle (vorher blieben alte Töchter stehen, Summe über 1); eine
+  unbekannte Verzweigung bleibt bei der Übernahme unbekannt statt 0; erneutes `add_nuclide` behält kuratierte Werte;
+  nach `remove_value` bleibt ein Wert bevorzugt; `apply` behält das Import-Protokoll in `changelog.json`.
+  `nucdb build` baut in einen Nachbarordner und tauscht erst am Ende (ein Abbruch lässt die alte Datenbank stehen;
+  Ordner ohne `manifest.json` werden nicht geleert). `nucdb import` nutzt dieselben Schritte und Grenzen wie
+  `build`, sperrt nicht weitergebbare Quellen für `src/nucdb/data` und stürzt bei `--download` nicht mehr ab.
+  Geschriebene Dateien bekommen die üblichen Rechte statt 0600. LiveChart-Abruf höchstens 3 Verbindungen, Teilausfälle
+  werden gemeldet.
+- Behoben (Eingaben): Textgrößen wie `spin_parity` (`5+`) lassen sich setzen; Werte dürfen jede passende Einheit
+  haben (`1.2 MeV`), Unsicherheiten Dezimalkomma und die Einheit des Werts; T½ ≤ 0 und „stabil“ mit T½ werden
+  abgelehnt. Bearbeiten belegt nur Texte vor, die sich wieder speichern lassen (vorher scheiterten z. B. alle
+  NUBASE-T½), und übernimmt „bevorzugt“ vom vorhandenen Wert. Zerfallsarten mit Ziffer (`2B-`, `14C`, `2p`) im
+  Dialog „Eigene Zerfallswege“. Nuklidnamen mit typografischen Strichen (`Co–60`) und hochgestellten Ziffern (`⁶⁰Co`);
+  `m0` wird abgelehnt. `12.3(1.2) keV` wird gelesen; ∞ und NaN werden angezeigt statt eine Ausnahme auszulösen.
 
 ## 1.6.0 – 2026-12-18
 

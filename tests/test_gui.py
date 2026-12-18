@@ -200,3 +200,18 @@ def test_every_element_and_neutron_can_be_shown(qapp):
         assert w.em_views["beta"][1].rowCount() == 1
     finally:
         w.close()
+
+
+def test_decay_lines_with_digit_modes_and_edit_prefill(tmp_path):
+    pytest.importorskip("PySide6")
+    from nucdb import NucDB
+    from nucdb.gui.dialogs import parse_decays
+    from nucdb.gui.nuclide_panel import edit_text
+    from nucdb.models import Value
+    assert parse_decays("Kr-82 1 2B-\nNe-24 ? 24Ne\nSn-132 ? B-") == [
+        ("Kr-82", 1.0, "2B-"), ("Ne-24", None, "24Ne"), ("Sn-132", None, "B-")]
+    db = NucDB()
+    v = Value(value=609.8, source="X", unc=0.6, text="609.8 s 0.6")       # NUBASE-Text: nicht lesbar
+    assert edit_text(db, "half_life_s", v) == ("609.8 s", "0.6 s")
+    v = Value(value=166339713.06, source="X", unc=25245.5, text="5.2711(0.0008) a")
+    assert edit_text(db, "half_life_s", v)[0] == "5.2711(0.0008) a"
