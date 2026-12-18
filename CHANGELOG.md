@@ -29,6 +29,10 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   Linienvergleich: 31 615 der 31 616 Excel-Linien finden sich in EGAF, Median des σγ-Verhältnisses 1,000. Deren k0 wird
   auf die EGAF-Linien übertragen (`k0_source: PGAA-XLS`), weil EGAF selbst keins nennt.
   `nucdb fetch egaf` prüft die Installation, `nucdb find --prompt` nennt Produkt, σγ, Quelle und „primär“.
+- **Eigene Data Sheets (PDF):** Menü *Nachschlagen* → *Eigenes PDF für A = 60* öffnet eigene PDFs je Massenzahl.
+  A kommt aus dem Dateinamen oder dem Titel der ersten Seite (QtPdf), Unklares wird von Hand zugeordnet; Einlesen im
+  Hintergrund mit Abbruch, danach nur neue und geänderte Dateien; verschobene Dateien werden gemeldet. Datenteil
+  `nucdb.datasheets` (Standardbibliothek).
 - **Lokale Datenbank ohne Importgrenzen:** `build --local` übernimmt alle ENSDF-Linien (auch unter 0,1 %) und die Strahlung
   kurzlebiger Nuklide (T½ < 1 s), sofern abgerufen; das Manifest nennt die Grenzen. Die verteilte Datenbank bleibt gleich.
 - **Einfang-Niveauschema** im Tab „Niveauschema“: `Fe-56(n,γ)` zeigt Primärgammas vom Einfangzustand; die Peak-Suche

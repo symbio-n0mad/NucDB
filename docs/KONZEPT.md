@@ -346,7 +346,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     `prompt_gamma.json`/`activation_gamma.json` von Hand anzulegen. Braucht Schreibfunktionen in
     `db.user` (Spezifikation 8, MINOR-Erweiterung) und einen Dialog wie `EmissionDialog`.
 11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16; Schritte 1 bis 5
-    erledigt 2026-12-18; Release 1.6.0 erst am Ende von Etappe 10, entschieden 2026-12-18; offen: Schritt 6 nach Etappe 10): siehe Abschnitt 15.
+    erledigt 2026-12-18; Release 1.6.0 erst am Ende von Etappe 10, entschieden 2026-12-18; Schritt 6 erledigt 2026-12-18): siehe Abschnitt 15.
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
@@ -516,7 +516,7 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Schritt 4 (Prompt-Gammas) bleibt am Ende dieses Abschnitts: Primärgammas lassen sich erst im fertigen Niveauschema zeigen.
 - Fragliche Quellen bleiben grundsätzlich lokal/privat. Zur veröffentlichten Datenbank siehe Abschnitt 16.
 
-## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 5 erledigt)
+## 15. Plan: Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen (2026-12-16, entschieden; Schritte 1 bis 6 erledigt)
 
 Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintragen. Quellen lassen sich für alle Tools ein- und ausschalten, fremde Quellen sind vom gewählten Nuklid aus schnell erreichbar, und die vier Zerfallsreihen bekommen eine eigene, anklickbare Ansicht.
 
@@ -649,7 +649,10 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - CLI: `nucdb chain` bekommt `--all-paths` (mit seltenen und vermuteten Wegen) und `--csv`.
 - Tests: Nuklide und Enden aller vier Reihen; Anteile an jedem Hauptende ergeben zusammen 1 (Toleranz für gerundete Zweige); keine zwei Kacheln auf demselben Platz; Cluster-Zweige ziehen keine fremden Nuklide herein; Klick, Doppelklick und Export in der GUI.
 
-### Schritt 6: Eigene Data-Sheets als PDF (nach Abschnitt 14)
+### Schritt 6: Eigene Data-Sheets als PDF (erledigt 2026-12-18)
+- Umgesetzt: Datenteil `src/nucdb/datasheets.py` (Erkennung aus Name und Titel, Ausgabejahr, Zuordnung von Hand, Einlesen nur neuer und geänderter Dateien, Lücken, verschwundene Dateien; Standardbibliothek), Oberfläche `gui/datasheets.py` (Abschnitt im Menü „Nachschlagen“, Dialog „Eigene PDFs verwalten …“, Text über QtPdf, Einlesen schrittweise über einen Timer mit Abbruch). Zuordnung in `datasheets.json` im Konfigurationsordner. Tests mit im Test erzeugten PDFs (`tests/test_datasheets.py`).
+- Zusätzlich erkannt: ENSDF-Datenblätter („60Ni Adopted Levels“), Ausgabejahr aus „Nuclear Data Sheets 114 (2013)“.
+- Ursprünglicher Plan:
 - Selten genutzt, deshalb nur ein Abschnitt im Menü „Nachschlagen“: „Eigenes PDF für A = 60“. Ohne eingerichteten Ordner steht dort nur „PDF-Ordner festlegen …“.
 - Zuordnung nach **Massenzahl A**, weil die Data Sheets ganze Massenketten behandeln. Erkannt wird sie aus dem Dateinamen, sonst aus dem Titel auf der ersten Seite („Nuclear Data Sheets for A = 60“), denn heruntergeladene Dateien tragen oft nichtssagende Namen. Gelesen wird mit QtPdf aus PySide6 (an einer DDEP-PDF erprobt), ohne neue Abhängigkeit.
 - Ein Einlesedialog zeigt Treffer, Unklares und Lücken. Unklares ordnet man von Hand zu, geraten wird nicht. Mehrere Ausgaben je A sind möglich, die neueste zuerst.

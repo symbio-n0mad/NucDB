@@ -87,7 +87,7 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 |---|---|
 | Datei | Datenbank wählen, neu laden (F5), beenden (Strg+Q) |
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
-| Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten |
+| Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten, eigene Data Sheets (PDF) |
 | Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen |
 | Hilfe | Kurzanleitung (F1), Dokumentation, Über NucDB |
 
@@ -108,6 +108,25 @@ Zeile der sichtbaren Tabelle und fragt immer nach.
   erscheint nur, wenn es eigene Einträge gibt; *Bearbeiten → Eigene Einträge* öffnet ihn immer.
 - **Quellen:** was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).
 - **Änderungsprotokoll**.
+
+### Eigene Data Sheets (PDF)
+
+Wer die Nuclear Data Sheets oder andere PDFs je Massenkette selbst hat, öffnet sie über das Menü *Nachschlagen*:
+*Eigenes PDF für A = 60* (bei mehreren Ausgaben mit Jahr, die neueste zuerst). Beim ersten Mal steht dort nur
+*PDF-Ordner festlegen …*.
+
+- **Zuordnung nach Massenzahl A**, weil die Data Sheets ganze Massenketten behandeln. Erkannt wird A aus dem Dateinamen
+  (`NDS_A60.pdf`, `A=60`, `a060`, `mass-60`), sonst aus dem Text der ersten beiden Seiten („Nuclear Data Sheets for
+  A = 60“, ENSDF-Datenblätter „60Ni Adopted Levels“). Das Jahr der Ausgabe kommt aus „Nuclear Data Sheets 114 (2013)“
+  oder dem Dateinamen.
+- **Geraten wird nicht:** Ohne oder mit widersprüchlichen Hinweisen (`A60_A61.pdf`) bleibt die Datei unklar. In
+  *Eigene PDFs verwalten …* stehen Unklares zuerst; Doppelklick in die Zeile ordnet A zu (0 = wieder unklar).
+- **Einlesen** läuft im Hintergrund und lässt sich abbrechen; danach werden nur neue und geänderte Dateien gelesen.
+  Der Dialog nennt Treffer, Unklares, Massenzahlen ohne PDF und Dateien, die verschoben oder gelöscht wurden
+  (*Fehlende Dateien vergessen*).
+- Fehlt ein PDF für die Massenzahl, bietet das Menü *Datei zuordnen …* und das freie ENSDF-Datenblatt an.
+- Die PDFs bleiben, wo sie sind. Gespeichert wird nur die Zuordnung (`~/.config/nucdb/datasheets.json`), geöffnet
+  wird im PDF-Programm des Systems. Gelesen wird mit QtPdf aus PySide6.
 
 ### Im Netz nachschlagen
 

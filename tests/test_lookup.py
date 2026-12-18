@@ -170,6 +170,16 @@ def test_menu_bar_lists_targets(win, opened):
     assert opened == ["https://www.nndc.bnl.gov/ensnds/60/Co/adopted.pdf"]
 
 
+def test_menu_bar_offers_own_pdfs(win, opened):
+    m = win.act.lookup_menu
+    win.select_nuclide("Co-60")
+    m.aboutToShow.emit()
+    assert list(entries(m))[-1] == "PDF-Ordner festlegen …"                # ohne Ordner nur das
+    win.act.datasheets.store.assign(__file__, 60)
+    m.aboutToShow.emit()
+    assert list(entries(m))[-2:] == ["Eigenes PDF für A = 60", "Eigene PDFs verwalten …"]
+
+
 def test_follows_visible_tab(win, opened):
     """Nachgeschlagen wird, was im sichtbaren Tab gewählt ist, nicht die alte Auswahl der Nuklidliste."""
     win.select_nuclide("Co-60")

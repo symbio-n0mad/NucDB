@@ -34,6 +34,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#2-welche-datenbank-geladen-wird">2. Welche Datenbank geladen wird</a></li>
 <li><a href="#3-kommandozeile">3. Kommandozeile</a></li>
 <li><a href="#4-editor">4. Editor</a><ul>
+<li><a href="#eigene-data-sheets-pdf">Eigene Data Sheets (PDF)</a></li>
 <li><a href="#im-netz-nachschlagen">Im Netz nachschlagen</a></li>
 <li><a href="#quellen-ein-und-ausschalten">Quellen ein- und ausschalten</a></li>
 <li><a href="#peak-suche">Peak-Suche</a></li>
@@ -162,7 +163,7 @@ mit allen.</p>
 </tr>
 <tr>
 <td>Nachschlagen</td>
-<td>externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten</td>
+<td>externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten, eigene Data Sheets (PDF)</td>
 </tr>
 <tr>
 <td>Ansicht</td>
@@ -191,6 +192,24 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
   erscheint nur, wenn es eigene Einträge gibt; <em>Bearbeiten → Eigene Einträge</em> öffnet ihn immer.</li>
 <li><strong>Quellen:</strong> was jede Quelle liefert, und Häkchen zum Ein- und Ausschalten (siehe unten).</li>
 <li><strong>Änderungsprotokoll</strong>.</li>
+</ul>
+<h3 id="eigene-data-sheets-pdf">Eigene Data Sheets (PDF)</h3>
+<p>Wer die Nuclear Data Sheets oder andere PDFs je Massenkette selbst hat, öffnet sie über das Menü <em>Nachschlagen</em>:
+<em>Eigenes PDF für A = 60</em> (bei mehreren Ausgaben mit Jahr, die neueste zuerst). Beim ersten Mal steht dort nur
+<em>PDF-Ordner festlegen …</em>.</p>
+<ul>
+<li><strong>Zuordnung nach Massenzahl A</strong>, weil die Data Sheets ganze Massenketten behandeln. Erkannt wird A aus dem Dateinamen
+  (<code>NDS_A60.pdf</code>, <code>A=60</code>, <code>a060</code>, <code>mass-60</code>), sonst aus dem Text der ersten beiden Seiten („Nuclear Data Sheets for
+  A = 60“, ENSDF-Datenblätter „60Ni Adopted Levels“). Das Jahr der Ausgabe kommt aus „Nuclear Data Sheets 114 (2013)“
+  oder dem Dateinamen.</li>
+<li><strong>Geraten wird nicht:</strong> Ohne oder mit widersprüchlichen Hinweisen (<code>A60_A61.pdf</code>) bleibt die Datei unklar. In
+  <em>Eigene PDFs verwalten …</em> stehen Unklares zuerst; Doppelklick in die Zeile ordnet A zu (0 = wieder unklar).</li>
+<li><strong>Einlesen</strong> läuft im Hintergrund und lässt sich abbrechen; danach werden nur neue und geänderte Dateien gelesen.
+  Der Dialog nennt Treffer, Unklares, Massenzahlen ohne PDF und Dateien, die verschoben oder gelöscht wurden
+  (<em>Fehlende Dateien vergessen</em>).</li>
+<li>Fehlt ein PDF für die Massenzahl, bietet das Menü <em>Datei zuordnen …</em> und das freie ENSDF-Datenblatt an.</li>
+<li>Die PDFs bleiben, wo sie sind. Gespeichert wird nur die Zuordnung (<code>~/.config/nucdb/datasheets.json</code>), geöffnet
+  wird im PDF-Programm des Systems. Gelesen wird mit QtPdf aus PySide6.</li>
 </ul>
 <h3 id="im-netz-nachschlagen">Im Netz nachschlagen</h3>
 <p>Der Knopf <strong>Nachschlagen</strong> (Strg+L) öffnet das gewählte Nuklid im Browser; der Pfeil daneben zeigt alle Ziele. Der Knopf

@@ -8,6 +8,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu
 
+from .datasheets import Datasheets
 from .lookup_menu import Lookup
 
 if TYPE_CHECKING:
@@ -61,6 +62,8 @@ class EditorActions(QObject):
                                    "(nur mit lokaler Datenbank)")
         self.lookup = Lookup(win.db, win.selected_nuclide, win)
         self.lookup.message.connect(lambda text, ms: win.statusBar().showMessage(text, ms))
+        self.datasheets = Datasheets(win)
+        self.datasheets.message.connect(lambda text, ms: win.statusBar().showMessage(text, ms))
         # Ansicht
         self.chart_follow = self._check("Nuklidkarte folgt der Auswahl", True,
                                         "Eigene Nuklidkarte zeigt das gewählte Nuklid (Karte muss kalibriert sein)")
@@ -149,7 +152,10 @@ class EditorActions(QObject):
         m.clear()
         m.addActions([self.chart, self.chart_nuclide])
         m.addSeparator()
-        self.lookup.add_to(m, name[0] if name else self.win.selected_nuclide())
+        nuclide = name[0] if name else self.win.selected_nuclide()
+        self.lookup.add_to(m, nuclide)
+        m.addSeparator()
+        self.datasheets.add_to(m, nuclide)
 
     def nuclide_menu(self, name: str, line_kev: float | None = None, capture: bool = False) -> QMenu:
         """Kontextmenü zu einem Nuklid außerhalb der Nuklidliste (Peak-Suche, Datenfeld der Plots)."""

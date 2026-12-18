@@ -43,6 +43,11 @@ Nuklids.</p>
 <p>Der Knopf <b>Nachschlagen</b> (Strg+L) öffnet das gewählte Nuklid im Browser, zum Beispiel in NuDat, als
 ENSDF-Datenblatt oder in der LiveChart. Der Pfeil daneben zeigt alle Ziele, <i>Ziele verwalten …</i> ergänzt eigene.
 Geht auch mit einem Rechtsklick auf ein Nuklid.</p>
+<h3>Eigene Data Sheets (PDF)</h3>
+<p>Im Menü <b>Nachschlagen</b> öffnet <i>Eigenes PDF für A = 60</i> ein eigenes Data Sheet zur Massenzahl des gewählten
+Nuklids im PDF-Programm. Beim ersten Mal <i>PDF-Ordner festlegen …</i>: Die Massenzahl wird aus dem Dateinamen
+(<code>A60</code>) oder dem Titel („Nuclear Data Sheets for A = 60“) erkannt, Unklares ordnet man in
+<i>Eigene PDFs verwalten …</i> mit Doppelklick zu. Die Dateien bleiben, wo sie sind.</p>
 <h3>Eigene Nuklidkarte</h3>
 <p>Der orangefarbene Knopf (Strg+K) öffnet eine eigene Karte als Bild oder PDF. Nach dem Kalibrieren folgt sie dem
 gewählten Nuklid.</p>
