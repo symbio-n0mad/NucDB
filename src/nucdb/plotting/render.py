@@ -460,13 +460,14 @@ def nearest(drawn: Drawn, px: float, py: float, max_px: float = 8.0) -> int | No
     return i if math.isfinite(d[i]) and d[i] <= max_px else None
 
 
-def save_figure(data: PlotData, path: str | Path, *, size: tuple[float, float] = (11, 7), dpi: int = 150) -> Path:
-    """Plot als PNG/PDF/SVG speichern (Format aus der Endung)."""
+def save_figure(data: PlotData, path: str | Path, *, size: tuple[float, float] = (11, 7), dpi: int = 150,
+                theme: str = "light") -> Path:
+    """Plot als PNG/PDF/SVG speichern (Format aus der Endung); ``theme="dark"`` für dunklen Hintergrund."""
     path = Path(path)
     fmt = path.suffix.lstrip(".").lower()
     if fmt not in IMAGE_FORMATS:
         raise ValueError(f"Bildformat {fmt or '?'} nicht unterstützt ({', '.join(IMAGE_FORMATS)})")
     fig = Figure(figsize=size)
-    draw(fig, data)
+    draw(fig, data, theme=theme)
     fig.savefig(path, dpi=dpi)
     return path

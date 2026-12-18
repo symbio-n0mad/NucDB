@@ -504,7 +504,7 @@ class PlotTab(QWidget):
             self.btn_data.setEnabled(False)
             return
         self.drawn = draw(self.figure, self.data, highlight=self.current, marked=self.marked,
-                          theme="dark" if theme.is_dark(self) else "light")
+                          theme="dark" if theme.plot_dark(self) else "light")
         self.canvas.draw_idle()
         self.toolbar.update()                  # Ansichtenstapel (Home/Zurück) gilt für den neuen Plot
         self._show_summary()
@@ -780,8 +780,8 @@ class PlotTab(QWidget):
         if p.suffix.lstrip(".").lower() not in IMAGE_FORMATS:
             p = p.with_suffix(".png")
         try:
-            fig = Figure(figsize=tuple(self.figure.get_size_inches()))     # Export immer hell
-            draw(fig, self.data, highlight=self.current, marked=self.marked, theme="light")
+            fig = Figure(figsize=tuple(self.figure.get_size_inches()))     # hell, außer „Grafiken immer dunkel“
+            draw(fig, self.data, highlight=self.current, marked=self.marked, theme=theme.export_theme())
             fig.savefig(p, dpi=150)
         except OSError as e:
             QMessageBox.warning(self, "Export", str(e))

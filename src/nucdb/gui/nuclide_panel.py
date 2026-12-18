@@ -137,7 +137,7 @@ class NuclidePanel(QWidget):
             return
         n = self.db.nuclide(self.current)
         element = element_of(self.db, n.z)
-        el = element.name_de
+        el = i18n.element_name(element)
         mt = mass_text(n, element)
         self.header.setText(
             f"<b style='font-size:14pt'>{n.name}</b> &nbsp;{el}<br>Z={n.z} N={n.n} A={n.a}"

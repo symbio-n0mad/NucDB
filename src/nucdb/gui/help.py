@@ -61,7 +61,8 @@ kommt. Die Einstellung gilt für alle Programme, die NucDB nutzen; abgeschaltete
 Statusleiste.</p>
 <h3>Sprache und Farben</h3>
 <p><i>Ansicht → Sprache / Language</i> schaltet zwischen Deutsch und Englisch um (nach einem Neustart),
-<i>Ansicht → Farbschema</i> zwischen System, Hell und Dunkel (sofort).</p>
+<i>Ansicht → Farbschema</i> zwischen System, Hell und Dunkel (sofort). Im selben Menü: Grafiken wie die Oberfläche
+(Export hell) oder immer hell bzw. immer dunkel (dann auch dunkel exportiert).</p>
 <h3>Tasten</h3>
 <table cellpadding="3">
 <tr><td>F1</td><td>diese Kurzanleitung</td></tr>
@@ -122,7 +123,8 @@ NucDB and do not change the bundled database. The <b>Own entries</b> tab appears
 The setting applies to all programs that use NucDB; switched-off sources are shown in yellow in the status bar.</p>
 <h3>Language and colours</h3>
 <p><i>View → Sprache / Language</i> switches between German and English (after a restart),
-<i>View → Colour scheme</i> between System, Light and Dark (immediately). The documentation
+<i>View → Colour scheme</i> between System, Light and Dark (immediately). In the same menu: graphics like the
+interface (light export) or always light or always dark (then also exported dark). The documentation
 (<i>Help → Documentation</i>) is written in German.</p>
 <h3>Keys</h3>
 <table cellpadding="3">

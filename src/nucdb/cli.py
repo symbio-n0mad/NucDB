@@ -25,14 +25,48 @@ Beispiele::
 from __future__ import annotations
 
 import argparse
+import builtins
+import os
+import re
 import sys
 
 from . import SCHEMA_VERSION, __version__, units
+from .gui import i18n  # nur Standardbibliothek; Qt lädt erst i18n.install() im Editor
 from .db import NucDB, UnknownNuclideError
 from .names import NuclideNameError
 
 #: wie nucdb.plotting.CONNECT (hier ohne Import, damit die Hilfe schnell bleibt; ein Test prüft die Gleichheit)
 CONNECT_CHOICES = ("z", "n", "a", "magic", "stable", "z_minus_n", "n_minus_z", "n_over_z")
+
+
+def print(*args, **kw) -> None:  # noqa: A001 - Ausgaben in der gewählten Sprache (--lang, NUCDB_LANG)
+    if i18n.language() == "de":
+        builtins.print(*args, **kw)
+    else:
+        builtins.print(*(_translate(a) if isinstance(a, str) else a for a in args), **kw)
+
+
+_COLUMNS = re.compile(r"(\s{2,})")
+
+
+def _translate(text: str) -> str:
+    """Ganze Zeile übersetzen; sonst Spalte für Spalte (durch zwei oder mehr Leerzeichen getrennt, Tabellenausgaben)."""
+    return "\n".join(_translate_line(line) for line in text.split("\n"))
+
+
+def _translate_line(line: str) -> str:
+    t = i18n.tr(line)
+    if t != line or not _COLUMNS.search(line.strip()):
+        return t
+    out = []
+    for part in _COLUMNS.split(line):
+        if not part.strip() or _COLUMNS.fullmatch(part):
+            out.append(part)
+        elif (t := i18n.tr(part)) != part or part[0] + part[-1] not in ("[]", "()"):
+            out.append(t)
+        else:
+            out.append(part[0] + i18n.tr(part[1:-1]) + part[-1])
+    return "".join(out)
 
 
 def _open(args) -> NucDB:
@@ -83,12 +117,13 @@ def cmd_sources(args) -> int:
     index = selection.SourceIndex(db.location)
     for key, src in db.sources().items():
         if key in selection.ALWAYS_ON:
-            print(f"immer an  {key:16s} {src.get('title') or ''}")
+            print(f"immer an  {key:16s}  {src.get('title') or ''}")
             continue
         effects = index.effects(key, disabled)
         off = key in disabled
-        print(f"{'aus' if off else 'an':8s}  {key:16s} {src.get('title') or ''}")
-        print(f"{'':10s}liefert: " + (", ".join(f"{e.label} ({e.total})" for e in effects) or "derzeit nichts"))
+        print(f"{'aus' if off else 'an':8s}  {key:16s}  {src.get('title') or ''}")
+        print(f"{'':10s}" + i18n.tr("liefert") + ": "
+              + (", ".join(i18n.tr(f"{e.label} ({e.total})") for e in effects) or i18n.tr("derzeit nichts")))
         if off:
             for e in effects:
                 print(f"{'':10s}ohne sie: {e.text}")
@@ -144,7 +179,7 @@ def cmd_element(args) -> int:
         print("  Atomgewicht:    — (kein Standardatomgewicht, keine stabilen Isotope; "
               "Molmasse des einzelnen Nuklids verwenden)")
     else:
-        text = f"  Angabe: {el.get('atomic_weight_text')}" if el.get("atomic_weight_text") else ""
+        text = i18n.tr(f"  Angabe: {el.get('atomic_weight_text')}") if el.get("atomic_weight_text") else ""
         unc = f" ± {el.atomic_weight_unc:g}" if el.atomic_weight_unc is not None else ""
         print(f"  Atomgewicht:    {el.atomic_weight}{unc}  ({el.get('atomic_weight_source', '?')}){text}")
         if el.atomic_weight_interval:
@@ -181,7 +216,7 @@ def cmd_find(args) -> int:
         if m.kind == "prompt":
             sig = line.sigma_partial_b
             it_s = (f"→ {line.product or '?':8s} " + ("" if sig is None else f"σγ {sig:.4g} b ") + f"({line.source}"
-                    + (", primär)" if line.fields.get("primary") else ")"))
+                    + (", " + i18n.tr("primär") + ")" if line.fields.get("primary") else ")"))
         print(f"{m.energy_kev:12.4f} keV  Δ={m.delta_kev:+8.3f}  {m.kind:14s} {who!s:12s} {it_s}")
     return 0
 
@@ -311,9 +346,9 @@ def _chain_all_paths(db, args) -> int:
         mark = "" if tier == series.MAIN else f"  [{series.TIER_TEXT[tier]}]"
         print(f"{name:12s} {n.format_half_life():22s} {frac:>12s}{mark}")
         for b in v.out(name):
-            extra = [series.TIER_TEXT[b.tier]] if b.tier != series.MAIN else []
+            extra = [i18n.tr(series.TIER_TEXT[b.tier])] if b.tier != series.MAIN else []
             if b.marker:
-                extra.append(f"{series.MARKER_TEXT[b.marker]}, nicht weiterverfolgt")
+                extra.append(i18n.tr(f"{series.MARKER_TEXT[b.marker]}, nicht weiterverfolgt"))
             print(f"    → {b.target_text:12s} {series.mode_text(b.mode):10s} {b.branching_text():24s} "
                   f"[{b.source}]" + (f"  ({'; '.join(extra)})" if extra else ""))
     for n, why in v.open_ends.items():
@@ -333,21 +368,21 @@ def cmd_plot(args) -> int:
     if args.list:
         print("Vorlagen:")
         for p in PRESETS.values():
-            print(f"  {p.key:16s} {p.label}")
+            print(f"  {p.key:16s}  {p.label}")
         for p in store.presets.values():
-            print(f"  {p.key:16s} {p.label}  [eigene]")
+            print(f"  {p.key:16s}  {p.label}  [eigene]")
         print("Größen (--x, --y, --color; auch Ausdrücke wie 'z/sqrt(q_alpha_mev)'):")
         for f in fields(db, store.formulas).values():
             extra = "  [Kategorie]" if f.categorical else f"  [= {f.formula}]" if f.formula else ""
-            print(f"  {f.key:32s} {f.title}{extra}")
+            print(f"  {f.key:32s}  {f.title}{extra}")
         for key, err in formula_errors(db, store.formulas).items():
             print(f"  {key:32s} UNGÜLTIG: {err}")
-        print("Funktionen in Ausdrücken: " + ", ".join(FUNCTIONS))
-        print("Zustände (--states): " + ", ".join(STATES))
+        print(i18n.tr("Funktionen in Ausdrücken: ") + ", ".join(FUNCTIONS))
+        print(i18n.tr("Zustände (--states): ") + ", ".join(STATES))
         print("Zerfallsart (--decay): " + ", ".join(DECAY_FILTERS) + "  (auch alpha, b-, b+, ec, sf)")
-        print("Gerade/ungerade (--parity): " + ", ".join(f"{k} = {v}" for k, v in EVEN_ODD.items()))
-        print("Verbinden (--connect): " + ", ".join(f"{k} = {v}" for k, v in CONNECT.items()))
-        print("Ausgleichsgerade (--fit): " + ", ".join(f"{k} = {v}" for k, v in FITS.items()))
+        print("Gerade/ungerade (--parity): " + ", ".join(f"{k} = {i18n.tr(v)}" for k, v in EVEN_ODD.items()))
+        print("Verbinden (--connect): " + ", ".join(f"{k} = {i18n.tr(v)}" for k, v in CONNECT.items()))
+        print("Ausgleichsgerade (--fit): " + ", ".join(f"{k} = {i18n.tr(v)}" for k, v in FITS.items()))
         return 0
     if not args.output:
         print("Fehler: Zieldatei fehlt (-o bild.png oder -o daten.csv)", file=sys.stderr)
@@ -398,6 +433,9 @@ def cmd_plot(args) -> int:
         print(f"Fehler: {e.args[0]}", file=sys.stderr)
         return 2
     out = args.output
+    if os.path.exists(out) and not args.force:
+        print(f"Fehler: {out} gibt es schon (überschreiben mit --force)", file=sys.stderr)
+        return 2
     fmt = out.rsplit(".", 1)[-1].lower() if "." in out else ""
     if fmt in ("csv", "dat", "txt"):
         write_table(data, out)
@@ -409,8 +447,8 @@ def cmd_plot(args) -> int:
             print(f"Fehler: Bilder brauchen matplotlib ({install_hint('plot')}); "
                   "Daten gehen ohne: -o datei.csv oder .dat", file=sys.stderr)
             return 2
-        save_figure(data, out, size=(args.width, args.height), dpi=args.dpi)
-    print(f"{out}: {len(data)} Nuklide" + (f" ({data.skipped} ohne Wert ausgelassen)" if data.skipped else ""))
+        save_figure(data, out, size=(args.width, args.height), dpi=args.dpi, theme="dark" if args.dark else "light")
+    print(i18n.tr(f"{out}: {len(data)} Nuklide") + (i18n.tr(f" ({data.skipped} ohne Wert ausgelassen)") if data.skipped else ""))
     for f in data.fits:
         print(f"Ausgleichsgerade{' ' + f.label if f.label else ''}: {f.formula()}")
     return 0
@@ -483,7 +521,7 @@ def cmd_validate(args) -> int:
     root = find_database(args.path or args.db)
     issues = validate(root, overlay=args.overlay, distributable=args.distributable)
     for i in issues:
-        print(i)
+        print(str(i).replace(i.message, i18n.tr(i.message)) if i.message else str(i))
     errors = sum(1 for i in issues if i.level == "error")
     print(f"{root}: {errors} Fehler, {len(issues) - errors} Warnungen")
     return 1 if errors else 0
@@ -540,6 +578,7 @@ def cmd_editor(args) -> int:
               file=sys.stderr)
         return 2
     argv = ([args.db] if args.db else []) + (["--curation", args.curation] if args.curation else [])
+    argv += ["--lang", args.lang] if args.lang else []
     return gui_main(argv + (["--no-overlay"] if args.no_overlay else []))
 
 
@@ -556,6 +595,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--db", help="Datenbankordner (Standard: automatisch suchen)")
     p.add_argument("--no-overlay", action="store_true", help="Ergänzungsdatenbank nicht verwenden")
     p.add_argument("--all-sources", action="store_true", help="auch abgeschaltete Quellen verwenden")
+    p.add_argument("--lang", choices=tuple(i18n.LANGUAGES),
+                   help="Sprache der Ausgaben (Standard: NUCDB_LANG, sonst Systemsprache)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("info", help="Datenbank, Version und Quellen anzeigen").set_defaults(func=cmd_info)
@@ -617,18 +658,20 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--magic", action="store_true", help="magische Zahlen einzeichnen")
     s.add_argument("--decay", help="nur Nuklide mit dieser Zerfallsart: alpha, b-, b+, sf, p, n, it, andere")
     s.add_argument("--parity", choices=("gg", "gu", "ug", "uu", "none"), help="gerade/ungerade (Z, N)")
-    s.add_argument("--z", dest="z_range", metavar="BEREICH", help="Bereich für Z, z. B. 82-92, 82-, -20")
-    s.add_argument("--n", dest="n_range", metavar="BEREICH", help="Bereich für N")
-    s.add_argument("--a", dest="a_range", metavar="BEREICH", help="Bereich für A")
+    s.add_argument("--z", dest="z_range", metavar="RANGE", help="Bereich für Z, z. B. 82-92, 82-, -20")
+    s.add_argument("--n", dest="n_range", metavar="RANGE", help="Bereich für N")
+    s.add_argument("--a", dest="a_range", metavar="RANGE", help="Bereich für A")
     s.add_argument("--connect", choices=(*CONNECT_CHOICES, "none"),
                    help="Linien: Isotope (z), Isotone (n), Isobare (a), magische Zahlen (magic), stabile (stable), "
                         "gleiches Z − N (z_minus_n), N − Z (n_minus_z) oder N/Z (n_over_z)")
     s.add_argument("--fit", choices=("all", "groups", "none"), help="Ausgleichsgerade über alle Punkte oder je Gruppe")
-    s.add_argument("--where", metavar="AUSDRUCK", help="Bedingung, z. B. 'q_alpha_kev > 0 and a % 4 == 0'")
+    s.add_argument("--where", metavar="EXPR", help="Bedingung, z. B. 'q_alpha_kev > 0 and a %% 4 == 0'")
     s.add_argument("--title")
     s.add_argument("--width", type=float, default=11, help="Bildbreite in Zoll")
     s.add_argument("--height", type=float, default=7, help="Bildhöhe in Zoll")
     s.add_argument("--dpi", type=int, default=150)
+    s.add_argument("--dark", action="store_true", help="dunkles Farbschema (Standard: hell, druckfreundlich)")
+    s.add_argument("--force", action="store_true", help="vorhandene Zieldatei überschreiben")
     s.set_defaults(func=cmd_plot)
 
     s = sub.add_parser("formula", help="Eigene Plot-Größen (Formeln): list, add NAME AUSDRUCK, remove NAME")
@@ -696,15 +739,55 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _lang_arg(argv: list[str]) -> str | None:
+    """--lang vor dem eigentlichen Parsen lesen (die Hilfe soll schon übersetzt sein)."""
+    for i, a in enumerate(argv):
+        if a == "--lang" and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith("--lang="):
+            return a.split("=", 1)[1]
+    return None
+
+
+def _translate_parser(p: argparse.ArgumentParser, seen: set | None = None) -> None:
+    """Hilfetexte, Beschreibungen und Platzhalter aller (Unter-)Befehle übersetzen."""
+    seen = set() if seen is None else seen
+    if id(p) in seen:
+        return
+    seen.add(id(p))
+    if p.description:
+        p.description = i18n.tr(p.description)
+    for a in p._actions:
+        if isinstance(a.help, str) and a.help != argparse.SUPPRESS:
+            a.help = i18n.tr(a.help)
+        if isinstance(a.metavar, str):
+            a.metavar = i18n.tr(a.metavar)
+        if isinstance(a, argparse._SubParsersAction):
+            for ca in a._choices_actions:
+                if isinstance(ca.help, str):
+                    ca.help = i18n.tr(ca.help)
+            for sp in a.choices.values():
+                _translate_parser(sp, seen)
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    argv = sys.argv[1:] if argv is None else list(argv)
+    i18n.activate(i18n.cli_language(_lang_arg(argv)))
+    parser = build_parser()
+    if i18n.language() != "de":
+        _translate_parser(parser)
+        i18n.install_matplotlib()                # Achsentitel, Legenden und Hinweise in Bildern
+    args = parser.parse_args(argv)
     try:
         return args.func(args)
+    except BrokenPipeError:                     # Ausgabe in „| head“ o. Ä. abgebrochen
+        sys.stdout = open(os.devnull, "w")      # noqa: SIM115 - nur damit das Beenden nicht noch einmal scheitert
+        return 0
     except (UnknownNuclideError, NuclideNameError, units.UnitError, FileNotFoundError, ValueError) as e:
-        print(f"Fehler: {e}", file=sys.stderr)
+        print("Fehler: " + i18n.tr(str(e)), file=sys.stderr)
         return 2
     except KeyError as e:                       # z. B. unbekanntes Element
-        print(f"Fehler: {e.args[0] if e.args else e}", file=sys.stderr)
+        print("Fehler: " + i18n.tr(str(e.args[0] if e.args else e)), file=sys.stderr)
         return 2
 
 

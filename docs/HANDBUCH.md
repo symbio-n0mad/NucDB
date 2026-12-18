@@ -77,6 +77,15 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 Sind Quellen abgeschaltet, weist jeder Befehl darauf hin (Fehlerausgabe); `nucdb --all-sources …` rechnet einmalig
 mit allen.
 
+**Sprache:** Die Ausgaben erscheinen in der Sprache des Systems (Deutsch auf deutschem System, sonst Englisch).
+`NUCDB_LANG=de` bzw. `NUCDB_LANG=en` legt sie fest, `nucdb --lang en …` gilt für einen Aufruf (auch für die Hilfe
+`nucdb --lang en plot --help`). Zahlen und CSV-Spalten sind in beiden Sprachen gleich (Dezimalpunkt), damit Skripte sie
+lesen können. `--lang` und `NUCDB_LANG` gelten auch für den Editor (`nucdb editor --lang en`).
+
+**Dateien:** `nucdb plot … -o DATEI` überschreibt eine vorhandene Datei nur mit `--force`; `--dark` speichert das Bild
+mit dunklem Hintergrund (Standard hell, druckfreundlich). Rückgabewert 0 bei Erfolg, sonst ≠ 0, Fehlermeldungen auf
+stderr. Die Kommandozeile lädt kein Qt und läuft auch ohne Bildschirm (SSH, Server).
+
 Nuklidnamen dürfen in jeder gängigen Schreibweise stehen: `Co-60`, `60Co`, `Co60`, `Tc-99m`.
 
 ## 4. Editor
@@ -96,8 +105,10 @@ Neustart an. Beim ersten Start gilt die Sprache des Systems (Deutsch auf deutsch
 erscheinen auch Zahlen mit Dezimalpunkt; die Eingabe versteht weiter beides. Diese Dokumentation gibt es nur auf Deutsch.
 
 **Farbschema:** *Ansicht → Farbschema* wählt *System* (Stil und Farben des Systems), *Hell* oder *Dunkel*; der Wechsel
-gilt sofort und wird gemerkt. Zerfallsreihen, Niveauschema und Plots folgen dem Schema; exportierte Plot-Bilder sind
-immer hell, damit sie sich drucken und in Berichte übernehmen lassen. Die HTML-Dokumentation folgt der Einstellung
+gilt sofort und wird gemerkt. Für die Grafiken (Plots, Zerfallsreihen, Niveauschema) gibt es im selben Menü drei
+Möglichkeiten: *Grafiken wie Oberfläche (Export hell)* – Standard, exportierte Bilder sind hell, damit sie sich drucken
+und in Berichte übernehmen lassen –, *Grafiken immer hell* und *Grafiken immer dunkel (auch Export)*: dann sind Anzeige
+und Export dunkel, auch bei heller Oberfläche. Die HTML-Dokumentation folgt der Einstellung
 des Browsers.
 
 Was zu einer Tabelle passt, steht auch im **Rechtsklick-Menü** der Tabelle. „Entfernen“ wirkt auf die gewählte
@@ -618,29 +629,38 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt `NUCDB_I18N_MISSING=datei nucd
   trifft den Atlas-Wert 13,4 b). Sr-88 fehlt (R-Matrix mit Untergrund, nicht umgesetzt).
   Direkt nachschlagen: `python -m nucdb.importers.endf <archiv> Co-59 Au-197`.
 
-## 8. Eigene Programmdatei (ohne Python)
+## 8. Eigenes Programmpaket (ohne Python)
 
-Wer den Editor ohne Python-Installation nutzen will, baut sich daraus selbst eine Programmdatei.
+Wer NucDB ohne Python-Installation nutzen will, baut sich daraus selbst ein Programmpaket.
 Veröffentlicht werden keine – nur der Quellcode.
 
 ```
 python -m venv .venv
 .venv/bin/python -m pip install -e ".[gui,chart,bundle]"      # Windows: .venv\Scripts\python …
 .venv/bin/python tools/make_exe.py                            # --no-chart: ohne Nuklidkarte
+.venv/bin/python tools/make_exe.py --appimage                 # Linux: zusätzlich ein AppImage
 ```
 
-Ergebnis: Ordner `dist/NucDB-Editor/` mit `NucDB-Editor` bzw. `NucDB-Editor.exe` und ein ZIP
-daneben (≈ 420 MB entpackt, ≈ 250 MB gepackt). Enthalten sind Editor, Plots, Nuklidkarte, die
-mitgelieferte Datenbank und die HTML-Doku, keine Kommandozeile. Gebaut wird für das System, auf dem
-man baut (Windows-Programm nur unter Windows). Die Datei ist nicht signiert; Windows warnt beim
-ersten Start (SmartScreen: „Weitere Informationen“ → „Trotzdem ausführen“).
+Ergebnis: Ordner `dist/NucDB/` mit dem Programm `NucDB` (Windows: `NucDB.exe` und `nucdb-cli.exe`) und daneben
+`dist/NucDB-<version>-linux-x86_64.zip` bzw. `NucDB-<version>-windows-x64.zip`, mit `--appimage` außerdem
+`dist/NucDB-<version>-x86_64.AppImage` (braucht `appimagetool` im PATH oder in `APPIMAGETOOL`). Enthalten sind Editor,
+Plots, Nuklidkarte, Kommandozeile, Übersetzungen, die mitgelieferte Datenbank, die HTML-Doku und unter `licenses/` die
+Lizenztexte aller mitgepackten Bibliotheken (Qt/PySide6 LGPL, PyMuPDF AGPL …). Gebaut wird für das System, auf dem man
+baut (Windows-Paket nur unter Windows). Nichts ist signiert; Windows warnt beim ersten Start (SmartScreen: „Weitere
+Informationen“ → „Trotzdem ausführen“).
 
-Die Programmdatei findet ihre Datenbank selbst (Abschnitt 2): ohne NucOffice die eingepackte, mit
-NucOffice dessen Datenordner; andere über *Datei → Datenbank wählen …*. Prüfen ohne Fenster:
-`NucDB-Editor --selftest` (Datenbank, NucOffice, Nuklidkarte samt Probe-Kachelung).
+Ohne Argumente öffnet `NucDB` den Editor, mit Argumenten arbeitet es als Kommandozeile: `NucDB info`,
+`NucDB find 609.3`, `NucDB editor ORDNER`. Unter Windows hat das Fenster-Programm keine Konsole; dort für die
+Kommandozeile `nucdb-cli.exe` nehmen. Das Paket findet seine Datenbank selbst (Abschnitt 2): ohne NucOffice die
+eingepackte, mit NucOffice dessen Datenordner; andere über *Datei → Datenbank wählen …*. Einstellungen liegen im
+Benutzerordner, das Paket selbst bleibt unverändert.
 
-Weitergabe: NucDB steht unter GPL, PyMuPDF unter AGPL, die Daten unter DATA-LICENSE.md – Quellcode
-und Lizenzen gehören dazu.
+`NucDB --selftest` (Windows: `nucdb-cli.exe --selftest`) prüft ohne Fenster Datenbank, Doku, Übersetzungen,
+Kommandozeile, den Start des Editors und die Nuklidkarte samt Probe-Kachelung; `make_exe.py` führt ihn nach dem Bauen
+aus.
+
+Weitergabe: NucDB steht unter GPL, PyMuPDF unter AGPL, Qt unter LGPL, die Daten unter DATA-LICENSE.md – Quellcode und
+Lizenzen gehören dazu.
 
 ## 9. Release
 

@@ -12,6 +12,12 @@ from nucdb.maintenance import create_base, update_manifest
 YEAR = 365.2422 * 86400
 
 
+@pytest.fixture(autouse=True)
+def _german_cli(monkeypatch):
+    """Tests prüfen deutsche Ausgaben; englische eigens mit --lang en (die Standardsprache folgt dem System)."""
+    monkeypatch.setenv("NUCDB_LANG", "de")
+
+
 def _hl(value, src="TEST-A", **kw):
     return {"value": value, "source": src, **kw}
 

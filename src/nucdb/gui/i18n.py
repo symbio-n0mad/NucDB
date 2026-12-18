@@ -23,6 +23,8 @@ from pathlib import Path
 CATALOG = Path(__file__).with_name("i18n_en.json")
 LANGUAGES = {"de": "Deutsch", "en": "English"}
 SETTINGS_KEY = "ui/language"
+#: Umgebungsvariable, die die gespeicherte Wahl übersteuert (TOOL-SPEC 9.1); ``--lang`` übersteuert beides
+ENV = "NUCDB_LANG"
 DEFAULT = "de"
 
 _lang = "de"
@@ -53,8 +55,32 @@ def system_language() -> str:
     return "de" if QLocale.system().language() == QLocale.Language.German else "en"
 
 
+def env_language() -> str | None:
+    """Sprache aus ``NUCDB_LANG`` (``de``/``en``), sonst ``None``."""
+    v = os.environ.get(ENV, "").strip().lower()[:2]
+    return v if v in LANGUAGES else None
+
+
+def locale_language() -> str:
+    """Systemsprache ohne Qt (für die Kommandozeile): Deutsch bei deutscher Locale, sonst Englisch."""
+    for k in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(k, "").split(":")[0].strip()
+        if v and v not in ("C", "POSIX") and not v.startswith("C."):
+            return "de" if v.lower().startswith("de") else "en"
+    import locale
+    loc = (locale.getlocale()[0] or "").lower()
+    return "de" if loc.startswith(("de", "german")) else "en"
+
+
+def cli_language(explicit: str | None = None) -> str:
+    """Sprache der Kommandozeile: ``--lang``, sonst ``NUCDB_LANG``, sonst die Systemsprache."""
+    return explicit if explicit in LANGUAGES else env_language() or locale_language()
+
+
 def saved_language() -> str:
-    """Gewählte Sprache; ohne Wahl die des Systems."""
+    """Gewählte Sprache (``NUCDB_LANG`` übersteuert); ohne Wahl die des Systems."""
+    if env := env_language():
+        return env
     v = _settings().value(SETTINGS_KEY, None)
     return v if v in LANGUAGES else system_language()
 
@@ -130,8 +156,9 @@ def _pattern(s: str, strict: bool = False) -> str | None:
     for rx, en, _k in _patterns:
         m = rx.match(s)
         if m:
-            groups = tuple(_text.get(g, g) for g in m.groups())
-            if strict and any(_PROSE.search(g) and g not in _text.values() for g in groups):
+            orig = m.groups()
+            groups = tuple(_text.get(g) or (_tr(g, True) if _WORD.search(g) else g) for g in orig)
+            if strict and any(_PROSE.search(o) and t == o and o not in _text.values() for o, t in zip(orig, groups)):
                 continue
             return _fmt(en, groups)
     return None
@@ -302,12 +329,32 @@ def _install_qt() -> None:
     for n in ("getOpenFileName", "getSaveFileName", "getOpenFileNames"):
         _wrap_static(W.QFileDialog, n, (1, 3))
     _wrap_static(W.QFileDialog, "getExistingDirectory", (1,))
+    install_matplotlib()
+
+
+def element_name(el) -> str:
+    """Elementname in der Sprache der Oberfläche (``Element.name_de`` bzw. ``name_en``)."""
+    return el.name_de if _lang == "de" else el.name_en
+
+
+def activate(lang: str) -> None:
+    """Sprache ohne Qt festlegen (Kommandozeile): danach übersetzt :func:`tr`."""
+    global _lang
+    _lang = lang if lang in LANGUAGES else DEFAULT
+    tr.cache_clear()
+    if _lang != "de":
+        load_catalog()
+
+
+def install_matplotlib() -> None:
+    """Texte in matplotlib-Grafiken übersetzen (Achsen, Titel, Legenden, Hinweise): über ``Text.set_text``."""
     try:
-        from matplotlib.axes import Axes
-        for n in ("set_xlabel", "set_ylabel", "set_title"):
-            _wrap(Axes, n)
+        from matplotlib.text import Text
     except ImportError:                          # Plots sind ein Extra
-        pass
+        return
+    if not getattr(Text.set_text, "_nucdb_i18n", False):
+        _wrap(Text, "set_text")
+        Text.set_text._nucdb_i18n = True
 
 
 def install(lang: str) -> None:

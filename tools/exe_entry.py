@@ -1,20 +1,86 @@
-"""Einstieg der Programmdatei (PyInstaller): startet den Editor.
+"""Einstieg des Programmpakets (PyInstaller, TOOL-SPEC 12.4).
 
-``NucDB-Editor --selftest`` prüft ohne Fenster, ob Datenbank und Nuklidkarten-Module da sind.
+Ohne Argumente öffnet sich der Editor, mit Argumenten läuft die Kommandozeile (``NucDB info``, ``NucDB find 609.3``,
+``NucDB editor ORDNER``). ``--selftest`` prüft ohne Fenster Start, Datenbank, Doku, Übersetzungen, Kommandozeile
+und Nuklidkarten-Module; Rückgabewert 0 = alles in Ordnung.
 """
 import sys
 
 
 def selftest() -> int:
-    from nucdb import NucDB
-    from nucdb.gui.chartviewer import missing_build_modules
+    import io
+    import os
+    from contextlib import redirect_stdout
+
+    from nucdb import NucDB, __version__
     from nucdb.locate import nucoffice_database, packaged_database
-    db = NucDB(sources="all")
-    missing = missing_build_modules()
-    lines = [f"Datenbank: {db.location} (Daten {db.data_version}, {len(db.nuclides())} Nuklide)",
-             f"mitgeliefert: {packaged_database()}", f"NucOffice: {nucoffice_database()}",
-             "Nuklidkarte: " + ("ok" if not missing else "fehlt " + ", ".join(missing))]
-    if not missing:                             # einmal wirklich kacheln (prüft libvips)
+    ok = True
+    lines = [f"NucDB {__version__}"]
+
+    def check(label, fn):
+        nonlocal ok
+        try:
+            lines.append(f"{label}: {fn()}")
+        except Exception as e:  # noqa: BLE001 - jeder Fehler ist ein Befund
+            ok = False
+            lines.append(f"{label}: FEHLER {type(e).__name__}: {e}")
+
+    def database():
+        db = NucDB(sources="all")
+        return f"{db.location} (Daten {db.data_version}, {len(db.nuclides())} Nuklide)"
+    check("Datenbank", database)
+    lines.append(f"  mitgeliefert: {packaged_database()}  NucOffice: {nucoffice_database()}")
+
+    def docs():
+        from nucdb.gui.help import local_docs
+        p = local_docs("index.html")
+        if p is None:
+            raise FileNotFoundError("index.html fehlt")
+        return f"ok ({len(list(p.parent.glob('*.html')))} Seiten)"
+    check("Doku", docs)
+
+    def translations():
+        from nucdb.gui import i18n
+        i18n.activate("en")
+        try:
+            if i18n.tr("Datei") == "Datei":
+                raise ValueError("Katalog nicht geladen")
+            return f"ok ({len(i18n._text)} Texte, {len(i18n._patterns)} Muster)"
+        finally:
+            i18n.activate("de")
+    check("Übersetzungen", translations)
+
+    def cli():
+        from nucdb.cli import main
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            rc = main(["--lang", "en", "show", "Co-60"])
+        if rc != 0 or "Half-life" not in buf.getvalue():
+            raise RuntimeError(f"Rückgabe {rc}")
+        return "ok"
+    check("Kommandozeile", cli)
+
+    def start():
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+
+        from nucdb.gui import theme
+        from nucdb.gui.main_window import MainWindow
+        app = QApplication.instance() or QApplication(sys.argv[:1])
+        theme.apply("dark")
+        w = MainWindow(NucDB())
+        w.show()
+        app.processEvents()
+        w.close()
+        theme.apply("system")
+        return "ok (Editor-Fenster offscreen)"
+    check("Start", start)
+
+    def chart():
+        from nucdb.gui.chartviewer import missing_build_modules
+        missing = missing_build_modules()
+        if missing:
+            return "ohne Kachel-Module (" + ", ".join(missing) + ")"
         import tempfile
         from pathlib import Path
 
@@ -26,24 +92,29 @@ def selftest() -> int:
             doc = pymupdf.open()
             doc.new_page(width=200, height=100).insert_text((20, 50), "NucDB")
             doc.save(str(pdf))
-            try:
-                build_tiles(pdf, Path(tmp) / "tiles", progress=lambda *_: None)
-                lines[-1] += " (Kacheln erzeugt)"
-            except Exception as e:  # noqa: BLE001
-                lines[-1] = f"Nuklidkarte: Fehler beim Kacheln: {e}"
-                missing = ["Kacheln"]
-    text = "\n".join(lines)
-    if sys.stdout is None:                      # --windowed unter Windows: keine Konsole
+            build_tiles(pdf, Path(tmp) / "tiles", progress=lambda *_: None)
+        return "ok (Kacheln erzeugt)"
+    check("Nuklidkarte", chart)
+
+    text = "\n".join(lines + ["Selbsttest: " + ("bestanden" if ok else "FEHLGESCHLAGEN")])
+    if sys.stdout is None:                      # Fenster-Programm unter Windows: keine Konsole
         from PySide6.QtWidgets import QApplication, QMessageBox
-        QApplication(sys.argv[:1])
+        QApplication.instance() or QApplication(sys.argv[:1])
         QMessageBox.information(None, "NucDB Selbsttest", text)
     else:
         print(text)
-    return 1 if missing else 0
+    return 0 if ok else 1
+
+
+def run(argv: list[str]) -> int:
+    if argv == ["--selftest"]:
+        return selftest()
+    if argv:                                     # mit Argumenten: Kommandozeile
+        from nucdb.cli import main as cli_main
+        return cli_main(argv)
+    from nucdb.gui.app import main as gui_main
+    return gui_main([])
 
 
 if __name__ == "__main__":
-    if "--selftest" in sys.argv:
-        sys.exit(selftest())
-    from nucdb.gui.app import main
-    sys.exit(main())
+    sys.exit(run(sys.argv[1:]))

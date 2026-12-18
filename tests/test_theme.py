@@ -85,3 +85,65 @@ def test_plot_theme_colors(qapp):
     assert render.STABLE_COLOR == "#000000"
     fig.set_facecolor(render.THEMES["dark"]["bg"])
     assert to_hex(fig.get_facecolor()) == render.THEMES["dark"]["bg"]
+
+
+def test_stylesheet_follows_switch(qapp, restore):
+    """Ein im Dunkelmodus gesetztes Stylesheet darf die dunkle Palette nicht festhalten (T½-Filter)."""
+    from PySide6.QtGui import QPalette
+    from PySide6.QtWidgets import QComboBox
+    theme.apply("dark")
+    cb = QComboBox()
+    cb.setEditable(True)
+    cb.setStyleSheet(f"QComboBox {{ color: {theme.color('error')} }}")
+    cb.show()
+    qapp.processEvents()
+    theme.apply("light")
+    qapp.processEvents()
+    assert cb.palette().color(QPalette.ColorRole.Base).lightness() > 128
+    assert theme.COLORS["error"][0] in cb.styleSheet()          # Fehlerfarbe in der hellen Fassung
+    cb.close()
+
+
+def test_plot_theme_setting(qapp, restore, settings):
+    theme.apply("light")
+    assert theme.saved_plot_theme() == "auto"
+    try:
+        theme.set_plot_theme("auto")
+        assert not theme.plot_dark() and theme.export_theme() == "light"
+        theme.apply("dark")
+        assert theme.plot_dark() and theme.export_theme() == "light"
+        with theme.exporting():
+            assert not theme.plot_dark()                        # Export hell
+        theme.apply("light")
+        theme.set_plot_theme("dark")
+        assert theme.plot_dark() and theme.export_theme() == "dark"
+        with theme.exporting():
+            assert theme.plot_dark()                            # dunkel auch im Export
+        theme.save_plot_theme("dark")
+        assert theme.saved_plot_theme() == "dark"
+    finally:
+        theme.set_plot_theme("auto")
+
+
+def test_plot_export_dark(qapp, db, tmp_path, restore, settings, monkeypatch):
+    pytest.importorskip("matplotlib")
+    from matplotlib.figure import Figure
+    from nucdb.gui import plot_tab as pt
+    seen = []
+    real = pt.draw
+    monkeypatch.setattr(pt, "draw", lambda fig, *a, **k: (seen.append(k.get("theme")), real(fig, *a, **k))[1])
+    monkeypatch.setattr(Figure, "savefig", lambda self, *a, **k: None)
+    tab = pt.PlotTab(db)
+    try:
+        theme.apply("light")
+        theme.set_plot_theme("dark")
+        tab.refresh()
+        tab.export_image(str(tmp_path / "p.png"))
+        assert seen[-2:] == ["dark", "dark"]
+        theme.set_plot_theme("auto")
+        tab.refresh()
+        tab.export_image(str(tmp_path / "p.png"))
+        assert seen[-2:] == ["light", "light"]
+    finally:
+        theme.set_plot_theme("auto")
+        tab.close()

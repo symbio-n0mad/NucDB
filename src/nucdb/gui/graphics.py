@@ -11,6 +11,8 @@ from PySide6.QtCore import QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPalette
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView, QWidget
 
+from . import theme
+
 #: Farben nach Zerfallsart (dieselben wie in den Plots, :data:`nucdb.plotting.DECAY_CATEGORIES`)
 from ..plotting.data import DECAY_CATEGORIES  # noqa: E402  (Standardbibliothek)
 
@@ -20,16 +22,21 @@ ZOOM_RANGE = (0.1, 8.0)
 
 
 def is_dark(widget: QWidget) -> bool:
-    return widget.palette().color(QPalette.ColorRole.Window).lightness() < 128     # wie theme.is_dark
+    """Grafik dunkel zeichnen (Einstellung *Ansicht → Farbschema*, beim Export das Export-Schema)."""
+    return theme.plot_dark(widget)
 
 
 def scheme(widget: QWidget) -> dict[str, QColor]:
     """Farben für Linien und Text aus der Palette des Widgets (Hell/Dunkel)."""
-    pal = widget.palette()
     dark = is_dark(widget)
-    text = pal.color(QPalette.ColorRole.Text)
+    if theme.follows_palette():
+        pal = widget.palette()
+        base, text = pal.color(QPalette.ColorRole.Base), pal.color(QPalette.ColorRole.Text)
+    else:                                        # fest hell/dunkel, unabhängig von der Oberfläche
+        fixed = theme.DARK if dark else theme.LIGHT
+        base, text = QColor(fixed["Base"]), QColor(fixed["Text"])
     return {
-        "background": pal.color(QPalette.ColorRole.Base),
+        "background": base,
         "text": text,
         "line": text,
         "muted": QColor("#8a8a8a") if dark else QColor("#7a7a7a"),

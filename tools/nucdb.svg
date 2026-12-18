@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <rect width="256" height="256" rx="40" fill="#1f2023"/>
+  <g stroke="#2b2d31" stroke-width="6">
+    <rect x="40" y="148" width="48" height="48" fill="#3d7ed8"/>
+    <rect x="88" y="100" width="48" height="48" fill="#f2c94c"/>
+    <rect x="88" y="148" width="48" height="48" fill="#3d7ed8"/>
+    <rect x="136" y="52" width="48" height="48" fill="#e05252"/>
+    <rect x="136" y="100" width="48" height="48" fill="#f0f0f0"/>
+    <rect x="184" y="52" width="48" height="48" fill="#f2c94c"/>
+  </g>
+  <text x="40" y="232" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="34" fill="#e8eaed">NucDB</text>
+</svg>

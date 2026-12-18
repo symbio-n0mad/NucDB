@@ -90,6 +90,14 @@ class EditorActions(QObject):
             a.setActionGroup(self.themes)
             a.triggered.connect(lambda _c=False, code=code: self.choose_theme(code))
             self.theme[code] = a
+        self.plot_themes = QActionGroup(self)
+        self.plot_theme = {}
+        for code, label in theme.PLOT_THEMES.items():
+            a = self._check(label, code == theme.plot_theme(), "Plots, Zerfallsreihen und Niveauschema: wie die "
+                            "Oberfläche (Export hell) oder immer hell bzw. dunkel (dunkel auch im Export)")
+            a.setActionGroup(self.plot_themes)
+            a.triggered.connect(lambda _c=False, code=code: self.choose_plot_theme(code))
+            self.plot_theme[code] = a
         # Hilfe
         self.guide = new("Kurzanleitung", win.show_guide, "F1")
         self.docs = new("Dokumentation", win.open_docs, tip="Ausführliche Dokumentation im Browser öffnen (mit Suche)")
@@ -118,6 +126,13 @@ class EditorActions(QObject):
         theme.apply(code)
         self.theme[code].setChecked(True)
         self.win.theme_changed()
+
+    def choose_plot_theme(self, code: str) -> None:
+        """Darstellung der Grafiken setzen und merken; Plots, Reihen und Niveauschema neu zeichnen."""
+        theme.save_plot_theme(code)
+        theme.set_plot_theme(code)
+        self.plot_theme[code].setChecked(True)
+        self.win.graphics_theme_changed()
 
     def choose_language(self, code: str) -> None:
         """Sprache merken; auf Wunsch gleich neu starten (die Oberfläche wird beim Start übersetzt)."""
@@ -180,7 +195,10 @@ class EditorActions(QObject):
         m.addSeparator()
         m.addAction(self.sources)
         m.addSeparator()
-        m.addMenu("Farbschema").addActions(list(self.theme.values()))
+        sub = m.addMenu("Farbschema")
+        sub.addActions(list(self.theme.values()))
+        sub.addSeparator()
+        sub.addActions(list(self.plot_theme.values()))
         m.addMenu("Sprache / Language").addActions(list(self.language.values()))
         m = bar.addMenu("&Hilfe")
         m.addActions([self.guide, self.docs, self.physics_docs, self.api_docs])

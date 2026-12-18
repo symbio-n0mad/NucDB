@@ -13,6 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("db", nargs="?", help="Datenbankordner (Standard: automatisch suchen)")
     p.add_argument("--curation", help="Kurationsordner für Änderungen an der zentralen Datenbank")
     p.add_argument("--no-overlay", action="store_true")
+    p.add_argument("--lang", choices=("de", "en"), help="Sprache der Oberfläche (übersteuert Einstellung und NUCDB_LANG)")
     args = p.parse_args(sys.argv[1:] if argv is None else argv)
 
     from PySide6.QtWidgets import QApplication
@@ -25,8 +26,10 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtWidgets import QMessageBox
 
     from . import i18n, theme
-    i18n.install(i18n.saved_language())
+    i18n.install(args.lang or i18n.saved_language())
+    _quit_on_sigterm(app)
     theme.apply(theme.saved_theme())
+    theme.set_plot_theme(theme.saved_plot_theme())
 
     from .dbchoice import startup_database
     location, warning = (args.db, "") if args.db else startup_database()
@@ -36,11 +39,38 @@ def main(argv: list[str] | None = None) -> int:
     cur_dir = Path(args.curation) if args.curation else default_curation_dir()
     curation = Curation(cur_dir, db.location) if cur_dir and os.access(db.location, os.W_OK) else None
     w = MainWindow(db, curation)
-    raw = sys.argv[1:] if argv is None else argv
+    raw = _without_lang(sys.argv[1:] if argv is None else argv)      # nach dem Sprachwechsel gilt die neue Wahl
     w.restart_command = ([sys.executable, *raw] if getattr(sys, "frozen", False)
                          else [sys.executable, "-m", "nucdb.gui.app", *raw])
     w.show()
     return app.exec()
+
+
+def _without_lang(argv: list[str]) -> list[str]:
+    out, skip = [], False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a == "--lang":
+            skip = True
+        elif not a.startswith("--lang="):
+            out.append(a)
+    return out
+
+
+def _quit_on_sigterm(app) -> None:
+    """SIGTERM (z. B. „Stoppen“ in NucOffice) beendet sauber statt hart (TOOL-SPEC 2.3); Änderungen sind schon gespeichert."""
+    import signal
+
+    from PySide6.QtCore import QTimer
+    try:
+        signal.signal(signal.SIGTERM, lambda *_a: app.closeAllWindows() or app.quit())
+    except (ValueError, OSError, AttributeError):  # nicht im Hauptthread bzw. kein SIGTERM
+        return
+    timer = QTimer(app)                         # Python bekommt Signale nur, wenn es gelegentlich läuft
+    timer.timeout.connect(lambda: None)
+    timer.start(500)
+    app._nucdb_sigterm_timer = timer
 
 
 if __name__ == "__main__":  # pragma: no cover

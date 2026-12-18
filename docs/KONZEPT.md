@@ -338,8 +338,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Paketversion und Spezifikation sind getrennt nummeriert (1.3.0 implementiert Spezifikation 1.2).
    - **Offen: Umstellung der Konsumenten** in deren eigenen Projekten nach `NUCDB-INTEGRATION.md`
      (plotSPE über die Werkstatt, ActivityPartitioner, radonlab), jeweils mit `@v1.3.0`.
-8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30; Sprache, Hilfe, HTML-Doku und Dunkelmodus
-   erledigt 2026-12-18, offen CLI-Sprache): siehe Abschnitt 12.
+8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30; alle Punkte
+   erledigt 2026-12-18; offen nur die Prüfung des Programmpakets unter Windows): siehe Abschnitt 12.
 9. **Spezifikation 1.3 – Molmassen und Atomgewichte** (2026-12-01, erledigt, Paket 1.4.0): siehe
    Abschnitt 13.
 10. **Später – Eingabeformular für eigene Prompt-Gammas** (vorgemerkt 2026-12-12): im Editor
@@ -396,12 +396,12 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 | Vorgabe | Stand | Zu tun |
 |---|---|---|
 | Eigenständig (7) | ✅ Grunddatenbank im Paket | – |
-| Kommandozeile (8) | ✅ `nucdb` | Meldungen Englisch als Standard, `--lang de` |
-| Sprache (9) | ✅ Deutsch/Englisch (*Ansicht → Sprache / Language*, Neustart), erster Start nach Systemsprache; Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py`, Test auf Vollständigkeit (2026-12-18) | CLI-Meldungen (8) |
-| Dunkelmodus (9) | ✅ System/Hell/Dunkel (*Ansicht → Farbschema*, sofort), Fusion-Paletten und Farbtabelle in `gui/theme.py`; Reihen, Niveauschema und Plot-Tab (matplotlib) folgen, Export hell (2026-12-18) | Nuklidkarten-Viewer hat eigene dunkle Fläche (Karte bleibt, wie sie ist) |
+| Kommandozeile (8) | ✅ `nucdb`, `--help`, `--version`, `--lang en\|de` und `NUCDB_LANG` (sonst Systemsprache), Meldungen und Hilfe über denselben Katalog wie der Editor (`i18n.tr`, ohne Qt), `--force` beim Überschreiben, Rückgabewerte, kein Qt-Import (Test), 2026-12-18 | – |
+| Sprache (9) | ✅ Deutsch/Englisch (*Ansicht → Sprache / Language*, Neustart), erster Start nach Systemsprache, `--lang`/`NUCDB_LANG` übersteuern; Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py`, Test auf Vollständigkeit; Elementnamen und Texte in Plots (matplotlib) übersetzt (2026-12-18) | Abweichung: Code, Bezeichner und Kommentare bleiben deutsch (9.4; Projektentscheidung, Umbenennen wäre ein Bruch der Lese-API) |
+| Dunkelmodus (9) | ✅ System/Hell/Dunkel (*Ansicht → Farbschema*, sofort), Fusion-Paletten und Farbtabelle in `gui/theme.py`; Grafiken wie Oberfläche (Export hell), immer hell oder immer dunkel (auch Export); CLI `nucdb plot --dark` (2026-12-18) | Nuklidkarten-Viewer hat eigene dunkle Fläche (Karte bleibt, wie sie ist) |
 | Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1) deutsch/englisch, Dokumentation, Über (`gui/help.py`) | – |
-| HTML-Doku (11) | ✅ Handbuch, Physik und Rechenwege (Formeln offline als SVG), Spezifikation, Integration, API-Referenz aus Docstrings, Suche; im Paket (`src/nucdb/docs/`, `tools/build_docs.py`), Hilfe-Menü öffnet sie (2026-12-18) | – |
-| Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |
+| HTML-Doku (11) | ✅ Handbuch, Physik und Rechenwege (Formeln offline als SVG), Spezifikation, Integration, API-Referenz aus Docstrings, Suche; im Paket (`src/nucdb/docs/`, `tools/build_docs.py`), Hilfe-Menü öffnet sie (2026-12-18) | Abweichungen bewusst: eigenes Bauskript statt Sphinx (11.4 ist Empfehlung; keine Abhängigkeit, Formeln als SVG statt MathJax), gebautes HTML liegt im Git, damit Wheel und CI es ohne Bauwerkzeuge enthalten – `tests/test_docs.py` erkennt veraltete Seiten (11.5/11.6) |
+| Programmpaket (12) | ✅ `tools/make_exe.py`: PyInstaller-Ordner `dist/NucDB/` + `NucDB-<version>-<os>-<arch>.zip`, Linux optional AppImage (`--appimage`, appimagetool), Windows zusätzlich `nucdb-cli.exe`; ohne Argumente Editor, mit Argumenten CLI; Übersetzungen, Doku, Grunddatenbank, Lizenzen aller Bibliotheken (`licenses/`); `--selftest` (Start, Datenbank, Doku, Übersetzungen, CLI, Nuklidkarte) läuft nach dem Bauen; SIGTERM beendet sauber (2.3). Unter Linux geprüft (2026-12-18) | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow (12.6 entfällt) |
 
 Formel-Kapitel (Kandidaten), jeweils mit Umsetzung im Code und Beispiel: Einheiten und
 Jahresdefinitionen (`nucdb.units`), Zerfallskonstante und Halbwertszeit mit Unsicherheit,

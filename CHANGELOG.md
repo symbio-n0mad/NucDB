@@ -8,6 +8,18 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 - **Dunkelmodus**: *Ansicht → Farbschema* mit System, Hell und Dunkel; gilt sofort und wird gemerkt. Zerfallsreihen,
   Niveauschema und Plots (matplotlib) folgen dem Schema, exportierte Plot-Bilder bleiben hell. Hervorhebungsfarben
   (Fehler, eigene Einträge, Links) kommen aus einer gemeinsamen Tabelle (`gui/theme.py`). `render.draw(theme=…)`.
+- **Grafiken hell oder dunkel**: im selben Menü *Grafiken wie Oberfläche (Export hell)*, *immer hell* oder *immer
+  dunkel (auch Export)* – für Plots, Zerfallsreihen und Niveauschema. Kommandozeile: `nucdb plot … --dark`.
+- **Kommandozeile zweisprachig** (TOOL-SPEC 8): Ausgaben, Fehlermeldungen und Hilfe auf Englisch oder Deutsch, nach
+  `--lang en|de`, `NUCDB_LANG` oder der Systemsprache; gleicher Katalog wie der Editor. `--lang` gilt auch für den
+  Editor. Elementnamen und Texte in Plot-Bildern (Legende, Hinweise) erscheinen ebenfalls übersetzt.
+- `nucdb plot -o` überschreibt vorhandene Dateien nur mit `--force`.
+- **Programmpaket** (`tools/make_exe.py`, TOOL-SPEC 12): heißt jetzt `NucDB` (Version im Dateinamen), enthält die
+  Kommandozeile (mit Argumenten gestartet; unter Windows zusätzlich `nucdb-cli.exe`) und die Lizenztexte aller
+  mitgepackten Bibliotheken; unter Linux optional als AppImage. Der erweiterte `--selftest` läuft nach dem Bauen.
+- Der Editor beendet sich bei SIGTERM sauber (z. B. „Stoppen“ in NucOffice).
+- Behoben: nach Dunkel → Hell blieb ein zuvor markiertes Eingabefeld (T½-Filter) dunkel; `nucdb plot --help` brach
+  wegen eines `%` im Hilfetext ab; `| head` hinter einem Befehl führte zu einer Fehlermeldung.
 
 ## 1.6.0 – 2026-12-18
 

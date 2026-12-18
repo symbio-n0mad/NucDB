@@ -1010,7 +1010,10 @@ class LevelSchemeTab(QWidget):
                     w.writerow([f"# {self._title()}; Quelle ENSDF-LEVELS (nicht weitergeben)"])
                     w.writerows(self.data.rows())
             else:
-                export_scene(self.scene, path, scheme(self)["background"], title=self._title())
+                with theme.exporting():              # Export hell, außer „Grafiken immer dunkel“
+                    self.render()
+                    export_scene(self.scene, path, scheme(self)["background"], title=self._title())
+                self.render()
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "Export", str(e))
             return None

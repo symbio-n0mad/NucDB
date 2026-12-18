@@ -499,11 +499,15 @@ class MainWindow(QMainWindow):
         self.show_nuclide(self.current)
         for view in self.findChildren(QAbstractItemView):
             view.viewport().update()
-        for w in self.findChildren(QWidget):           # Stylesheets mit palette(…) lesen die Palette nur beim Setzen
-            ss = w.styleSheet()
-            if "palette(" in ss:
-                w.setStyleSheet("")
-                w.setStyleSheet(ss)
+        self._min_half_life()                           # Fehlermarkierung in der Farbe des neuen Schemas
+
+    def graphics_theme_changed(self) -> None:
+        """Nach „Grafiken hell/dunkel“: Plots, Zerfallsreihen und Niveauschema neu zeichnen."""
+        for tab in (getattr(self, "series_tab", None), getattr(self, "levels_tab", None)):
+            if tab is not None and tab.data is not None:
+                tab.render()
+        if self.plot_tab is not None and self.plot_tab.data is not None:
+            self.plot_tab.refresh()
 
     def refresh_all(self) -> None:
         self._central_nuclides = None
@@ -638,7 +642,7 @@ class MainWindow(QMainWindow):
             if n.fields.get("note"):
                 flags.append(str(n.fields.get("note")))
             self.header.setText(
-                f"<b style='font-size:15pt'>{n.name}</b> &nbsp; {el.name_de} · Z={n.z} N={n.n} A={n.a}"
+                f"<b style='font-size:15pt'>{n.name}</b> &nbsp; {i18n.element_name(el)} · Z={n.z} N={n.n} A={n.a}"
                 + (f" · Isomer {n.isomer}" if n.isomer else "")
                 + f"<br>T½ = {n.format_half_life(decimal_comma=i18n.comma())}"
                 + (f" · Zerfallsdaten: {n.decay_source}" if n.decay_source else "")

@@ -92,12 +92,16 @@ def test_editor_in_english(dbdir, tmp_path):
 def test_language_setting(qapp_settings, monkeypatch):
     from nucdb.gui import i18n
     monkeypatch.setattr(i18n, "system_language", lambda: "de")
+    monkeypatch.delenv("NUCDB_LANG", raising=False)
     assert i18n.saved_language() == "de"              # ohne Wahl: Systemsprache
     i18n.save_language("en")
     assert i18n.saved_language() == "en"
     i18n.save_language("xx")
     assert i18n.saved_language() == "de"
     assert i18n.system_language() in i18n.LANGUAGES
+    monkeypatch.setenv("NUCDB_LANG", "de")             # Umgebung übersteuert die gespeicherte Wahl
+    i18n.save_language("en")
+    assert i18n.saved_language() == "de"
 
 
 @pytest.fixture()

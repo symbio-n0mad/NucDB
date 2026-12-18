@@ -4,15 +4,27 @@
 festen Palette, damit das Schema überall gleich aussieht. Gewechselt wird über *Ansicht → Farbschema*; es gilt sofort
 (QSettings ``ui/theme``).
 
+Grafiken (Plots, Zerfallsreihen, Niveauschema) folgen standardmäßig der Oberfläche und werden hell exportiert
+(druckfreundlich, TOOL-SPEC 9.6). *Ansicht → Farbschema* bietet dazu „Grafiken immer hell“ und „Grafiken immer dunkel“;
+dunkel gilt dann auch für den Export (QSettings ``ui/plot_theme``, :func:`plot_dark`, :func:`exporting`).
+
 Hervorhebungen (Fehlerrot, eigene Einträge, Links …) kommen aus :data:`COLORS`, je Farbe eine helle und eine dunkle
 Fassung; :func:`color` wählt passend zur aktuellen Palette. Neue Farben hier ergänzen, nicht im Code verteilen.
 """
 
 from __future__ import annotations
 
+import re
+from contextlib import contextmanager
+
 THEMES = {"system": "System", "light": "Hell", "dark": "Dunkel"}
 SETTINGS_KEY = "ui/theme"
 DEFAULT = "system"
+
+#: Darstellung der Grafiken: wie die Oberfläche (Export hell), immer hell, immer dunkel (auch Export)
+PLOT_THEMES = {"auto": "Grafiken wie Oberfläche (Export hell)", "light": "Grafiken immer hell",
+               "dark": "Grafiken immer dunkel (auch Export)"}
+PLOT_KEY = "ui/plot_theme"
 
 #: Name → (hell, dunkel)
 COLORS = {
@@ -39,6 +51,8 @@ DISABLED = {"dark": {"WindowText": "#7c8087", "Text": "#7c8087", "ButtonText": "
 
 _current = DEFAULT
 _system: tuple | None = None            # (Stilname, Palette) des Systems, vor der ersten Änderung
+_plot = "auto"
+_forced: str | None = None              # während eines Exports: "light" oder "dark"
 
 
 def _settings():
@@ -57,6 +71,54 @@ def save_theme(mode: str) -> None:
 
 def current() -> str:
     return _current
+
+
+def saved_plot_theme() -> str:
+    v = _settings().value(PLOT_KEY, "auto")
+    return v if v in PLOT_THEMES else "auto"
+
+
+def save_plot_theme(mode: str) -> None:
+    _settings().setValue(PLOT_KEY, mode)
+
+
+def set_plot_theme(mode: str) -> None:
+    global _plot
+    _plot = mode if mode in PLOT_THEMES else "auto"
+
+
+def plot_theme() -> str:
+    return _plot
+
+
+def plot_dark(widget=None) -> bool:
+    """Grafik dunkel zeichnen? Beim Export (:func:`exporting`) gilt dessen Wahl, sonst die Einstellung."""
+    if _forced is not None:
+        return _forced == "dark"
+    if _plot == "auto":
+        return is_dark(widget)
+    return _plot == "dark"
+
+
+def export_theme() -> str:
+    """Schema für exportierte Grafiken: hell, außer „Grafiken immer dunkel“ ist gewählt."""
+    return "dark" if _plot == "dark" else "light"
+
+
+@contextmanager
+def exporting():
+    """Für die Dauer des Blocks zeichnen Grafiken im Export-Schema (:func:`export_theme`)."""
+    global _forced
+    old, _forced = _forced, export_theme()
+    try:
+        yield _forced
+    finally:
+        _forced = old
+
+
+def follows_palette() -> bool:
+    """Grafikfarben aus der Widget-Palette (Grafik folgt der Oberfläche, kein Export)?"""
+    return _forced is None and _plot == "auto"
 
 
 def palette(mode: str):
@@ -82,6 +144,7 @@ def apply(mode: str, app=None) -> None:
     if _system is None:
         _system = (app.style().name(), app.palette())
     hints = app.styleHints()
+    was_dark = is_dark()
     if mode == "system":
         if _current != "system":
             app.setStyle(_system[0])
@@ -94,6 +157,26 @@ def apply(mode: str, app=None) -> None:
         if hasattr(hints, "setColorScheme"):
             hints.setColorScheme(Qt.ColorScheme.Dark if mode == "dark" else Qt.ColorScheme.Light)
     _current = mode
+    _restyle(app, was_dark, is_dark())
+
+
+def _restyle(app, was_dark: bool, dark: bool) -> None:
+    """Stylesheets neu setzen: Qt friert beim Setzen eines Stylesheets die damalige Palette im Widget ein (sonst
+    bliebe z. B. ein rot markiertes Eingabefeld nach Dunkel → Hell schwarz). Farben aus :data:`COLORS` tauschen."""
+    swap = {}
+    if was_dark != dark:
+        for light, dark_c in COLORS.values():
+            old, new = (dark_c, light) if was_dark else (light, dark_c)
+            swap[old.lower()] = new
+    rx = re.compile("|".join(map(re.escape, swap)), re.IGNORECASE) if swap else None
+    for w in app.allWidgets():
+        ss = w.styleSheet()
+        if not ss:
+            continue
+        if rx is not None:
+            ss = rx.sub(lambda m: swap[m.group(0).lower()], ss)
+        w.setStyleSheet("")
+        w.setStyleSheet(ss)
 
 
 def is_dark(widget=None) -> bool:

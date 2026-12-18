@@ -784,9 +784,13 @@ class SeriesTab(QWidget):
             if Path(path).suffix.lower() not in (".svg", ".png"):
                 path += ".svg"
         try:
-            out = export_scene(self.scene, path, scheme(self)["background"], title=title)
+            with theme.exporting():                  # Export hell, außer „Grafiken immer dunkel“
+                self.render()
+                out = export_scene(self.scene, path, scheme(self)["background"], title=title)
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "NucDB", f"Export fehlgeschlagen:\n{e}")
             return None
+        finally:
+            self.render()
         self.message.emit(f"Gespeichert: {out}", 8000)
         return out
