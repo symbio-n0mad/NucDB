@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QGraphicsIt
                                QLineEdit, QMessageBox, QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import names, series, units
-from . import i18n
+from . import i18n, theme
 from ..db import NucDB, UnknownNuclideError
 from ..plotting.data import decay_category
 from ..series import MAIN, RARE, SUSPECTED, Branch, SeriesView
@@ -732,7 +732,7 @@ class SeriesTab(QWidget):
         if name in d.practically_stable:
             h.append("<p>Praktisch stabil (T½ ≥ 10¹⁵ a); die Kette läuft trotzdem weiter.</p>")
         out = d.out(name, self.visible_tiers())
-        link = "#8ab4f8" if is_dark(self) else "#1a5fb4"
+        link = theme.color("link", self)
         if out:
             rows = "".join(
                 f"<tr><td>{escape(series.mode_text(b.mode))}</td><td>→ "

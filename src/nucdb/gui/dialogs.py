@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, 
                                QLabel, QLineEdit, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
 
 from .. import units
+from . import theme
 from ..overlay import OverlayLockedError
 
 Submit = Callable[[dict], Any]
@@ -32,7 +33,7 @@ class FormDialog(QDialog):
         self.form = QFormLayout()
         lay.addLayout(self.form)
         self.error = QLabel()
-        self.error.setStyleSheet("color: #b00020")
+        self.error.setStyleSheet(f"color: {theme.color('error')}")
         self.error.setWordWrap(True)
         self.error.hide()
         lay.addWidget(self.error)

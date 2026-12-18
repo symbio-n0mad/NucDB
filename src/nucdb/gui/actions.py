@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu
 
-from . import i18n
+from . import i18n, theme
 
 from .datasheets import Datasheets
 from .lookup_menu import Lookup
@@ -83,6 +83,13 @@ class EditorActions(QObject):
             a.setActionGroup(self.languages)
             a.triggered.connect(lambda _c=False, code=code: self.choose_language(code))
             self.language[code] = a
+        self.themes = QActionGroup(self)
+        self.theme = {}
+        for code, label in theme.THEMES.items():
+            a = self._check(label, code == theme.current(), "Farbschema der Oberfläche; gilt sofort")
+            a.setActionGroup(self.themes)
+            a.triggered.connect(lambda _c=False, code=code: self.choose_theme(code))
+            self.theme[code] = a
         # Hilfe
         self.guide = new("Kurzanleitung", win.show_guide, "F1")
         self.docs = new("Dokumentation", win.open_docs, tip="Ausführliche Dokumentation im Browser öffnen (mit Suche)")
@@ -104,6 +111,13 @@ class EditorActions(QObject):
             a.setToolTip(tip)
             a.setStatusTip(tip)
         return a
+
+    def choose_theme(self, code: str) -> None:
+        """Farbschema setzen und merken; gezeichnete Ansichten folgen über ihre Palettenänderung."""
+        theme.save_theme(code)
+        theme.apply(code)
+        self.theme[code].setChecked(True)
+        self.win.theme_changed()
 
     def choose_language(self, code: str) -> None:
         """Sprache merken; auf Wunsch gleich neu starten (die Oberfläche wird beim Start übersetzt)."""
@@ -166,6 +180,7 @@ class EditorActions(QObject):
         m.addSeparator()
         m.addAction(self.sources)
         m.addSeparator()
+        m.addMenu("Farbschema").addActions(list(self.theme.values()))
         m.addMenu("Sprache / Language").addActions(list(self.language.values()))
         m = bar.addMenu("&Hilfe")
         m.addActions([self.guide, self.docs, self.physics_docs, self.api_docs])

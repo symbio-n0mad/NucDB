@@ -11,13 +11,14 @@ from pathlib import Path
 
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
 from matplotlib.figure import Figure
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 import re
 
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
+from . import theme
 from ..names import NuclideNameError, normalize
 from ..plotting import (CONNECT, DECAY_FILTERS, EVEN_ODD, FITS, KINDS, PRESETS, STATES, PlotData, PlotSpec, collect, fields,
                         format_range, parse_range, resolve_field, write_table)
@@ -34,7 +35,8 @@ USER = "user:"            # Präfix der eigenen Vorlagen in der Vorlagenliste
 STABILITY = [("alle Nuklide", None), ("nur stabile", True), ("nur radioaktive", False)]
 ZOOM_STEP = 1.25          # Faktor je Rasterschritt des Mausrads
 DRAG_PX = 4               # ab so vielen Pixeln Bewegung ist ein Klick ein Verschieben
-ERROR_STYLE = "QLineEdit { border: 1px solid #b00020; }"
+def error_style() -> str:
+    return f"QLineEdit {{ border: 1px solid {theme.color('error')}; }}"
 WHERE_TIP = ("Nur Nuklide, für die der Ausdruck wahr ist (Formeln wie bei „Eigene Größen“); fehlt eine benutzte "
              "Größe, fällt das Nuklid weg.\n" + PRECEDENCE_NOTE)
 HINT_HIST = "Rote Linie: gewähltes Nuklid · Mausrad: zoomen (Umschalt: nur X, Strg: nur Y) · Ziehen: verschieben"
@@ -237,7 +239,7 @@ class PlotTab(QWidget):
         self.canvas.mpl_connect("motion_notify_event", self._on_move)
         self.canvas.mpl_connect("scroll_event", self._on_scroll)
         if self.store.error:
-            self.info.setText(f"<span style='color:#b00020'>Eigene Formeln/Vorlagen: {self.store.error}</span>")
+            self.info.setText(f"<span style='color:{theme.color('error')}'>Eigene Formeln/Vorlagen: {self.store.error}</span>")
         self._update_preset_buttons()
         self._apply_spec(PRESETS[self.preset.currentData()].spec)
 
@@ -279,8 +281,8 @@ class PlotTab(QWidget):
         try:
             formula_field(text, self._fields)
         except FormulaError as e:
-            self.info.setText(f"<span style='color:#b00020'>Ausdruck {_esc(text)}: {_esc(str(e))}</span>")
-            combo.lineEdit().setStyleSheet(ERROR_STYLE)
+            self.info.setText(f"<span style='color:{theme.color('error')}'>Ausdruck {_esc(text)}: {_esc(str(e))}</span>")
+            combo.lineEdit().setStyleSheet(error_style())
             return
         combo.lineEdit().setStyleSheet("")
         combo.add_expression(text)
@@ -291,9 +293,9 @@ class PlotTab(QWidget):
             try:
                 formula_field(text, self._fields)
             except FormulaError as e:
-                self.where.setStyleSheet(ERROR_STYLE)
+                self.where.setStyleSheet(error_style())
                 self.where.setToolTip(str(e))
-                self.info.setText(f"<span style='color:#b00020'>Bedingung: {_esc(str(e))}</span>")
+                self.info.setText(f"<span style='color:{theme.color('error')}'>Bedingung: {_esc(str(e))}</span>")
                 return
         self.where.setStyleSheet("")
         self.where.setToolTip(WHERE_TIP)
@@ -347,7 +349,7 @@ class PlotTab(QWidget):
         try:
             r = parse_range(e.text())
         except ValueError as err:
-            e.setStyleSheet(ERROR_STYLE)
+            e.setStyleSheet(error_style())
             e.setToolTip(str(err))
             return None
         e.setStyleSheet("")
@@ -483,6 +485,11 @@ class PlotTab(QWidget):
         if self._dirty:
             self.refresh()
 
+    def changeEvent(self, event) -> None:  # noqa: N802 (Qt)
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self.data is not None:
+            self.refresh()
+
     def refresh(self) -> None:
         self._dirty = False
         spec = self.spec()
@@ -492,11 +499,12 @@ class PlotTab(QWidget):
             self.data, self.drawn = None, None
             self.figure.clear()
             self.canvas.draw_idle()
-            self.info.setText(f"<span style='color:#b00'>{_esc(str(e.args[0] if e.args else e))}</span>")
+            self.info.setText(f"<span style='color:{theme.color('error')}'>{_esc(str(e.args[0] if e.args else e))}</span>")
             self.btn_image.setEnabled(False)
             self.btn_data.setEnabled(False)
             return
-        self.drawn = draw(self.figure, self.data, highlight=self.current, marked=self.marked)
+        self.drawn = draw(self.figure, self.data, highlight=self.current, marked=self.marked,
+                          theme="dark" if theme.is_dark(self) else "light")
         self.canvas.draw_idle()
         self.toolbar.update()                  # Ansichtenstapel (Home/Zurück) gilt für den neuen Plot
         self._show_summary()
@@ -635,7 +643,7 @@ class PlotTab(QWidget):
             txt += f" ({self.marked.index(self.current) + 1}/{len(self.marked)})"
         missing = [n for n in self.marked if self.data is not None and self.data.index(n) is None]
         if self.data is not None and self.current in missing:
-            txt += " · <span style='color:#b00020'>nicht im Plot</span>"
+            txt += f" · <span style='color:{theme.color('error')}'>nicht im Plot</span>"
         elif missing:
             txt += f" · {len(missing)} nicht im Plot"
         self.sel_label.setText(txt)
@@ -772,7 +780,9 @@ class PlotTab(QWidget):
         if p.suffix.lstrip(".").lower() not in IMAGE_FORMATS:
             p = p.with_suffix(".png")
         try:
-            self.figure.savefig(p, dpi=150)
+            fig = Figure(figsize=tuple(self.figure.get_size_inches()))     # Export immer hell
+            draw(fig, self.data, highlight=self.current, marked=self.marked, theme="light")
+            fig.savefig(p, dpi=150)
         except OSError as e:
             QMessageBox.warning(self, "Export", str(e))
             return None

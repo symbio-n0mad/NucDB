@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QHeaderVi
                                QPushButton, QTableWidget, QTableWidgetItem, QToolButton, QVBoxLayout, QWidget)
 
 from ..db import NucDB
+from . import theme
 from ..lookup import BUILTIN, LookupStore, Target, builtin, check_template, is_builtin, new_key, url_for
 
 EXAMPLE = "Co-60"
@@ -262,7 +263,7 @@ class TargetsDialog(QDialog):
         self.btn_up.setEnabled(i > 0)
         self.btn_down.setEnabled(i < self.table.rowCount() - 1)
         problem = self._problem(i)
-        self.info.setStyleSheet("color: #b00020" if problem else "")
+        self.info.setStyleSheet(f"color: {theme.color('error')}" if problem else "")
         self.info.setText(problem or f"Beispiel {self.example}: {url_for(t.template, self.example)}")
 
     def accept(self) -> None:

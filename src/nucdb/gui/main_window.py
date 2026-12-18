@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QSplitter, QTabWidget, QToolBar, QVBoxLayout, QWidget)
 
 from .. import names, selection, units
@@ -16,7 +16,7 @@ from ..curation import Curation, OverlayEntry, overlay_entries, remove_overlay_e
 from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
-from . import dialogs, help
+from . import dialogs, help, theme
 from . import i18n
 from .actions import EditorActions
 from .nuclide_panel import edit_text, element_of, format_value, mass_text
@@ -494,6 +494,17 @@ class MainWindow(QMainWindow):
     def _fmt_value(self, q: str, v: Value) -> str:
         return format_value(self.db, q, v)
 
+    def theme_changed(self) -> None:
+        """Nach dem Wechsel des Farbschemas: Texte mit Hervorhebungsfarben neu aufbauen (Grafiken folgen selbst)."""
+        self.show_nuclide(self.current)
+        for view in self.findChildren(QAbstractItemView):
+            view.viewport().update()
+        for w in self.findChildren(QWidget):           # Stylesheets mit palette(…) lesen die Palette nur beim Setzen
+            ss = w.styleSheet()
+            if "palette(" in ss:
+                w.setStyleSheet("")
+                w.setStyleSheet(ss)
+
     def refresh_all(self) -> None:
         self._central_nuclides = None
         self.nuc_model.set_rows(self.db.nuclides())
@@ -598,7 +609,7 @@ class MainWindow(QMainWindow):
                 val = units.parse_quantity(text, "half_life", default_unit="s").value
             except ValueError:
                 ok = False
-        self.min_half_life.setStyleSheet("" if ok else "QComboBox { color: #b00020 }")
+        self.min_half_life.setStyleSheet("" if ok else f"QComboBox {{ color: {theme.color('error')} }}")
         return val
 
     def _nuclide_selected(self, *_a) -> None:
@@ -623,7 +634,7 @@ class MainWindow(QMainWindow):
             el = element_of(self.db, n.z)
             flags = []
             if n.user:
-                flags.append("<span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>")
+                flags.append(f"<span style='color:{theme.color('user')}'>eigenes Nuklid (Overlay)</span>")
             if n.fields.get("note"):
                 flags.append(str(n.fields.get("note")))
             self.header.setText(

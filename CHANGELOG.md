@@ -3,6 +3,12 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+- **Dunkelmodus**: *Ansicht → Farbschema* mit System, Hell und Dunkel; gilt sofort und wird gemerkt. Zerfallsreihen,
+  Niveauschema und Plots (matplotlib) folgen dem Schema, exportierte Plot-Bilder bleiben hell. Hervorhebungsfarben
+  (Fehler, eigene Einträge, Links) kommen aus einer gemeinsamen Tabelle (`gui/theme.py`). `render.draw(theme=…)`.
+
 ## 1.6.0 – 2026-12-18
 
 Spezifikation **1.5** (MINOR, voll kompatibel zu 1.3 und 1.4). Datenstand 2026.12.2, Werte der verteilten

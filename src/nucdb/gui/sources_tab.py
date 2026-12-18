@@ -11,6 +11,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget
 
 from .. import selection
+from . import theme
 from ..db import NucDB
 from ..models import Source
 from .table import ROW_ROLE, Column, make_table, selected_row
@@ -119,7 +120,7 @@ class SourcesTab(QWidget):
         out = [f"<h3>{escape(s.key)}</h3><p>{escape(str(s.get('title') or ''))}</p>"]
         if row.switchable:
             out.append("<p><b>" + ("Wenn abgeschaltet:" if row.enabled else
-                                   "<span style='color:#c62828'>Abgeschaltet.</span> Dadurch:") + "</b></p>")
+                                   f"<span style='color:{theme.color('off')}'>Abgeschaltet.</span> Dadurch:") + "</b></p>")
             out.append("<ul>" + "".join(f"<li>{escape(e.text)}</li>" for e in row.effects) + "</ul>" if row.effects
                        else "<p>Keine Änderung, die Quelle liefert derzeit nichts.</p>")
             if selection.breaks_chains(row.effects):

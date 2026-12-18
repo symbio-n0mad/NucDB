@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, Q
                                QVBoxLayout, QWidget)
 
 from .. import elements, units
+from . import theme
 from ..db import NucDB
 from ..peaksearch import (DECAY_CATEGORIES, GROUPS, LISTS, SEPARATE_LISTS, STATES, WINDOW_MODES, Hit,
                           PeakSearcher, Query, energy_of, parse_energies, parse_nuclide_list, rank, strength,
@@ -32,7 +33,9 @@ KIND_TEXT = {"decay": "Linie", "single_escape": "Single-Escape", "double_escape"
              "special": "Sonderlinie", "prompt": "Prompt-γ", "activation": "Aktivierung"}
 TOL_UNITS = {"keV": "keV", "%": "% der Energie", "fwhm": "× FWHM"}
 GROUP_NONE, GROUP_CHAIN, GROUP_OWN = "", "__chain__", "__own__"
-INVALID_STYLE = "QLineEdit { color: #d0302f; border: 1px solid #d0302f; }"
+def invalid_style() -> str:
+    c = theme.color("error")
+    return f"QLineEdit {{ color: {c}; border: 1px solid {c}; }}"
 LIVE_DELAY_MS = 400
 TREE_COLS = 7
 
@@ -567,7 +570,7 @@ class PeakTab(QWidget):
     # ------------------------------------------------------------------------------------
     @staticmethod
     def _mark(edit: QLineEdit, ok: bool) -> None:
-        edit.setStyleSheet("" if ok else INVALID_STYLE)
+        edit.setStyleSheet("" if ok else invalid_style())
 
     def _parse(self, edit: QLineEdit, func, errors: list[str], what: str):
         t = edit.text().strip()

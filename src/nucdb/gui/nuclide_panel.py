@@ -14,7 +14,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import elements, units
-from . import i18n
+from . import i18n, theme
 from ..db import NucDB
 from ..models import Element, Value
 from .table import Column, make_table, selected_row
@@ -144,7 +144,7 @@ class NuclidePanel(QWidget):
             + (f" · Isomer {n.isomer}" if n.isomer else "")
             + f"<br>T½ = {n.format_half_life(decimal_comma=i18n.comma())}"
             + (f"<br>{mt}" if mt else "")
-            + ("<br><span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>" if n.user else ""))
+            + (f"<br><span style='color:{theme.color('user')}'>eigenes Nuklid (Overlay)</span>" if n.user else ""))
         self.model.set_rows([(q, v) for q in n.quantities for v in n.values(q)])
         self.view.resizeColumnsToContents()
         self.extra.setText(self._extra_text(n.name))

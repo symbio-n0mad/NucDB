@@ -338,8 +338,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Paketversion und Spezifikation sind getrennt nummeriert (1.3.0 implementiert Spezifikation 1.2).
    - **Offen: Umstellung der Konsumenten** in deren eigenen Projekten nach `NUCDB-INTEGRATION.md`
      (plotSPE über die Werkstatt, ActivityPartitioner, radonlab), jeweils mit `@v1.3.0`.
-8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30; Sprache, Hilfe und HTML-Doku erledigt
-   2026-12-18, offen Dunkelmodus und CLI-Sprache): siehe Abschnitt 12.
+8. **Etappe 8 – Vorgaben der Tool-Familie** (NucOffice TOOL-SPEC 0.2, 2026-11-30; Sprache, Hilfe, HTML-Doku und Dunkelmodus
+   erledigt 2026-12-18, offen CLI-Sprache): siehe Abschnitt 12.
 9. **Spezifikation 1.3 – Molmassen und Atomgewichte** (2026-12-01, erledigt, Paket 1.4.0): siehe
    Abschnitt 13.
 10. **Später – Eingabeformular für eigene Prompt-Gammas** (vorgemerkt 2026-12-12): im Editor
@@ -398,7 +398,7 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 | Eigenständig (7) | ✅ Grunddatenbank im Paket | – |
 | Kommandozeile (8) | ✅ `nucdb` | Meldungen Englisch als Standard, `--lang de` |
 | Sprache (9) | ✅ Deutsch/Englisch (*Ansicht → Sprache / Language*, Neustart), erster Start nach Systemsprache; Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py`, Test auf Vollständigkeit (2026-12-18) | CLI-Meldungen (8) |
-| Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
+| Dunkelmodus (9) | ✅ System/Hell/Dunkel (*Ansicht → Farbschema*, sofort), Fusion-Paletten und Farbtabelle in `gui/theme.py`; Reihen, Niveauschema und Plot-Tab (matplotlib) folgen, Export hell (2026-12-18) | Nuklidkarten-Viewer hat eigene dunkle Fläche (Karte bleibt, wie sie ist) |
 | Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1) deutsch/englisch, Dokumentation, Über (`gui/help.py`) | – |
 | HTML-Doku (11) | ✅ Handbuch, Physik und Rechenwege (Formeln offline als SVG), Spezifikation, Integration, API-Referenz aus Docstrings, Suche; im Paket (`src/nucdb/docs/`, `tools/build_docs.py`), Hilfe-Menü öffnet sie (2026-12-18) | – |
 | Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |

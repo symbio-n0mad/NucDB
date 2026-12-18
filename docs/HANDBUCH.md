@@ -88,12 +88,17 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 | Datei | Datenbank wählen, neu laden (F5), beenden (Strg+Q) |
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
 | Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten, eigene Data Sheets (PDF) |
-| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen, Sprache / Language |
+| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen, Farbschema, Sprache / Language |
 | Hilfe | Kurzanleitung (F1), Dokumentation (diese Seiten mit Suche), Physik und Rechenwege, API-Referenz, Über NucDB |
 
 **Sprache:** *Ansicht → Sprache / Language* schaltet zwischen Deutsch und Englisch um; der Editor bietet dann einen
 Neustart an. Beim ersten Start gilt die Sprache des Systems (Deutsch auf deutschem System, sonst Englisch). Auf Englisch
 erscheinen auch Zahlen mit Dezimalpunkt; die Eingabe versteht weiter beides. Diese Dokumentation gibt es nur auf Deutsch.
+
+**Farbschema:** *Ansicht → Farbschema* wählt *System* (Stil und Farben des Systems), *Hell* oder *Dunkel*; der Wechsel
+gilt sofort und wird gemerkt. Zerfallsreihen, Niveauschema und Plots folgen dem Schema; exportierte Plot-Bilder sind
+immer hell, damit sie sich drucken und in Berichte übernehmen lassen. Die HTML-Dokumentation folgt der Einstellung
+des Browsers.
 
 Was zu einer Tabelle passt, steht auch im **Rechtsklick-Menü** der Tabelle. „Entfernen“ wirkt auf die gewählte
 Zeile der sichtbaren Tabelle und fragt immer nach.

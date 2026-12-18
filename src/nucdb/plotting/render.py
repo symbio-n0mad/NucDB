@@ -19,9 +19,37 @@ from matplotlib.patches import Patch
 
 from .data import DECAY_CATEGORIES, EVEN_ODD, MAGIC_NUMBERS, PlotData, category_order, group_label, groups, histogram
 
-MISSING_COLOR = "#cfcfcf"
-STABLE_COLOR = "#000000"
 IMAGE_FORMATS = ("png", "pdf", "svg")
+
+#: Farben je Schema (hell für Export und CLI, dunkel für den Editor im Dunkelmodus)
+THEMES = {
+    "light": {"bg": "#ffffff", "fg": "#1d1d1f", "edge": "#1d1d1f", "grid": "#d0d0d0", "legend_bg": "#ffffff",
+              "missing": "#cfcfcf", "stable": "#000000", "muted": "#777777", "credit": "#666666",
+              "label": "#555555", "fit_label": "#333333", "ungrouped": "#bbbbbb", "point": "#3b7dd8",
+              "magic": "#c2185b", "highlight": "#d62728", "mark": "#ff7f0e", "fit": "#d62728",
+              "group_line": "#888888", "label_bg": "white"},
+    "dark": {"bg": "#1f2023", "fg": "#e8eaed", "edge": "#9aa0a6", "grid": "#3c4043", "legend_bg": "#2a2c30",
+             "missing": "#4a4c50", "stable": "#f0f0f0", "muted": "#9aa0a6", "credit": "#9aa0a6",
+             "label": "#bdc1c6", "fit_label": "#dadce0", "ungrouped": "#62656b", "point": "#5b9bf0",
+             "magic": "#f06292", "highlight": "#ff6b6b", "mark": "#ffa94d", "fit": "#ff6b6b",
+             "group_line": "#8a8f96", "label_bg": "#2a2c30"},
+}
+_T = THEMES["light"]
+
+
+def _rc(t: dict) -> dict:
+    return {"figure.facecolor": t["bg"], "axes.facecolor": t["bg"], "savefig.facecolor": t["bg"],
+            "text.color": t["fg"], "axes.labelcolor": t["fg"], "axes.edgecolor": t["edge"],
+            "axes.titlecolor": t["fg"], "xtick.color": t["fg"], "ytick.color": t["fg"], "grid.color": t["grid"],
+            "legend.facecolor": t["legend_bg"], "legend.edgecolor": t["edge"], "legend.labelcolor": t["fg"]}
+
+
+def __getattr__(name: str):          # alte Konstanten (_T["missing"] …) folgen dem aktuellen Schema
+    old = {"MISSING_COLOR": "missing", "STABLE_COLOR": "stable", "GROUP_LINE_COLOR": "group_line",
+           "FIT_COLOR": "fit", "MAGIC_COLOR": "magic", "HIGHLIGHT_COLOR": "highlight", "MARK_COLOR": "mark"}
+    if name in old:
+        return _T[old[name]]
+    raise AttributeError(name)
 
 
 @dataclass
@@ -45,7 +73,7 @@ def _categorical_colors(data: PlotData) -> tuple[list[str], list[tuple[str, int]
     """Farbe je Punkt und Legende (Kategorie, Anzahl) in fester Reihenfolge."""
     order = list(DECAY_CATEGORIES) if data.c_field.key == "decay" else category_order(data.c_field.key, data.c)
     palette = _palette(data.c_field.key, order)
-    colors = [MISSING_COLOR if c is None else palette.get(str(c), MISSING_COLOR) for c in data.c]
+    colors = [_T["missing"] if c is None else palette.get(str(c), _T["missing"]) for c in data.c]
     counts = {k: 0 for k in order}
     for c in data.c:
         counts[str(c) if c is not None else "unbekannt"] = counts.get(str(c) if c is not None else "unbekannt", 0) + 1
@@ -54,7 +82,10 @@ def _categorical_colors(data: PlotData) -> tuple[list[str], list[tuple[str, int]
 
 def _palette(key: str, order: list[str]) -> dict:
     if key == "decay":
-        return dict(DECAY_CATEGORIES)
+        pal = dict(DECAY_CATEGORIES)
+        if "stabil" in pal:
+            pal["stabil"] = _T["stable"]           # Schwarz auf Weiß, hell auf Dunkel
+        return pal
     import matplotlib
     cmap = matplotlib.colormaps["tab10"]
     return {k: cmap(i % 10) for i, k in enumerate(order)}
@@ -82,9 +113,20 @@ def _extend(norm, values) -> str:
 
 
 def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, marked: Iterable[str] = (),
-         credit: bool = True) -> Drawn:
+         credit: bool = True, theme: str = "light") -> Drawn:
     """Plot in ``fig`` zeichnen (vorherigen Inhalt löschen). ``highlight``: gewähltes Nuklid (roter Ring),
-    ``marked``: weitere markierte Nuklide (orangefarbene Ringe)."""
+    ``marked``: weitere markierte Nuklide (orangefarbene Ringe), ``theme``: ``light`` oder ``dark``."""
+    global _T
+    import matplotlib
+    _T = THEMES.get(theme, THEMES["light"])
+    fig.set_facecolor(_T["bg"])
+    with matplotlib.rc_context(_rc(_T)):
+        drawn = _draw(fig, data, highlight, marked, credit)
+    drawn.extra["theme"] = _T
+    return drawn
+
+
+def _draw(fig: Figure, data: PlotData, highlight: str | None, marked: Iterable[str], credit: bool) -> Drawn:
     fig.clear()
     ax = fig.add_subplot(111)
     spec = data.spec
@@ -96,7 +138,7 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, marked: I
         msg = "Keine Daten für diese Auswahl"
         if data.skipped:
             msg += f"\n({data.skipped} passende Nuklide ohne Wert für {data.x_field.label} bzw. {data.y_field.label})"
-        ax.text(0.5, 0.5, msg, transform=ax.transAxes, ha="center", va="center", color="#777777")
+        ax.text(0.5, 0.5, msg, transform=ax.transAxes, ha="center", va="center", color=_T["muted"])
         ax.set_xticks([])
         ax.set_yticks([])
         return drawn
@@ -116,14 +158,12 @@ def draw(fig: Figure, data: PlotData, *, highlight: str | None = None, marked: I
         _doubly_magic(ax, data)
     if credit:
         fig.text(0.99, 0.005, f"{data.credit} · {spec.selection()}, {len(data)} Nuklide", ha="right", va="bottom",
-                 fontsize=7, color="#666666")
+                 fontsize=7, color=_T["credit"])
     set_highlight(drawn, highlight, marked)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
     return drawn
 
 
-GROUP_LINE_COLOR = "#888888"
-FIT_COLOR = "#d62728"
 
 
 def _group_colors(keys) -> dict:
@@ -141,14 +181,14 @@ def _draw_groups(ax, data: PlotData, grp: dict, colors: dict | None) -> None:
     connect = data.spec.connect
     many = len(grp) > MANY_GROUPS
     for key, idx in grp.items():
-        col = colors[key] if colors else GROUP_LINE_COLOR
+        col = colors[key] if colors else _T["group_line"]
         xs, ys = [data.x[i] for i in idx], [data.y[i] for i in idx]
         if len(idx) > 1:
             ax.plot(xs, ys, "-", color=col, lw=0.8, alpha=0.75, zorder=1)
         elif many:
             continue
         ax.annotate(group_label(key, connect), (xs[-1], ys[-1]), xytext=(3, 0), textcoords="offset points",
-                    fontsize=6.5, color=col if colors else "#555555", va="center", zorder=2)
+                    fontsize=6.5, color=col if colors else _T["label"], va="center", zorder=2)
 
 
 def _draw_fits(ax, data: PlotData, colors: dict | None) -> None:
@@ -161,12 +201,12 @@ def _draw_fits(ax, data: PlotData, colors: dict | None) -> None:
             xs = np.linspace(f.x_min, f.x_max, 60)
         ys = [f(x) for x in xs]
         if f.label:
-            col = colors[labels[f.label]] if f.label in labels else "#333333"
+            col = colors[labels[f.label]] if f.label in labels else _T["fit_label"]
             ax.plot(xs, ys, "--", color=col, lw=1.0, alpha=0.9, zorder=3)
         else:
-            ax.plot(xs, ys, "--", color=FIT_COLOR, lw=1.6, zorder=3)
+            ax.plot(xs, ys, "--", color=_T["fit"], lw=1.6, zorder=3)
             ax.text(0.99, 0.02, "Ausgleichsgerade: " + f.formula(), transform=ax.transAxes, ha="right",
-                    va="bottom", fontsize=8, color=FIT_COLOR,
+                    va="bottom", fontsize=8, color=_T["fit"],
                     bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "none", "alpha": 0.85}, zorder=4)
 
 
@@ -178,23 +218,23 @@ def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
     if grp:
         _draw_groups(ax, data, grp, colors)
     if f is None and colors:
-        point_colors = ["#bbbbbb"] * len(data)        # Punkte ohne Gruppe (z. B. "stabil": radioaktive)
+        point_colors = [_T["ungrouped"]] * len(data)        # Punkte ohne Gruppe (z. B. "stabil": radioaktive)
         for key, idx in grp.items():
             for i in idx:
                 point_colors[i] = colors[key]
         ax.scatter(data.x, data.y, s=size, c=point_colors, linewidths=0, zorder=2)
     elif f is None:
-        ax.scatter(data.x, data.y, s=size, color="#3b7dd8", linewidths=0)
+        ax.scatter(data.x, data.y, s=size, color=_T["point"], linewidths=0)
     elif f.categorical:
         colors, legend, palette = _categorical_colors(data)
         ax.scatter(data.x, data.y, s=size, c=colors, linewidths=0)
-        ax.legend(handles=[Patch(color=palette.get(k, MISSING_COLOR), label=f"{k} ({n})") for k, n in legend],
+        ax.legend(handles=[Patch(color=palette.get(k, _T["missing"]), label=f"{k} ({n})") for k, n in legend],
                   fontsize=8, loc="best", title=f.label, title_fontsize=8)
     else:
         known = [i for i, c in enumerate(data.c) if c is not None]
         missing = [i for i, c in enumerate(data.c) if c is None]
         if missing:
-            ax.scatter([data.x[i] for i in missing], [data.y[i] for i in missing], s=size, color=MISSING_COLOR,
+            ax.scatter([data.x[i] for i in missing], [data.y[i] for i in missing], s=size, color=_T["missing"],
                        linewidths=0, label="ohne Farbwert")
         if known:
             sc = ax.scatter([data.x[i] for i in known], [data.y[i] for i in known], s=size,
@@ -218,14 +258,14 @@ def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
     import matplotlib.colors as mcolors
     if f is None or f.categorical:
         if f is None:
-            colors = ["#3b7dd8"] * len(data)
+            colors = [_T["point"]] * len(data)
             legend, palette = [], {}
         else:
             colors, legend, palette = _categorical_colors(data)
         for x, y, col in zip(xs, ys, colors):
             rgba[y - y0, x - x0] = mcolors.to_rgba(col)
         if legend:
-            ax.legend(handles=[Patch(color=palette.get(k, MISSING_COLOR), label=f"{k} ({n})") for k, n in legend],
+            ax.legend(handles=[Patch(color=palette.get(k, _T["missing"]), label=f"{k} ({n})") for k, n in legend],
                       fontsize=8, loc="upper left", title=f.label, title_fontsize=8)
     else:
         import matplotlib
@@ -235,11 +275,11 @@ def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
             if c is not None:
                 rgba[y - y0, x - x0] = cmap(norm(c))
             else:
-                rgba[y - y0, x - x0] = mcolors.to_rgba(STABLE_COLOR if n.stable else MISSING_COLOR)
+                rgba[y - y0, x - x0] = mcolors.to_rgba(_T["stable"] if n.stable else _T["missing"])
         from matplotlib.cm import ScalarMappable
         fig.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax, label=f.title, extend=_extend(norm, data.c))
         if any(n.stable for n in data.nuclides):
-            ax.legend(handles=[Patch(color=STABLE_COLOR, label="stabil")], fontsize=8, loc="upper left")
+            ax.legend(handles=[Patch(color=_T["stable"], label="stabil")], fontsize=8, loc="upper left")
     ax.imshow(rgba, origin="lower", extent=extent, interpolation="nearest", aspect="equal")
     ax.set_xlim(extent[0], extent[1])
     ax.set_ylim(extent[2], extent[3])
@@ -274,7 +314,7 @@ def _draw_hist(ax, data: PlotData) -> None:
         heights = h.counts[k]
         if not any(heights):
             continue
-        col = palette.get(k, MISSING_COLOR) if k else "#3b7dd8"
+        col = palette.get(k, _T["missing"]) if k else _T["point"]
         label = f"{k} ({sum(heights)})" if k else None
         ax.bar(lefts, heights, width=widths, bottom=bottom, align="edge", color=col, edgecolor="white",
                linewidth=0.3 if len(lefts) < 150 else 0, label=label)
@@ -295,12 +335,9 @@ def _magic_lines(ax, data: PlotData) -> None:
         lo, hi = min(vals), max(vals)
         for m in MAGIC_NUMBERS:
             if lo <= m <= hi:
-                (ax.axvline if axis == "x" else ax.axhline)(m, color="#555555", lw=0.6, ls="--", alpha=0.6)
+                (ax.axvline if axis == "x" else ax.axhline)(m, color=_T["label"], lw=0.6, ls="--", alpha=0.6)
 
 
-MAGIC_COLOR = "#c2185b"
-HIGHLIGHT_COLOR = "#d62728"
-MARK_COLOR = "#ff7f0e"
 
 
 def _doubly_magic(ax, data: PlotData) -> None:
@@ -315,31 +352,31 @@ def _doubly_magic(ax, data: PlotData) -> None:
     if kind == "grid":
         from matplotlib.patches import Rectangle
         for k, i in enumerate(idx):
-            ax.add_patch(Rectangle((data.x[i] - 0.5, data.y[i] - 0.5), 1, 1, fill=False, ec=MAGIC_COLOR, lw=1.6,
+            ax.add_patch(Rectangle((data.x[i] - 0.5, data.y[i] - 0.5), 1, 1, fill=False, ec=_T["magic"], lw=1.6,
                                    zorder=4, label=label if k == 0 else None))
     elif kind == "hist":
         xs = [data.x[i] for i in idx]
-        ax.plot(xs, [0.0] * len(xs), "v", color=MAGIC_COLOR, ms=7, transform=ax.get_xaxis_transform(),
+        ax.plot(xs, [0.0] * len(xs), "v", color=_T["magic"], ms=7, transform=ax.get_xaxis_transform(),
                 clip_on=False, zorder=4, label=label)
         for i in idx:
             ax.annotate(data.names[i], (data.x[i], 0), xycoords=("data", "axes fraction"), xytext=(0, 6),
-                        textcoords="offset points", fontsize=6.5, color=MAGIC_COLOR, ha="center", rotation=90,
+                        textcoords="offset points", fontsize=6.5, color=_T["magic"], ha="center", rotation=90,
                         zorder=4)
     else:
-        ax.plot([data.x[i] for i in idx], [data.y[i] for i in idx], "*", ms=12, mfc="none", mec=MAGIC_COLOR,
+        ax.plot([data.x[i] for i in idx], [data.y[i] for i in idx], "*", ms=12, mfc="none", mec=_T["magic"],
                 mew=1.2, zorder=4, label=label)
     if kind != "hist":
         for i in idx:
             ax.annotate(data.names[i], (data.x[i], data.y[i]), xytext=(5, -9), textcoords="offset points",
-                        fontsize=6.5, color=MAGIC_COLOR, zorder=4)
+                        fontsize=6.5, color=_T["magic"], zorder=4)
     ax.set_xlim(xl)
     ax.set_ylim(yl)
     # Hinweis in der Legende (vorhandene Legende ergänzen)
     leg = ax.get_legend()
     from matplotlib.lines import Line2D
     marker = {"grid": "s", "hist": "v"}.get(kind, "*")
-    handle = Line2D([], [], ls="none", marker=marker, ms=8, mfc="none" if kind != "hist" else MAGIC_COLOR,
-                    mec=MAGIC_COLOR, label=f"doppelt magisch ({len(idx)})")
+    handle = Line2D([], [], ls="none", marker=marker, ms=8, mfc="none" if kind != "hist" else _T["magic"],
+                    mec=_T["magic"], label=f"doppelt magisch ({len(idx)})")
     if leg is None:
         ax.legend(handles=[handle], fontsize=8, loc="best")
     else:
@@ -373,13 +410,15 @@ def _mark(ax, data: PlotData, i: int, color: str, big: bool) -> list:
                       zorder=5)
     text = ax.annotate(name, (x, y), xytext=(9, 9), textcoords="offset points", fontsize=size, color=color,
                        fontweight=weight, zorder=6,
-                       bbox={"boxstyle": "round,pad=0.2", "fc": "white", "ec": "none", "alpha": 0.8})
+                       bbox={"boxstyle": "round,pad=0.2", "fc": _T["label_bg"], "ec": "none", "alpha": 0.8})
     return [ring, text]
 
 
 def set_highlight(drawn: Drawn, name: str | None, marked: Iterable[str] = ()) -> bool:
     """Ein Nuklid hervorheben (roter Ring mit Namen), dazu weitere markierte Nuklide (orange); gibt zurück,
     ob das hervorgehobene Nuklid im Plot vorkommt."""
+    global _T
+    _T = drawn.extra.get("theme", _T)
     _clear_highlight(drawn)
     data, ax = drawn.data, drawn.ax
     xl, yl = ax.get_xlim(), ax.get_ylim()                # Markieren soll die Ansicht nicht verändern
@@ -387,10 +426,10 @@ def set_highlight(drawn: Drawn, name: str | None, marked: Iterable[str] = ()) ->
     for other in dict.fromkeys(marked):
         j = data.index(other) if other != name else None
         if j is not None:
-            marks += _mark(ax, data, j, MARK_COLOR, big=False)
+            marks += _mark(ax, data, j, _T["mark"], big=False)
     i = data.index(name) if name else None
     if i is not None:
-        ring, text = _mark(ax, data, i, HIGHLIGHT_COLOR, big=True)
+        ring, text = _mark(ax, data, i, _T["highlight"], big=True)
         drawn.highlight = ring
         drawn.extra["label"] = text
     drawn.extra["marks"] = marks

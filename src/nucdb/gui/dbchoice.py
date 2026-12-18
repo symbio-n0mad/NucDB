@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QFileDia
                                QPushButton, QRadioButton, QVBoxLayout)
 
 from ..locate import find_database, is_database, nucoffice_database, packaged_database
+from . import theme
 
 KEY_MODE, KEY_PATH = "database/mode", "database/path"
 MODES = ("auto", "bundled", "nucoffice", "folder")
@@ -103,7 +104,7 @@ class DatabaseDialog(QDialog):
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
         self.msg = QLabel()
-        self.msg.setStyleSheet("color: #b00020")
+        self.msg.setStyleSheet(f"color: {theme.color('error')}")
         lay.addWidget(self.msg)
 
     def _browse(self) -> None:

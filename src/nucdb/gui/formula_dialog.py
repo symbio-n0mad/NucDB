@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
 
 from ..db import NucDB
+from . import theme
 from ..plotting.data import fields, formula_errors, formula_field
 from ..plotting.formula import CONSTANTS, FUNCTIONS, PRECEDENCE_NOTE, FormulaError
 from ..plotting.store import Formula, PlotStore
 
-ERROR_COLOR = "#b00020"
 EXAMPLES = ("U-238", "Pb-208", "Co-60", "Po-210")
 
 
@@ -124,7 +125,7 @@ class FormulaEditor(QDialog):
         try:
             f = formula_field(self.expr.text(), self._known)
         except FormulaError as e:
-            self.preview.setText(f"<span style='color:{ERROR_COLOR}'>{_esc(str(e))}</span>")
+            self.preview.setText(f"<span style='color:{theme.color('error')}'>{_esc(str(e))}</span>")
             return
         vals, examples = [], []
         for n in self.db.nuclides():
@@ -145,7 +146,7 @@ class FormulaEditor(QDialog):
     def try_accept(self) -> bool:
         err = self.check()
         if err:
-            self.preview.setText(f"<span style='color:{ERROR_COLOR}'>{_esc(err)}</span>")
+            self.preview.setText(f"<span style='color:{theme.color('error')}'>{_esc(err)}</span>")
             return False
         self.result_formula = Formula(self.key.text().strip(), self.expr.text().strip(), self.label.text().strip(),
                                       self.unit.text().strip(), self.log.isChecked())
@@ -199,7 +200,7 @@ class FormulaManager(QDialog):
             it = QListWidgetItem(text)
             it.setData(Qt.ItemDataRole.UserRole, f.key)
             if f.key in errors:
-                it.setForeground(Qt.GlobalColor.red)
+                it.setForeground(QColor(theme.color("error")))
                 it.setToolTip(errors[f.key])
             self.list.addItem(it)
         self._update_buttons()

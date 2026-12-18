@@ -50,7 +50,7 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
 - Editor: `nucdb editor` (PySide6, `src/nucdb/gui/`). Zentrale Korrekturen nur über `curation/`
   (`nucdb.curation`, Quellenpflicht); `nucdb build` wendet `curation/` automatisch an.
 - Neue Funktionen im Editor: Aktion und Menüeintrag in `gui/actions.py`, Hilfe-Texte in `gui/help.py` (Kurzanleitung
-  deutsch und `QUICK_GUIDE_EN`); Oberflächentexte deutsch schreiben, danach `python tools/i18n.py` und die neuen Einträge in
+  deutsch und `QUICK_GUIDE_EN`); Farben nur aus `gui/theme.py` (`theme.color(…)`, hell und dunkel), Oberflächentexte deutsch schreiben, danach `python tools/i18n.py` und die neuen Einträge in
   `gui/i18n_en.json` übersetzen (`tests/test_i18n.py` prüft); keine
   Knöpfe in der Werkzeugleiste außer Nuklidkarte und Nachschlagen (Ziele: `lookup.py`, `gui/lookup_menu.py`). Plan: `docs/KONZEPT.md` Abschnitt 15.
 - Quellenwahl: `src/nucdb/selection.py` (Spezifikation 8a), Tab `gui/sources_tab.py`. Pflege, Prüfung und Import öffnen die

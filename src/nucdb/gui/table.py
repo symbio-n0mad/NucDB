@@ -10,10 +10,10 @@ from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView
 
 from .i18n import tr
+from . import theme
 
 ROW_ROLE = Qt.ItemDataRole.UserRole
 SORT_ROLE = Qt.ItemDataRole.UserRole + 1
-USER_BRUSH = QBrush(QColor(30, 110, 200))
 
 
 @dataclass
@@ -77,7 +77,7 @@ class RecordModel(QAbstractTableModel):
         if role == Qt.ItemDataRole.ToolTipRole and col.tooltip:
             return tr(col.tooltip(row))
         if role == Qt.ItemDataRole.ForegroundRole and _is_user(row):
-            return USER_BRUSH
+            return QBrush(QColor(theme.color("user")))
         if role == Qt.ItemDataRole.TextAlignmentRole and col.align_right:
             return int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         return None

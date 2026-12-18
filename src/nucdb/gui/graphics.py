@@ -20,7 +20,7 @@ ZOOM_RANGE = (0.1, 8.0)
 
 
 def is_dark(widget: QWidget) -> bool:
-    return widget.palette().color(QPalette.ColorRole.Window).lightness() < 128
+    return widget.palette().color(QPalette.ColorRole.Window).lightness() < 128     # wie theme.is_dark
 
 
 def scheme(widget: QWidget) -> dict[str, QColor]:

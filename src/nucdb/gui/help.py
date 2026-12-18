@@ -59,8 +59,9 @@ alle Programme, die NucDB nutzen, und verändern die mitgelieferte Datenbank nic
 <p>Im Tab <b>Quellen</b> das Häkchen entfernen. Darunter steht, was dann fehlt oder aus welcher anderen Quelle es
 kommt. Die Einstellung gilt für alle Programme, die NucDB nutzen; abgeschaltete Quellen stehen gelb in der
 Statusleiste.</p>
-<h3>Sprache</h3>
-<p><i>Ansicht → Sprache / Language</i> schaltet zwischen Deutsch und Englisch um (nach einem Neustart).</p>
+<h3>Sprache und Farben</h3>
+<p><i>Ansicht → Sprache / Language</i> schaltet zwischen Deutsch und Englisch um (nach einem Neustart),
+<i>Ansicht → Farbschema</i> zwischen System, Hell und Dunkel (sofort).</p>
 <h3>Tasten</h3>
 <table cellpadding="3">
 <tr><td>F1</td><td>diese Kurzanleitung</td></tr>
@@ -119,8 +120,9 @@ NucDB and do not change the bundled database. The <b>Own entries</b> tab appears
 <h3>Switch sources on and off</h3>
 <p>Untick the source in the <b>Sources</b> tab. Below it you see what is then missing or which other source takes over.
 The setting applies to all programs that use NucDB; switched-off sources are shown in yellow in the status bar.</p>
-<h3>Language</h3>
-<p><i>View → Sprache / Language</i> switches between German and English (after a restart). The documentation
+<h3>Language and colours</h3>
+<p><i>View → Sprache / Language</i> switches between German and English (after a restart),
+<i>View → Colour scheme</i> between System, Light and Dark (immediately). The documentation
 (<i>Help → Documentation</i>) is written in German.</p>
 <h3>Keys</h3>
 <table cellpadding="3">

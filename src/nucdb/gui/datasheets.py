@@ -9,12 +9,13 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QAction, QDesktopServices
+from PySide6.QtGui import QAction, QColor, QDesktopServices
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                                QListWidget, QMenu, QMessageBox, QProgressBar, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from .. import names
+from . import theme
 from ..datasheets import MAX_A, DatasheetStore, Sheet, format_ranges
 from ..lookup import builtin, url_for
 
@@ -229,7 +230,7 @@ class DatasheetDialog(QDialog):
                 item.setData(Qt.ItemDataRole.UserRole, s.path)
                 item.setToolTip(s.path if c == 0 else text)
                 if c == 4 and hint:
-                    item.setForeground(Qt.GlobalColor.red if not s.exists() else item.foreground())
+                    item.setForeground(QColor(theme.color("error")) if not s.exists() else item.foreground())
                 self.table.setItem(i, c, item)
         found = [s for s in self.store.sheets.values() if s.clear]
         gaps = self.store.gaps()

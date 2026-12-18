@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGraphicsItem,
                                QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import levelscheme, names, units
+from . import theme
 from ..db import NucDB
 from ..levelscheme import FEED_TEXT, Scheme, SchemeFilter, Transition
 from .graphics import ZoomView, export_scene, is_dark, scheme
@@ -928,7 +929,7 @@ class LevelSchemeTab(QWidget):
             parts.append("<p><b>Linien ohne Niveau</b> (nicht oder mehrdeutig zugeordnet):<br>" + "<br>".join(
                 f"{x.energy_kev:g} keV {self._line_strength(x)} ({x.source})" for x in top)
                 + (f"<br>… und {len(sc.unplaced) - len(top)} weitere" if len(sc.unplaced) > len(top) else "") + "</p>")
-        link = "#8ab4f8" if is_dark(self) else "#1a5fb4"
+        link = theme.color("link", self)
         self.info.document().setDefaultStyleSheet(f"a {{ color: {link}; }}")
         self.info.setHtml("".join(parts))
 

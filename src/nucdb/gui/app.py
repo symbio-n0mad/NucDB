@@ -24,8 +24,9 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     from PySide6.QtWidgets import QMessageBox
 
-    from . import i18n
+    from . import i18n, theme
     i18n.install(i18n.saved_language())
+    theme.apply(theme.saved_theme())
 
     from .dbchoice import startup_database
     location, warning = (args.db, "") if args.db else startup_database()
