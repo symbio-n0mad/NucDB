@@ -1,8 +1,9 @@
 """Importer für die PGAA-Excel-Dateien in ``db-source/`` (nur für **lokale** Datenbanken).
 
-Die Herkunft der Dateien ist noch nicht geklärt (vermutlich IAEA „Database of Prompt Gamma Rays
-from Slow Neutron Capture for Elemental Analysis“, 2007). Die Quelle ist deshalb
-``redistributable: false``: Sie darf nur in eine lokale Datenbank (z. B. ``db-local/``), nie in die
+Herkunft: IAEA „Database of Prompt Gamma Rays from Slow Neutron Capture for Elemental Analysis“
+(Firestone, Révay et al., STI/PUB/1263, 2007; Messungen am Budapester Forschungsreaktor). Belegt durch den
+Linienvergleich mit EGAF (2026-12-18): 31 615 von 31 616 Prompt-Linien wiedergefunden, σγ im Median gleich.
+Eine Erlaubnis zur Weitergabe ist nicht belegt, die Quelle ist deshalb weiter ``redistributable: false``: Sie darf nur in eine lokale Datenbank (z. B. ``db-local/``), nie in die
 verteilte Momentaufnahme ``src/nucdb/data``. ``nucdb validate --distributable`` prüft das.
 
 Dateien und Ziel:
@@ -35,13 +36,15 @@ FILES = {
 
 SOURCE_RECORD = {
     "key": SOURCE,
-    "title": "Prompt- und Aktivierungsgammas, Isotopen- und Elementdaten (Excel-Listen)",
-    "publisher": "Herkunft noch ungeklärt – vermutlich IAEA, Database of Prompt Gamma Rays from Slow "
-                 "Neutron Capture for Elemental Analysis (STI/PUB/1263, 2007)",
-    "license": "ungeklärt",
+    "title": "IAEA Database of Prompt Gamma Rays from Slow Neutron Capture for Elemental Analysis: "
+             "Prompt- und Aktivierungsgammas, Isotopen- und Elementdaten (Excel-Listen)",
+    "publisher": "International Atomic Energy Agency (IAEA), Wien; Messungen am Budapester Forschungsreaktor",
+    "url": "https://www-nds.iaea.org/pgaa/",
+    "license": "Weitergabe nicht geklärt, deshalb nur in lokalen Datenbanken",
     "redistributable": False,
-    "citation": "PGAA-Excel-Listen; Prompt-Gammas nach Linienvergleich (2026-12-18) ein Auszug aus EGAF bzw. der "
-                "IAEA-PGAA-Datenbank (Firestone et al., IAEA STI/PUB/1263, 2007), ergänzt um k0",
+    "citation": "R.B. Firestone et al., Database of Prompt Gamma Rays from Slow Neutron Capture for Elemental "
+                "Analysis, IAEA STI/PUB/1263, Wien 2007. Herkunft der Excel-Listen per Linienvergleich mit EGAF "
+                "bestätigt (2026-12-18: 31 615 von 31 616 Prompt-Linien, gleiche σγ)",
     "notes": "Nur in lokalen Datenbanken verwenden, nicht weitergeben.",
 }
 

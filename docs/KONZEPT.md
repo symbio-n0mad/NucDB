@@ -167,7 +167,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 
 - **F1** Was ist NucOffice technisch (Python? GUI-Toolkit – PySide6/Qt, Tkinter, Web)? Soll der
   Editor eine GUI bekommen oder reicht zunächst Bibliothek + CLI?
-- **F2** Herkunft der Excel-Files – IAEA PGAA-Datenbank 2007? (Vermutung, s. o.)
+- **F2** Herkunft der Excel-Files – IAEA PGAA-Datenbank 2007? (Vermutung, s. o.) → **geklärt 2026-12-18**: IAEA STI/PUB/1263, per Linienvergleich mit EGAF bestätigt (Abschnitt 14, Schritt 4). Weitergabe weiter ungeklärt, bleibt lokal.
 - **F3** Git-Strategie: SQLite-Datei ins Repo + Text-Dump, oder DB nur als Release-Asset?
 - **F4** Zusätzliche Quellen einbinden (AME2020, NUBASE2020, ENSDF/LiveChart für Iγ pro Zerfall
   und Zerfallsketten)? Ohne diese fehlen Radon-Folgeprodukte komplett.
@@ -208,7 +208,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
   lokale „Ergänzungsdatei“ pro Nutzer, die die Lese-API darüberlegt?
 - **G3 Lizenz der Daten:** Daten separat unter CC BY 4.0 (Code GPL-3.0) mit Quellenliste?
 - **G4 PGAA-Excel:** Herkunft (IAEA 2007?) und Weitergabe-Erlaubnis klären, bevor die DB mit diesen
-  Daten öffentlich auf GitHub liegt.
+  Daten öffentlich auf GitHub liegt. Herkunft geklärt 2026-12-18 (IAEA STI/PUB/1263), Weitergabe nicht: bleibt lokal.
 - **G5 Umfang:** alle ~3400 Nuklide aus NUBASE oder nur Nuklide mit T½ > Grenze / nur relevante?
   (Größe der Zerfallslinien-Datei: alle ≈ 10–20 MB, Schnitt ≥ 0.1 % deutlich kleiner.)
 - **G6 Spezifikation:** als Markdown belassen (gut für andere Projekte/Claude lesbar) und zusätzlich
@@ -262,7 +262,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    ergänzt 31 616 Prompt-Gammas, 3382 NAA-Aktivierungslinien (eigene Datei `activation_gamma.json`),
    σ/g-Faktor/Häufigkeit von 287 Isotopen und Atomgewicht/σ von 85 Elementen. Quelle `PGAA-XLS` mit
    `redistributable: false`; `nucdb validate --distributable` verhindert die Weitergabe. Häufigkeiten
-   bleiben aus NUBASE bevorzugt. Sobald die Herkunft geklärt ist: Quelle umbenennen/freigeben.
+   bleiben aus NUBASE bevorzugt. Herkunft geklärt (2026-12-18, IAEA STI/PUB/1263); der Schlüssel bleibt `PGAA-XLS` (Spezifikation 1.x), freigegeben wird erst mit Erlaubnis.
 5. **Etappe 5 – Editor-GUI (PySide6) (erledigt):** `nucdb editor` bzw. `nucdb-editor` (Extra `gui`).
    - Nuklidliste mit Suche (Name, Element, `Z=`, `A=`), Detailansicht mit Werten, Zerfallswegen und
      allen Strahlungsarten (wahlweise alle Quellen), Peak-Suche, Quellen, Änderungsprotokoll.
