@@ -40,7 +40,8 @@ SOURCE_RECORD = {
                  "Neutron Capture for Elemental Analysis (STI/PUB/1263, 2007)",
     "license": "ungeklärt",
     "redistributable": False,
-    "citation": "PGAA-Excel-Listen (Herkunft wird geklärt)",
+    "citation": "PGAA-Excel-Listen; Prompt-Gammas nach Linienvergleich (2026-12-18) ein Auszug aus EGAF bzw. der "
+                "IAEA-PGAA-Datenbank (Firestone et al., IAEA STI/PUB/1263, 2007), ergänzt um k0",
     "notes": "Nur in lokalen Datenbanken verwenden, nicht weitergeben.",
 }
 

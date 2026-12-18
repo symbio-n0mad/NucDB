@@ -55,7 +55,7 @@ def root(tmp_path_factory):
         {"name": "Ag-107", "z": 47, "a": 107, "stable": True}])
     write_file(r / "prompt_gamma.json", "prompt_gamma", [
         {"target": "Ag-109", "product": "Ag-110", "element": "Ag", "energy_kev": 500.02, "sigma_partial_b": 0.93,
-         "source": "PGAA-XLS"},
+         "k0": 0.042, "k0_unc": 0.001, "source": "PGAA-XLS"},
         {"target": "Ag-109", "product": "Ag-110", "element": "Ag", "energy_kev": 4321.0, "sigma_partial_b": 0.01,
          "source": "PGAA-XLS"},
         {"target": "Ag-107", "product": "Ag-108", "element": "Ag", "energy_kev": 198.7, "sigma_partial_b": 0.2,
@@ -74,7 +74,7 @@ def db(root):
 
 def test_import(root, db):
     assert root.joinpath("_summary.txt").read_text(encoding="utf-8") == \
-        "EGAF (lokal): 5 Prompt-Gammas für 1 Targets, davon 2 primär"
+        "EGAF (lokal): 5 Prompt-Gammas für 1 Targets, davon 2 primär, k0 aus PGAA-XLS für 1"
     p = next(x for x in db.prompt_gammas(target="Ag-109") if x.energy_kev == 6199.9)
     assert (p.source, p.product, p.element, p.sigma_partial_b) == ("EGAF", "Ag-110", "Ag", 1.2)
     f = p.fields
@@ -82,6 +82,7 @@ def test_import(root, db):
     assert f["capture_state_kev"] == 6800.0 and f["per_capture"] == 0.4 and f["sigma_isotopic_b"] == pytest.approx(1.32)
     s = next(x for x in db.prompt_gammas(target="Ag-109") if x.energy_kev == 500.0)
     assert s.fields["primary"] is False and s.fields["multipolarity"] == "(E1)" and s.fields["conversion_coeff"] == 0.002
+    assert (s.k0, s.k0_unc, s.fields["k0_source"]) == (0.042, 0.001, "PGAA-XLS") and p.k0 is None
     assert db.source("EGAF").get("redistributable") is False
 
 

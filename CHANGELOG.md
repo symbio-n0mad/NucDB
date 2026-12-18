@@ -26,7 +26,8 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
 - **Prompt-Gammas aus EGAF** (nur lokal): `build --local` liest die Daten des Python-Pakets `pyEGAF` (37 777 Linien für
   245 Targets, 8 172 primär) nach `prompt_gamma.json`, Quelle `EGAF`, mit Start-/Endniveau, Einfangzustand und
   Intensität pro Einfang. EGAF gilt vor der Excel-Liste (PGAA-XLS); `prompt_gammas(all_sources=True)` zeigt beide.
-  Linienvergleich: 31 615 der 31 616 Excel-Linien finden sich in EGAF, Median des σγ-Verhältnisses 1,000.
+  Linienvergleich: 31 615 der 31 616 Excel-Linien finden sich in EGAF, Median des σγ-Verhältnisses 1,000. Deren k0 wird
+  auf die EGAF-Linien übertragen (`k0_source: PGAA-XLS`), weil EGAF selbst keins nennt.
   `nucdb fetch egaf` prüft die Installation, `nucdb find --prompt` nennt Produkt, σγ, Quelle und „primär“.
 - **Lokale Datenbank ohne Importgrenzen:** `build --local` übernimmt alle ENSDF-Linien (auch unter 0,1 %) und die Strahlung
   kurzlebiger Nuklide (T½ < 1 s), sofern abgerufen; das Manifest nennt die Grenzen. Die verteilte Datenbank bleibt gleich.

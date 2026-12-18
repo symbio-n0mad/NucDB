@@ -4,7 +4,8 @@ Liest die JSON-Dateien, die das Python-Paket ``pyEGAF`` mitbringt (``pip install
 nicht, gelesen werden nur die Dateien), oder einen Ordner mit ``j_EGAF_*.json``. Schreibt nach
 ``prompt_gamma.json`` mit Quelle ``EGAF``, weiter strikt getrennt von den Zerfallslinien. Je Linie zusätzlich:
 Kennzeichen ``primary``, Start- und Endniveau, Einfangniveau (Neutronenseparationsenergie), Intensität pro
-Einfang, isotopischer Querschnitt, Multipolarität, Konversionskoeffizient.
+Einfang, isotopischer Querschnitt, Multipolarität, Konversionskoeffizient. k0 nennt EGAF nicht; steht dieselbe Linie
+in der Excel-Liste (PGAA-XLS, nach dem Linienvergleich ein Auszug aus EGAF), wird ihr k0 übernommen (``k0_source``).
 
 Der Code von pyEGAF steht unter BSD-Lizenz; ob die Daten weitergegeben werden dürfen, ist nicht geklärt. Deshalb
 ``redistributable: false`` und nur in lokalen Datenbanken (KONZEPT Abschnitt 14 und 16).
@@ -93,6 +94,57 @@ def records(path: Path) -> list[dict]:
     return out
 
 
+def match_lines(a: list[tuple[float, float | None]], b: list[tuple[float, float | None]],
+                tol_kev: float = 0.3) -> dict[int, int]:
+    """Linien zweier Listen eines Targets paaren: (Energie, Unsicherheit) je Liste → {Index a: Index b}.
+
+    Nächster Partner innerhalb max(tol, 3σ), jede Linie höchstens einmal."""
+    import math
+    out: dict[int, int] = {}
+    used: set[int] = set()
+    for i, (ea, ua) in enumerate(a):
+        best = None
+        for j, (eb, ub) in enumerate(b):
+            if j in used:
+                continue
+            d = abs(ea - eb)
+            if d <= max(tol_kev, 3 * math.hypot(ua or 0, ub or 0)) and (best is None or d < best[0]):
+                best = (d, j)
+        if best is not None:
+            used.add(best[1])
+            out[i] = best[1]
+    return out
+
+
+def _add_k0(root: Path, recs: list[dict]) -> int:
+    """k0 (Bezug H, Komparator) aus der Excel-Liste übernehmen; EGAF selbst nennt keinen. Gekennzeichnet mit k0_source."""
+    from ..fileformat import read_file
+    p = root / "prompt_gamma.json"
+    if not p.is_file():
+        return 0
+    xls: dict[str, list[dict]] = defaultdict(list)
+    for r in read_file(p)[1]:
+        if r.get("source") == "PGAA-XLS" and r.get("k0") is not None:
+            xls[r.get("target")].append(r)
+    mine: dict[str, list[dict]] = defaultdict(list)
+    for r in recs:
+        mine[r["target"]].append(r)
+    n = 0
+    for t, la in mine.items():
+        lb = xls.get(t)
+        if not lb:
+            continue
+        pairs = match_lines([(r["energy_kev"], r.get("energy_kev_unc")) for r in la],
+                            [(r["energy_kev"], r.get("energy_kev_unc")) for r in lb])
+        for i, j in pairs.items():
+            la[i]["k0"] = lb[j]["k0"]
+            if lb[j].get("k0_unc") is not None:
+                la[i]["k0_unc"] = lb[j]["k0_unc"]
+            la[i]["k0_source"] = "PGAA-XLS"
+            n += 1
+    return n
+
+
 def run(root: Path, src_dir: Path | None = None) -> dict:
     root = Path(root)
     d = data_dir(src_dir)
@@ -106,13 +158,15 @@ def run(root: Path, src_dir: Path | None = None) -> dict:
         recs.extend(r)
         if r:
             targets.add(r[0]["target"])
+    n_k0 = _add_k0(root, recs)
     n = common.replace_records(root, "prompt_gamma", SOURCE, recs)
     common.upsert_source(root, {**SOURCE_RECORD, "file_name": f"{d.name}/j_EGAF_*.json ({len(targets)} Dateien)",
                                 "retrieved_at": common.now()[:10]})
     prim = sum(1 for r in recs if r.get("primary"))
-    summary = f"EGAF (lokal): {n} Prompt-Gammas für {len(targets)} Targets, davon {prim} primär"
+    summary = f"EGAF (lokal): {n} Prompt-Gammas für {len(targets)} Targets, davon {prim} primär" + \
+        (f", k0 aus PGAA-XLS für {n_k0}" if n_k0 else "")
     common.log_import(root, SOURCE, summary)
-    return {"lines": n, "targets": len(targets), "primary": prim, "summary": summary}
+    return {"lines": n, "targets": len(targets), "primary": prim, "k0": n_k0, "summary": summary}
 
 
 def fetch(src_dir: Path) -> None:
@@ -123,7 +177,6 @@ def fetch(src_dir: Path) -> None:
 
 def compare(db, a: str = SOURCE, b: str = "PGAA-XLS", tol_kev: float = 0.3) -> dict:
     """Linienvergleich zweier Prompt-Quellen: gleiche Targets, Energie innerhalb max(tol, 3σ), Verhältnis σγ."""
-    import math
     by: dict[tuple[str, str], list] = defaultdict(list)
     for x in db.prompt_gammas(all_sources=True):
         if x.source in (a, b):
@@ -136,25 +189,14 @@ def compare(db, a: str = SOURCE, b: str = "PGAA-XLS", tol_kev: float = 0.3) -> d
     for t in both:
         la = sorted(by[(a, t)], key=lambda x: x.energy_kev)
         lb = sorted(by[(b, t)], key=lambda x: x.energy_kev)
-        used: set[int] = set()
-        for x in la:
-            best = None
-            for i, y in enumerate(lb):
-                if i in used:
-                    continue
-                tol = max(tol_kev, 3 * math.hypot(x.energy_kev_unc or 0, y.energy_kev_unc or 0))
-                d = abs(x.energy_kev - y.energy_kev)
-                if d <= tol and (best is None or d < best[0]):
-                    best = (d, i)
-            if best is None:
-                only_a += 1
-                continue
-            used.add(best[1])
-            matched += 1
-            y = lb[best[1]]
-            if x.sigma_partial_b and y.sigma_partial_b:
-                ratios.append(x.sigma_partial_b / y.sigma_partial_b)
-        only_b += len(lb) - len(used)
+        pairs = match_lines([(x.energy_kev, x.energy_kev_unc) for x in la], [(y.energy_kev, y.energy_kev_unc) for y in lb],
+                            tol_kev)
+        matched += len(pairs)
+        only_a += len(la) - len(pairs)
+        only_b += len(lb) - len(pairs)
+        for i, j in pairs.items():
+            if la[i].sigma_partial_b and lb[j].sigma_partial_b:
+                ratios.append(la[i].sigma_partial_b / lb[j].sigma_partial_b)
     ratios.sort()
     med = ratios[len(ratios) // 2] if ratios else None
     within = sum(1 for r in ratios if abs(r - 1) <= 0.05)

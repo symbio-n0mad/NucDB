@@ -426,6 +426,7 @@ Seit 1.5 optional (Quelle `EGAF`, mit Niveauschema):
 - `sigma_isotopic_b`, `sigma_isotopic_b_unc`: partieller Querschnitt bezogen auf das Isotop statt auf das Element
 - `sigma_capture_b`: gesamter thermischer Einfangquerschnitt des Targets
 - `multipolarity` (unsicher in Klammern), `mixing_ratio`, `conversion_coeff` (gesamt, berechnet)
+- `k0_source`: EGAF nennt kein k0; `k0`/`k0_unc` stammen dann aus der genannten Quelle (`PGAA-XLS`, gleiche Linie)
 
 Quellen: `PGAA-XLS` (Excel-Tabelle, Herkunft nicht belegt) und seit 1.5 `EGAF` (Evaluated Gamma-ray
 Activation File, IAEA/LBNL, über das Python-Paket `pyEGAF`). Für beide ist die Weitergabe nicht geklärt:
