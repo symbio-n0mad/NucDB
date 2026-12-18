@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.4** · Stand 2026-12-17 · umgesetzt ab `nucdb` 1.6.0
+**Version der Spezifikation: 1.5** (in Arbeit) · Stand 2026-12-18 · 1.4 umgesetzt ab `nucdb` 1.6.0, 1.5 im nächsten Paket
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -122,6 +122,7 @@ Jede Datei hat diesen Aufbau:
 | `decay_modes.json` | Zerfallsarten, Mutter → Tochter | bei Bedarf |
 | `isomer_feeding.json` | Anteil der Zerfälle, der in einem Tochter-Isomer landet (Mo-99 → Tc-99m) | bei Bedarf |
 | `decay_gamma.json` | Gamma- und Röntgenlinien, Annihilation | bei Bedarf |
+| `decay_placement.json` | Start- und Endniveau der Gammalinien (seit 1.5, nur lokale Datenbanken, 4.7a) | bei Bedarf |
 | `decay_alpha.json` | Alpha-Linien | bei Bedarf |
 | `decay_beta.json` | Beta⁻- und Beta⁺-Zweige (E_max, E_mittel) | bei Bedarf |
 | `decay_electron.json` | Konversions- und Auger-Elektronen | bei Bedarf |
@@ -316,6 +317,35 @@ Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide hab
 `decay_source: "DDEP"`. Beta- und Elektronendaten fehlen in DDEP; für sie greift die Rückfallregel
 (4.5) auf ENSDF. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.
 
+### 4.7a `decay_placement.json`: Niveaus der Gammalinien (seit 1.5)
+
+Zwischen welchen Niveaus der Tochter eine Gammalinie liegt. Daraus folgen Kaskaden (eine Linie endet
+dort, wo eine andere beginnt) und mögliche Summenpeaks. Die Datei steht **neben** `decay_gamma.json`;
+die Linien selbst bleiben unverändert. Quelle ist `ENSDF-LEVELS` (ENSDF über die LiveChart-API). Sie ist
+vorerst `redistributable: false`, die Datei gibt es also **nur in lokalen Datenbanken** (4.12). Fehlt
+sie, hat keine Linie eine Zuordnung; Tools müssen ohne sie auskommen.
+
+```json
+{"nuclide": "Co-60", "energy_kev": 1173.228, "line_source": "DDEP", "decay_mode": "B-",
+ "line_intensity": 0.9985, "daughter": "Ni-60", "start_level_kev": 2505.748, "end_level_kev": 1332.508,
+ "match": "energy", "source": "ENSDF-LEVELS"}
+```
+
+- `nuclide`, `energy_kev`, `line_source` (= `source` der Linie), bei Bedarf `decay_mode` und
+  `line_intensity` benennen die Linie in `decay_gamma.json`. Zugeordnet werden nur Gammas (`radiation: "G"`).
+- `daughter`: Kern, dessen Niveaus gemeint sind (Grundzustandsname).
+- `start_level_kev`, `end_level_kev`: Anregungsenergien in keV, Start > Ende.
+- `match`: wie die Zuordnung zustande kam:
+  - `exact`: die Linie stammt aus derselben Quelle wie die Niveaus (ENSDF-LiveChart);
+  - `energy`: Linie einer anderen Quelle (DDEP), über Tochter und Energie innerhalb max(0,2 keV, 3σ) zugeordnet;
+  - `energy_intensity`: mehrere Übergänge passen zur Energie, genau einer auch zur Intensität (Faktor 2);
+  - `ambiguous`: mehrere Übergänge passen. Dann fehlen `start_level_kev` und `end_level_kev`, und
+    `candidates` nennt alle Möglichkeiten als `[Start, Ende]`. Geraten wird nicht.
+- Linien, für die die Quelle keine Niveaus nennt oder kein Übergang passt, haben keinen Eintrag.
+- **Kaskade:** Zwei zugeordnete Linien desselben Nuklids, derselben Quelle und derselben Tochter stehen in
+  Kaskade, wenn das Endniveau der einen das Startniveau der anderen ist (Spielraum 0,05 keV). Der mögliche
+  Summenpeak liegt bei der Summe ihrer Energien.
+
 ### 4.8 `special_lines.json`
 
 Diese Linien gehören zu keinem Nuklid, tauchen aber in Spektren auf. Felder:
@@ -370,7 +400,7 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.
 
 ### 4.12 Lokale Datenbanken und nicht weitergebbare Quellen
 
-- Quellen mit `redistributable: false` (derzeit `DDEP` und `PGAA-XLS`, außerdem `user` im Overlay) dürfen
+- Quellen mit `redistributable: false` (derzeit `DDEP`, `PGAA-XLS` und seit 1.5 `ENSDF-LEVELS`, außerdem `user` im Overlay) dürfen
   **nie** in die verteilte Datenbank (`src/nucdb/data`, Releases, NucOffice-Verteilung).
 - Für den eigenen Gebrauch gibt es eine **lokale Datenbank** = verteilte Daten + nicht weitergebbare
   Quellen: `nucdb build db-local --src db-source --local`. Der Ordner `db-local/` steht in
@@ -622,6 +652,9 @@ db.reload_if_changed()                         # Änderungen anderer Programme a
 db.disabled_sources                            # seit 1.4: vom Benutzer abgeschaltete Quellen, z. B. ("AME2020",)
 NucDB(sources="all")                           # seit 1.4: Quellenwahl ignorieren (Pflege, Prüfung)
 db.location, db.data_version, db.schema_version      # welche Datenbank geladen ist
+g = db.gammas("Co-60")[0]                      # seit 1.5, nur lokale Datenbanken (4.7a):
+p = db.placement_of(g)                         # Placement(start_level_kev=2505.748, end_level_kev=1332.508, match="energy", …) oder None
+db.placements("Co-60"); db.has_placements()    # alle Zuordnungen eines Nuklids; gibt es überhaupt welche?
 ```
 
 Weitere Funktionen: `db.nuclides(z=, a=, stable=)`, `db.has_nuclide()`, `db.element()`,
@@ -630,7 +663,8 @@ Weitere Funktionen: `db.nuclides(z=, a=, stable=)`, `db.has_nuclide()`, `db.elem
 nicht in `open_ends`) und `db.user.has_own_decays(name)`; seit 1.3 `Nuclide.molar_mass(unit, mass_number_fallback=)`,
 `molar_mass_unc`, `specific_activity`, `molar_activity`, `Element.atomic_weight`, `atomic_weight_unc`,
 `atomic_weight_interval`, `molar_mass`, Konstanten `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`; seit 1.4 `db.disabled_sources`,
-`db.sources_changed()` und der Parameter `sources="selected"` (Standard) oder `"all"`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
+`db.sources_changed()` und der Parameter `sources="selected"` (Standard) oder `"all"`; seit 1.5 `db.placement_of(line)`,
+`db.placements(name)`, `db.has_placements()` und die Klasse `Placement` (`placed`, `ambiguous`, `candidates`); Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
 (`compton_edge`, `backscatter`, `single_escape`, `double_escape`, Konstanten).
 Fehlerklassen: `UnknownNuclideError` (Unterklasse von `KeyError`), `NuclideNameError` (`ValueError`),
 `units.UnitError` (`ValueError`), `IncompatibleSchemaError`, `OverlayLockedError` (Overlay gerade
@@ -674,3 +708,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |
 | 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
+| 1.5 (in Arbeit) | 2026-12-18 | Niveaus der Gammalinien: neue Datei `decay_placement.json` (4.7a) mit Start- und Endniveau, Art der Zuordnung und Kandidaten bei Mehrdeutigkeit; Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, Klasse `Placement`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |

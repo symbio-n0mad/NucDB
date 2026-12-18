@@ -280,6 +280,34 @@ class Emission(_Extra):
 
 
 @dataclass(frozen=True)
+class Placement(_Extra):
+    """Start- und Endniveau einer Gammalinie (Datei ``decay_placement.json``, seit Spezifikation 1.5).
+
+    ``match``: ``exact`` (Zeile der Quelle selbst), ``energy`` bzw. ``energy_intensity`` (Linie einer
+    anderen Quelle über Energie und Tochter, notfalls Intensität zugeordnet) oder ``ambiguous``
+    (mehrere Übergänge möglich, alle in ``candidates``; dann fehlen Start- und Endniveau).
+    """
+    nuclide: str
+    energy_kev: float
+    line_source: str
+    match: str
+    source: str
+    start_level_kev: float | None = None
+    end_level_kev: float | None = None
+    daughter: str | None = None
+    candidates: tuple[tuple[float, float], ...] = ()
+    fields: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def placed(self) -> bool:
+        return self.start_level_kev is not None and self.end_level_kev is not None
+
+    @property
+    def ambiguous(self) -> bool:
+        return self.match == "ambiguous"
+
+
+@dataclass(frozen=True)
 class SpecialLine(_Extra):
     kind: str
     source: str

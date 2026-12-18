@@ -148,6 +148,13 @@ Der Benutzer kann im Editor oder mit `nucdb sources` einzelne Quellen abschalten
 - **Tests** dürfen nicht von der Einstellung des Benutzers abhängen: `NucDB(…, sources="all")` verwenden oder
   `XDG_CONFIG_HOME` (Windows: `APPDATA`) auf einen leeren Ordner setzen.
 
+### 1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)
+
+Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben unverändert. Wer Kaskaden oder
+Summenpeaks zeigen will (plotSPE), fragt `db.placement_of(linie)` (Spezifikation 4.7a). Das liefert
+`None`, wenn die Datenbank keine Niveaus hat; in der verteilten Datenbank ist das immer so. Mehrdeutige
+Zuordnungen (`p.ambiguous`) nicht als Niveau anzeigen, sondern höchstens die `candidates` nennen.
+
 ### 1.7 Was nicht geht
 
 - Die zentrale Datenbank nicht verändern. Eigene Nuklide und Werte gehen über `db.user`

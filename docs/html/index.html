@@ -270,6 +270,14 @@ Die Toleranz lässt sich in keV, in % der Energie oder als Vielfaches der Detekt
 <p><strong>Mehrere Peaks:</strong> Nuklide, die mehrere der gesuchten Peaks erklären, stehen oben (Spalte „Peaks
 erklärt“). Die Ansicht <em>nach Nuklid</em> fasst die Treffer je Nuklid zusammen und zeigt zur
 <strong>Gegenprobe</strong> die stärksten weiteren Linien, die man im Spektrum ebenfalls sehen müsste.</p>
+<p><strong>Übergang und Kaskade</strong> (nur mit lokaler Datenbank, <code>nucdb build db-local --src db-source --local</code>):
+Die Häkchen über der Tabelle blenden zwei Spalten ein, jede für sich. Anfangs sind beide aus, der Editor
+merkt sich die Wahl. <em>Übergang</em> zeigt Start- und Endniveau der Gammalinie in keV, z. B. <code>2505.7 → 1332.5</code>
+bei der 1173-keV-Linie von Co-60. <em>Kaskade</em> nennt Linien, die am Startniveau enden oder am Endniveau
+beginnen, mit der Lage des möglichen Summenpeaks Σ (Co-60: 1332,5 keV, Σ 2505,7 keV). Der Tooltip zeigt
+alle Partner und wie die Zuordnung zustande kam. DDEP-Linien werden über Energie und Tochter den
+ENSDF-Niveaus zugeordnet. Passen mehrere Übergänge, steht „mehrdeutig“ da; geraten wird nicht. In der
+verteilten Datenbank fehlen die Niveaus, dann sind die Häkchen grau.</p>
 <p><strong>Filter</strong> (Knopf „Filter“ klappt den Bereich ein und aus und zeigt die Zahl aktiver Filter):</p>
 <ul>
 <li><em>Linien:</em> γ, Röntgen, 511 keV je β⁺-Strahler, Sonderlinien (511/1022 keV, Pb-Röntgen …),

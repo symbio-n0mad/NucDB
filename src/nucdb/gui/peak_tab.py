@@ -24,7 +24,8 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, Q
 from .. import elements, units
 from ..db import NucDB
 from ..peaksearch import (DECAY_CATEGORIES, GROUPS, LISTS, SEPARATE_LISTS, STATES, WINDOW_MODES, Hit,
-                          PeakSearcher, Query, energy_of, parse_energies, parse_nuclide_list, rank, strength)
+                          PeakSearcher, Query, energy_of, parse_energies, parse_nuclide_list, rank, strength,
+                          transition_text)
 from .table import ROW_ROLE, Column, make_table, selected_row
 
 KIND_TEXT = {"decay": "Linie", "single_escape": "Single-Escape", "double_escape": "Double-Escape",
@@ -82,6 +83,9 @@ class PeakTab(QWidget):
     message = Signal(str, int)          # Statuszeile
 
     SETTINGS_LAST, SETTINGS_PRESETS = "peaksearch/last", "peaksearch/presets"
+    SETTINGS_LEVELS = {"transition": "peaksearch/show_transition", "cascade": "peaksearch/show_cascade"}
+    #: Spalten, die nur mit Niveauzuordnung (lokale Datenbank) etwas zeigen
+    LEVEL_COLUMNS = {"transition": "Übergang keV", "cascade": "Kaskade keV (Σ Summenpeak)"}
 
     @staticmethod
     def settings() -> QSettings:
@@ -107,6 +111,7 @@ class PeakTab(QWidget):
         lay.addLayout(self._build_result_bar())
         self.stack = QStackedWidget()
         self._build_results()
+        self._init_level_columns()
         lay.addWidget(self.stack, 1)
         self.hint = QLabel("Doppelklick öffnet das Nuklid. Mehrere Peaks: Nuklide, die mehrere erklären, stehen "
                            "oben. Prompt-Gammas und Aktivierungslinien sind als eigene Liste gekennzeichnet.")
@@ -356,6 +361,16 @@ class PeakTab(QWidget):
         self.others.setToolTip("Je Nuklid die stärksten weiteren Linien zeigen, die man zusätzlich sehen müsste")
         self.others.valueChanged.connect(self._show_results)
         row.addWidget(self.others)
+        self.level_checks: dict[str, QCheckBox] = {}
+        for key, text, tip in (
+                ("transition", "Übergang", "Spalte „Übergang“: Start- und Endniveau der Gammalinie in keV"),
+                ("cascade", "Kaskade", "Spalte „Kaskade“: Linien, die mit dieser in Kaskade stehen (gemeinsames "
+                                       "Niveau), dazu die Lage des möglichen Summenpeaks Σ")):
+            cb = QCheckBox(text)
+            cb.setProperty("tip", tip)
+            cb.toggled.connect(lambda on, k=key: self._level_column_toggled(k, on))
+            self.level_checks[key] = cb
+            row.addWidget(cb)
         self.count_label = QLabel()
         row.addWidget(self.count_label)
         row.addStretch()
@@ -394,6 +409,11 @@ class PeakTab(QWidget):
             Column("Bewertung", lambda h: f"{h.score:.3g}", lambda h: h.score, align_right=True),
             Column("Quelle", lambda h: h.line.source),
             Column("Herkunft", lambda h: "eigen" if getattr(h.line, "user", False) else "zentral"),
+            Column(self.LEVEL_COLUMNS["transition"], lambda h: transition_text(self.searcher.placement(h.line)),
+                   lambda h: (p.start_level_kev if (p := self.searcher.placement(h.line)) and p.placed else -1.0),
+                   tooltip=lambda h: self._transition_tip(h)),
+            Column(self.LEVEL_COLUMNS["cascade"], lambda h: self.searcher.cascade_text(h.line),
+                   tooltip=lambda h: self._cascade_tip(h)),
         ]
         self.columns = cols
         self.view, self.model, self.proxy = make_table(cols, self)
@@ -414,6 +434,56 @@ class PeakTab(QWidget):
         for w in (self.view, self.tree):
             w.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             w.customContextMenuRequested.connect(lambda pos, w=w: self._context(w, pos))
+
+    # --- Niveaus und Kaskaden -----------------------------------------------------------------
+    def _init_level_columns(self) -> None:
+        """Spalten „Übergang“ und „Kaskade“: einzeln abschaltbar, anfangs aus, Zustand wird gemerkt."""
+        have = self.db.has_placements()
+        for key, cb in self.level_checks.items():
+            cb.blockSignals(True)
+            cb.setEnabled(have)
+            cb.setChecked(have and self.settings().value(self.SETTINGS_LEVELS[key], False, type=bool))
+            cb.blockSignals(False)
+            cb.setToolTip(cb.property("tip") if have else
+                          "Braucht die Niveauzuordnung der Gammalinien. Sie steht nur in lokalen Datenbanken: "
+                          "nucdb build db-local --src db-source --local")
+            self._set_level_column(key, cb.isChecked())
+
+    def _set_level_column(self, key: str, on: bool) -> None:
+        header = self.LEVEL_COLUMNS[key]
+        col = next(i for i, c in enumerate(self.columns) if c.header == header)
+        self.view.setColumnHidden(col, not on)
+        if on:
+            self.view.resizeColumnToContents(col)
+
+    def _level_column_toggled(self, key: str, on: bool) -> None:
+        self.settings().setValue(self.SETTINGS_LEVELS[key], on)
+        self._set_level_column(key, on)
+
+    def level_columns_shown(self) -> dict[str, bool]:
+        return {k: not self.view.isColumnHidden(next(i for i, c in enumerate(self.columns) if c.header == h))
+                for k, h in self.LEVEL_COLUMNS.items()}
+
+    def _transition_tip(self, h: Hit) -> str | None:
+        p = self.searcher.placement(h.line)
+        if p is None:
+            return None
+        how = {"exact": "laut Quelle", "energy": "über die Energie zugeordnet",
+               "energy_intensity": "über Energie und Intensität zugeordnet"}.get(p.match, p.match)
+        if p.ambiguous:
+            opts = "\n".join(f"  {a:.2f} → {b:.2f} keV" for a, b in p.candidates)
+            return f"Mehrere Übergänge passen, keiner wird geraten:\n{opts}"
+        return (f"{p.daughter or ''}: Niveau {p.start_level_kev:.3f} → {p.end_level_kev:.3f} keV ({how}, "
+                f"Quelle {p.source})").strip()
+
+    def _cascade_tip(self, h: Hit) -> str | None:
+        parts = self.searcher.cascade(h.line)
+        if not parts:
+            return None
+        rows = [f"{'vorher' if c.position == 'before' else 'nachher'}: {c.line.energy_kev:.2f} keV "
+                f"({_pct(c.line.intensity) or '?'} %), Niveau {c.start_level_kev:.1f} → {c.end_level_kev:.1f}, "
+                f"Summenpeak {c.sum_kev:.1f} keV" for c in parts]
+        return "Kaskadenpartner (gemeinsames Niveau):\n" + "\n".join(rows)
 
     def _connect_changes(self) -> None:
         for e in (self.energy, self.tol, self.fwhm, self.int_lo, self.int_hi, self.max_unc, self.hl_lo, self.hl_hi,
@@ -797,10 +867,11 @@ class PeakTab(QWidget):
     # ------------------------------------------------------------------------------------
     def table_rows(self) -> list[list[str]]:
         """Listenansicht als Kopfzeile + Zeilen (in der angezeigten Sortierung)."""
-        rows = [[c.header for c in self.columns]]
+        cols = [c for i, c in enumerate(self.columns) if not self.view.isColumnHidden(i)]   # nur sichtbare Spalten
+        rows = [[c.header for c in cols]]
         for r in range(self.proxy.rowCount()):
             h = self.proxy.index(r, 0).data(ROW_ROLE)
-            rows.append(["" if (v := c.text(h)) is None else str(v) for c in self.columns])
+            rows.append(["" if (v := c.text(h)) is None else str(v) for c in cols])
         return rows
 
     def tree_rows(self) -> list[list[str]]:
@@ -1032,5 +1103,6 @@ class PeakTab(QWidget):
         self.searcher.reset()
         self._fields = None
         self._label_lists()
+        self._init_level_columns()
         if self.query is not None:
             self.search()

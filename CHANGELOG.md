@@ -5,6 +5,16 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+Spezifikation **1.5** (in Arbeit, MINOR, voll kompatibel zu 1.4).
+
+- **Niveaus der Gammalinien** (nur lokale Datenbanken): `nucdb build … --local` schreibt `decay_placement.json` mit
+  Start- und Endniveau aus dem vorhandenen LiveChart-Zwischenspeicher (Quelle `ENSDF-LEVELS`, nicht weitergebbar).
+  DDEP-Linien werden über Tochter und Energie zugeordnet, notfalls über die Intensität; Mehrdeutiges bleibt markiert.
+  Stand: 56 539 ENSDF- und 5 708 DDEP-Linien zugeordnet, 1 760 mehrdeutig.
+- API: `db.placement_of(linie)`, `db.placements(name)`, `db.has_placements()`, Klasse `Placement`.
+- Peak-Suche: Spalten „Übergang“ und „Kaskade“ (mit Summenpeaks), einzeln einschaltbar, anfangs aus, werden gemerkt.
+- `nucdb validate` prüft die neue Datei.
+
 ## 1.6.0 – 2026-12-18
 
 Spezifikation **1.4** (MINOR, voll kompatibel zu 1.3), Datenstand 2026.12.2 (Werte unverändert).

@@ -22,7 +22,8 @@ Ein Doppelklick auf einen Zerfallsweg öffnet die Tochter. Mit <i>Ansicht → We
 erscheinen auch die nicht bevorzugten Werte.</p>
 <h3>Linie zuordnen</h3>
 <p>Im Tab <b>Peak-Suche</b> eine oder mehrere Energien in keV eingeben, getrennt durch Semikolon. Nuklide, die
-mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid.</p>
+mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid. Mit einer lokalen Datenbank blenden die Häkchen
+<i>Übergang</i> und <i>Kaskade</i> Start- und Endniveau der Linie sowie Kaskadenpartner mit Summenpeak ein.</p>
 <h3>Zerfallsreihen</h3>
 <p>Der Tab <b>Zerfallsreihen</b> zeigt die vier natürlichen Reihen und über <i>Kette ab …</i> jede andere Kette. Ein
 Klick auf ein Nuklid hebt seine Wege hervor und zeigt rechts Anteil, Zerfallswege und Linien; Doppelklick öffnet es,

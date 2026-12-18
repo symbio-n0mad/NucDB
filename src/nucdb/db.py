@@ -22,8 +22,8 @@ from . import elements as _elements
 from . import names, schema, selection
 from .fileformat import FormatError, read_file, read_json
 from .locate import MANIFEST, default_overlay_dir, find_database
-from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, LineMatch, Nuclide, PromptGamma,
-                     Source, SpecialLine, Value)
+from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, LineMatch, Nuclide, Placement,
+                     PromptGamma, Source, SpecialLine, Value)
 from .physics import ELECTRON_MASS_KEV, PAIR_THRESHOLD_KEV
 
 
@@ -568,6 +568,53 @@ class NucDB:
                   all_sources: bool = False) -> list[Emission]:
         f = {"type": type} if type else {}
         return self.emissions("electron", name, min_intensity=min_intensity, all_sources=all_sources, **f)
+
+    # ------------------------------------------------------------------------------------
+    # Niveauzuordnung der Gammalinien (seit Spezifikation 1.5, nur lokale Datenbanken)
+    # ------------------------------------------------------------------------------------
+    def _placements(self) -> dict[tuple[str, str], list[Placement]]:
+        if "placement" not in self._cache:
+            by: dict[tuple[str, str], list[Placement]] = defaultdict(list)
+            for rec, _user in self._raw("decay_placement"):
+                e = _f(rec.get("energy_kev"))
+                if e is None:
+                    continue
+                nuc = _canon(rec.get("nuclide"))
+                extra = {k: v for k, v in rec.items() if k not in (
+                    "nuclide", "energy_kev", "line_source", "match", "source", "start_level_kev", "end_level_kev",
+                    "daughter", "candidates")}
+                cands = tuple((float(c[0]), float(c[1])) for c in rec.get("candidates") or []
+                              if isinstance(c, (list, tuple)) and len(c) == 2)
+                d = rec.get("daughter")
+                by[(nuc, str(rec.get("line_source", "")))].append(Placement(
+                    nuclide=nuc, energy_kev=e, line_source=str(rec.get("line_source", "")),
+                    match=str(rec.get("match", "")), source=str(rec.get("source", "")),
+                    start_level_kev=_f(rec.get("start_level_kev")), end_level_kev=_f(rec.get("end_level_kev")),
+                    daughter=None if d is None else _canon(d), candidates=cands, fields=extra))
+            self._cache["placement"] = dict(by)
+        return self._cache["placement"]
+
+    def has_placements(self) -> bool:
+        """Gibt es Niveauzuordnungen (``decay_placement.json``, nur in lokalen Datenbanken)?"""
+        return bool(self._placements())
+
+    def placements(self, name: str) -> list[Placement]:
+        """Niveauzuordnungen aller Gammalinien eines Nuklids (alle Quellen der Linien)."""
+        canon = names.normalize(name)
+        return [p for (nuc, _src), ps in self._placements().items() if nuc == canon for p in ps]
+
+    def placement_of(self, line: Emission) -> Placement | None:
+        """Start- und Endniveau einer Gammalinie aus ``gammas()``; ``None``, wenn nicht zugeordnet."""
+        if getattr(line, "kind", "gamma") != "gamma" or getattr(line, "user", False):
+            return None
+        cands = [p for p in self._placements().get((line.nuclide, line.source), ())
+                 if abs(p.energy_kev - line.energy_kev) < 1e-6]
+        if len(cands) > 1:
+            mode = line.fields.get("decay_mode")
+            cands = [p for p in cands if p.fields.get("decay_mode") == mode] or cands
+        if len(cands) > 1:
+            cands = [p for p in cands if p.fields.get("line_intensity") == line.intensity] or cands
+        return cands[0] if len(cands) == 1 else None
 
     def special_lines(self, kind: str | None = None) -> list[SpecialLine]:
         if "special" not in self._cache:

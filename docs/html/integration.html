@@ -39,6 +39,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#15-halbwertszeiten-und-einheiten">1.5 Halbwertszeiten und Einheiten</a></li>
 <li><a href="#16-erganzungsdatenbank-overlay-richtig-nutzen">1.6 Ergänzungsdatenbank (Overlay) richtig nutzen</a></li>
 <li><a href="#16a-abgeschaltete-quellen-beachten-ab-spezifikation-14-paket-160">1.6a Abgeschaltete Quellen beachten (ab Spezifikation 1.4, Paket 1.6.0)</a></li>
+<li><a href="#16b-niveaus-der-gammalinien-ab-spezifikation-15-in-arbeit-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)</a></li>
 <li><a href="#17-was-nicht-geht">1.7 Was nicht geht</a></li>
 <li><a href="#18-lizenz">1.8 Lizenz</a></li>
 </ul>
@@ -210,6 +211,11 @@ die Quelle des einzelnen Wertes mit ausgeben.</p>
 <li><strong>Tests</strong> dürfen nicht von der Einstellung des Benutzers abhängen: <code>NucDB(…, sources="all")</code> verwenden oder
   <code>XDG_CONFIG_HOME</code> (Windows: <code>APPDATA</code>) auf einen leeren Ordner setzen.</li>
 </ul>
+<h3 id="16b-niveaus-der-gammalinien-ab-spezifikation-15-in-arbeit-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, in Arbeit, nur lokale Datenbanken)</h3>
+<p>Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben unverändert. Wer Kaskaden oder
+Summenpeaks zeigen will (plotSPE), fragt <code>db.placement_of(linie)</code> (Spezifikation 4.7a). Das liefert
+<code>None</code>, wenn die Datenbank keine Niveaus hat; in der verteilten Datenbank ist das immer so. Mehrdeutige
+Zuordnungen (<code>p.ambiguous</code>) nicht als Niveau anzeigen, sondern höchstens die <code>candidates</code> nennen.</p>
 <h3 id="17-was-nicht-geht">1.7 Was nicht geht</h3>
 <ul>
 <li>Die zentrale Datenbank nicht verändern. Eigene Nuklide und Werte gehen über <code>db.user</code>

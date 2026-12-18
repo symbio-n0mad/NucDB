@@ -166,13 +166,14 @@ BUILD_STEPS = [
     ("amdc2020", "nucdb.importers.amdc2020", "amdc2020"),
     ("ddep", "nucdb.importers.ddep", "ddep"),
     ("livechart", "nucdb.importers.livechart", "livechart"),
+    ("placement", "nucdb.importers.placement", "livechart"),      # nach DDEP und LiveChart, gleicher Zwischenspeicher
     ("endf", "nucdb.importers.endf", "endf-b8.1"),
     ("pgaa", "nucdb.importers.pgaa_xls", "."),
 ]
 
 
 #: Schritte nur für lokale Datenbanken (Quellen mit redistributable: false)
-LOCAL_ONLY = frozenset({"ddep", "pgaa"})
+LOCAL_ONLY = frozenset({"ddep", "placement", "pgaa"})
 
 
 def build_all(root: str | Path, src_root: str | Path, *, data_version: str | None = None,
@@ -201,7 +202,7 @@ def build_all(root: str | Path, src_root: str | Path, *, data_version: str | Non
             continue
         mod = importlib.import_module(module)
         src = src_root / sub
-        if download and name != "pgaa":
+        if download and name not in ("pgaa", "placement"):
             if name == "livechart":
                 from .importers import livechart_fetch
                 livechart_fetch.main(["--db", str(root), "--out", str(src)])

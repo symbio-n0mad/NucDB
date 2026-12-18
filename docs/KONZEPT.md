@@ -444,7 +444,7 @@ vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
 - Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
 
-## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, noch nicht begonnen)
+## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritt 1 erledigt)
 
 Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mit zitierbarer Quelle.
 
@@ -454,7 +454,11 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Veröffentlicht wird nur Code. Bleibt die Lizenz offen, holt sich jeder Benutzer die Daten selbst (`nucdb fetch levels`, `nucdb fetch egaf`).
 - Lizenz klären: Anfrage an IAEA-NDS und NNDC entwerfen, abschicken würdest du sie. Für LiveChart sind inzwischen Nutzungsbedingungen gefunden (Abschnitt 16), für EGAF nicht.
 
-### Schritt 1: Niveaus an den Gammalinien
+### Schritt 1: Niveaus an den Gammalinien (erledigt 2026-12-18)
+- Umgesetzt: `importers/placement.py` (Bauschritt `placement`, nur mit `--local`), Spezifikation 1.5 (4.7a), API `db.placement_of()`, Spalten in der Peak-Suche, Prüfung in `validate`, Tests mit erfundenen Werten (`tests/test_placement.py`).
+- Ergebnis im lokalen Bau: ENSDF 56 539 Linien exakt, 1 474 mehrdeutig (gleiche Energie und Zerfallsart, verschiedene Niveaus), 21 084 ohne Niveauangabe. DDEP 5 365 über die Energie, 343 zusätzlich über die Intensität, 286 mehrdeutig, 792 ohne passenden Übergang.
+- Kaskade: gleiche Quelle und Tochter, gemeinsames Niveau auf 0,05 keV. Summenpeaks nur als Lage, ohne Wahrscheinlichkeit (bräuchte Winkelkorrelation und Ansprechvermögen).
+- Ursprünglicher Plan:
 - Start- und Endniveau aus dem vorhandenen LiveChart-Cache lesen (bei rund 74 % der Zeilen vorhanden), kein Download nötig.
 - Ablage in eigener Datei `decay_placement.json`, nicht in `decay_gamma.json`, sonst gerieten sie in die verteilte Datenbank.
 - DDEP-Linien über Nuklid und Energie zuordnen. Mehrdeutige Fälle kennzeichnen, nicht raten.

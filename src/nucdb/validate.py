@@ -226,6 +226,26 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
         if r.get("kind") not in schema.SPECIAL_KINDS:
             warn("special_lines.json", rid, f"unbekannte Art {r.get('kind')!r}")
 
+    for i, r in enumerate(data.get("decay_placement", [])):
+        rid = f"{_canon(r.get('nuclide'))} {r.get('energy_kev')} ({r.get('line_source')})"
+        check_source("decay_placement.json", rid, r.get("source"))
+        check_source("decay_placement.json", rid, r.get("line_source"))
+        if not known(r.get("nuclide")):
+            err("decay_placement.json", rid, "Nuklid fehlt in nuclides.json")
+        if r.get("daughter") is not None and not known(r.get("daughter")):
+            warn("decay_placement.json", rid, f"Tochter {r.get('daughter')} fehlt in nuclides.json")
+        m = r.get("match")
+        if m not in schema.PLACEMENT_MATCHES:
+            err("decay_placement.json", rid, f"match {m!r} unbekannt")
+        levels = (r.get("start_level_kev"), r.get("end_level_kev"))
+        if m == "ambiguous":
+            if not r.get("candidates"):
+                err("decay_placement.json", rid, "mehrdeutig, aber keine candidates")
+        elif not all(isinstance(x, (int, float)) and x >= 0 for x in levels):
+            err("decay_placement.json", rid, f"Start- und Endniveau fehlen oder ungültig: {levels}")
+        elif levels[0] <= levels[1]:
+            err("decay_placement.json", rid, f"Startniveau {levels[0]} nicht über Endniveau {levels[1]}")
+
     for i, r in enumerate(data.get("prompt_gamma", [])):
         rid = f"{_canon(r.get('target'))} {r.get('energy_kev')}"
         check_source("prompt_gamma.json", rid, r.get("source"))

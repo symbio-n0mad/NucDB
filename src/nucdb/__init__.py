@@ -15,7 +15,7 @@ Das Format ist in ``docs/NUCDB-SPEC.md`` beschrieben.
 from . import names, physics, units
 from .db import IncompatibleSchemaError, NucDB, UnknownNuclideError, open_database
 from .models import (PRACTICALLY_STABLE_S, ActivationGamma, Chain, DecayMode, Element, Emission, LineMatch, Nuclide,
-                     PromptGamma, Source, SpecialLine, Value)
+                     Placement, PromptGamma, Source, SpecialLine, Value)
 from .names import NuclideId, NuclideNameError
 from .overlay import OverlayLockedError
 from .schema import SCHEMA_VERSION
@@ -25,6 +25,6 @@ __version__ = "1.6.0"
 __all__ = [
     "NucDB", "open_database", "IncompatibleSchemaError", "UnknownNuclideError", "OverlayLockedError",
     "Nuclide", "Value", "Source", "Element", "DecayMode", "Emission", "SpecialLine", "PromptGamma",
-    "LineMatch", "Chain", "ActivationGamma", "NuclideId", "NuclideNameError", "SCHEMA_VERSION",
+    "LineMatch", "Chain", "ActivationGamma", "Placement", "NuclideId", "NuclideNameError", "SCHEMA_VERSION",
     "PRACTICALLY_STABLE_S", "names", "units", "physics",
 ]

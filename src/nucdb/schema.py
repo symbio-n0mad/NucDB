@@ -8,7 +8,10 @@ from typing import Callable
 from . import names
 
 #: Version des Datenformats (= Version der Spezifikation `docs/NUCDB-SPEC.md`).
-SCHEMA_VERSION = "1.4.0"
+SCHEMA_VERSION = "1.5.0"
+
+#: Werte von ``match`` in decay_placement.json (Spezifikation 4.7a)
+PLACEMENT_MATCHES = ("exact", "energy", "energy_intensity", "ambiguous")
 
 
 def parse_version(v: str) -> tuple[int, int, int]:
@@ -73,6 +76,9 @@ FILES: dict[str, FileSpec] = {f.name: f for f in (
     FileSpec("activation_gamma", ("target", "energy_kev", "source"),
              lambda r: (_nuc(r, "target"), _nuc(r, "product"), str(r.get("source", "")), _num(r.get("energy_kev"))),
              nuclide_fields=("target", "product")),
+    FileSpec("decay_placement", ("nuclide", "energy_kev", "line_source", "match", "source"),
+             lambda r: (_nuc(r), str(r.get("line_source", "")), _num(r.get("energy_kev")), str(r.get("decay_mode", ""))),
+             nuclide_fields=("nuclide", "daughter")),
     FileSpec("isomer_feeding", ("parent", "isomer", "fraction", "source"),
              lambda r: (_nuc(r, "parent"), _nuc(r, "isomer"), str(r.get("source", ""))),
              nuclide_fields=("parent", "isomer")),

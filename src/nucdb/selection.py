@@ -28,7 +28,8 @@ ALWAYS_ON = frozenset({"CIAAW2021", "CODATA2018", "NucDB", "XDB2009", "user"})
 
 #: Dateien, deren Datensätze nach ``source`` gefiltert werden. ``isomer_feeding`` gehört bewusst nicht dazu:
 #: Ohne sie führte Cs-137 direkt zu Ba-137 statt über Ba-137m.
-_BY_SOURCE = frozenset({"decay_modes", "prompt_gamma", "activation_gamma", *schema.EMISSION_FILES.values()})
+_BY_SOURCE = frozenset({"decay_modes", "prompt_gamma", "activation_gamma", "decay_placement",
+                        *schema.EMISSION_FILES.values()})
 
 
 # ------------------------------------------------------------------------------------------
@@ -125,6 +126,7 @@ LABELS = {
     "half_life_s": _HALF_LIVES, "decay_modes": _MODES,
     "decay_gamma": "Gamma- und Röntgenlinien", "decay_alpha": "Alphalinien", "decay_beta": "Betazweige",
     "decay_electron": "Elektronenlinien", "prompt_gamma": "Prompt-Gammas", "activation_gamma": "Aktivierungslinien",
+    "decay_placement": "Niveauzuordnung der Gammalinien",
     "mass_u": _MASSES, "mass_excess_kev": _MASSES, "binding_energy_per_nucleon_kev": "Bindungsenergien",
     "q_alpha_kev": _Q_VALUES, "q_beta_minus_kev": _Q_VALUES, "q_ec_kev": _Q_VALUES,
     "abundance_percent": "Isotopenhäufigkeiten", "level_energy_kev": "Anregungsenergien",

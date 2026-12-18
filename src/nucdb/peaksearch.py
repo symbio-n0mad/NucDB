@@ -211,6 +211,37 @@ def strength(line: Any) -> float:
 # ----------------------------------------------------------------------------------------------
 # Suche
 # ----------------------------------------------------------------------------------------------
+#: Zwei Niveaus gelten als gleich, wenn sie so nah beieinander liegen (keV)
+LEVEL_TOL_KEV = 0.05
+
+
+@dataclass(frozen=True)
+class CascadePartner:
+    """Gammalinie, die mit einer anderen in Kaskade steht (gleiche Tochter, gemeinsames Niveau).
+
+    ``position``: ``before`` = endet am Startniveau der Linie (wird vorher ausgesandt), ``after`` = beginnt
+    an ihrem Endniveau. ``sum_kev`` ist die Lage eines möglichen Summenpeaks (echte Koinzidenz).
+    """
+    line: Any
+    position: str
+    sum_kev: float
+    start_level_kev: float
+    end_level_kev: float
+
+
+def _line_key(line: Any) -> tuple:
+    return (line.nuclide, line.source, line.energy_kev, line.intensity, line.fields.get("decay_mode"))
+
+
+def transition_text(p: Any) -> str:
+    """Übergang für die Anzeige: ``2505.7 → 1332.5``, bei mehrdeutiger Zuordnung ``mehrdeutig (3)``."""
+    if p is None:
+        return ""
+    if p.placed:
+        return f"{p.start_level_kev:.1f} → {p.end_level_kev:.1f}"
+    return f"mehrdeutig ({len(p.candidates)})" if p.ambiguous else ""
+
+
 class PeakSearcher:
     """Hält sortierte Linienlisten einer Datenbank; nach ``db.reload()`` :meth:`reset` aufrufen."""
 
@@ -218,10 +249,51 @@ class PeakSearcher:
         self.db = db
         self._index: dict[tuple, tuple[list[float], list[tuple[Any, str | None]]]] = {}
         self._groups: dict[str, frozenset[str]] = {}
+        self._cascades: dict[tuple, list[CascadePartner]] = {}
 
     def reset(self) -> None:
         self._index.clear()
         self._groups.clear()
+        self._cascades.clear()
+
+    # --- Niveaus und Kaskaden (nur mit decay_placement.json, also lokalen Datenbanken) -------
+    def placement(self, line: Any) -> Any:
+        """Niveauzuordnung einer Gammalinie oder ``None`` (andere Linienarten, nicht zugeordnet)."""
+        if getattr(line, "kind", None) != "gamma":
+            return None
+        return self.db.placement_of(line)
+
+    def cascade(self, line: Any) -> list[CascadePartner]:
+        """Kaskadenpartner einer Gammalinie, stärkste zuerst (Linien derselben Quelle und Tochter)."""
+        p = self.placement(line)
+        if p is None or not p.placed:
+            return []
+        key = _line_key(line)
+        if key not in self._cascades:
+            out: list[CascadePartner] = []
+            for other in self.db.gammas(line.nuclide, radiation="G"):
+                if other.source != line.source or _line_key(other) == key:
+                    continue
+                q = self.db.placement_of(other)
+                if q is None or not q.placed or q.daughter != p.daughter:
+                    continue
+                if abs(q.end_level_kev - p.start_level_kev) <= LEVEL_TOL_KEV:
+                    pos = "before"
+                elif abs(q.start_level_kev - p.end_level_kev) <= LEVEL_TOL_KEV:
+                    pos = "after"
+                else:
+                    continue
+                out.append(CascadePartner(other, pos, line.energy_kev + other.energy_kev,
+                                          q.start_level_kev, q.end_level_kev))
+            out.sort(key=lambda c: (-(c.line.intensity or 0.0), c.line.energy_kev))
+            self._cascades[key] = out
+        return self._cascades[key]
+
+    def cascade_text(self, line: Any, limit: int = 3) -> str:
+        """Kurzform für die Tabelle: ``1173.2 (Σ 2505.7); 826.1 (Σ 2158.6)``."""
+        parts = self.cascade(line)
+        text = "; ".join(f"{c.line.energy_kev:.1f} (Σ {c.sum_kev:.1f})" for c in parts[:limit])
+        return text + (f"; +{len(parts) - limit}" if len(parts) > limit else "")
 
     # --- Listen ----------------------------------------------------------------------------
     def _build(self, key: str, beta_energy: str) -> tuple[list[float], list[tuple[Any, str | None]]]:
