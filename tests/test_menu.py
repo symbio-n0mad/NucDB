@@ -61,8 +61,8 @@ def test_every_function_is_in_the_menu(curated):
     act = curated.act
     for a in (act.database, act.reload, act.quit, act.new_nuclide, act.add_value, act.add_decay, act.edit, act.remove,
               act.own_entries, act.adopt, act.new_source, act.chart, act.chart_nuclide, act.chart_follow,
-              act.all_sources, act.series, act.show_series, act.peak_lines, act.sources, act.guide, act.docs,
-              act.about, *act.add_emission.values()):
+              act.all_sources, act.series, act.show_series, act.peak_lines, act.levels, act.show_levels,
+              act.sources, act.guide, act.docs, act.about, *act.add_emission.values()):
         assert a in flat.values(), a.text()
     assert list(flat["Ziel"].values()) == [act.target["overlay"], act.target["central"]]
     (bar,) = [t for t in curated.findChildren(QToolBar) if t.parent() is curated]     # ohne die des Plot-Tabs

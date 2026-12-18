@@ -444,7 +444,7 @@ vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
 - Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
 
-## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritte 1 und 2 erledigt)
+## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritte 1 bis 3 erledigt)
 
 Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mit zitierbarer Quelle.
 
@@ -470,14 +470,20 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Ergebnis: 3373 Kerne, 194 528 Niveaus, 298 073 Übergänge; `levels.json` 25 MB, `level_gammas.json` 71 MB. Erstes Laden dauert 2,6 s bzw. 3,4 s, danach aus dem Speicher.
 - Isomere: 658 von 896 einem Niveau zugeordnet (Energie, sonst T½). Der Rest widerspricht sich zwischen NUBASE und ENSDF und bleibt offen.
 - 452 Übergänge verweisen auf Niveaus, die die API nicht liefert (z. B. Co-62, Pm-136); `validate` warnt, der Import behält sie.
-- Noch offen, kommt mit Schritt 3: Der Editor erklärt dort, wie man fehlende Niveaudaten holt. Sind die Ladezeiten im Tab zu lang, eine Index-Datei je Kern ergänzen.
+- Mit Schritt 3 erledigt: Der Tab erklärt, wie man fehlende Niveaudaten holt. Erstes Laden im Tab rund 6 s (Wartecursor); wird das lästig, eine Index-Datei je Kern ergänzen.
 - Ursprünglicher Plan:
 - Abruf von `levels` und `gammas` je Nuklid über die LiveChart-API: mit Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen.
 - Neue optionale Dateien `levels.json` (Energie, Spin/Parität, T½) und `level_gammas.json` (Übergang, Intensität, Multipolarität, Konversion).
 - Lese-API lädt sie erst bei Bedarf. Fehlen sie, läuft alles weiter, und der Editor erklärt, wie man sie holt.
 - Spezifikation 1.5 (MINOR, nur Ergänzungen; 1.4 ist die Quellenwahl aus Abschnitt 15), dazu Integration, Handbuch und HTML-Doku.
 
-### Schritt 3: Editor-Tab „Niveauschema“
+### Schritt 3: Editor-Tab „Niveauschema“ (erledigt 2026-12-18)
+- Umgesetzt: Datenteil `src/nucdb/levelscheme.py` (Auswahl, Fütterung, Filter, Beschriftungen auseinanderziehen; nur Standardbibliothek), Tab `gui/levels_tab.py` auf Basis von `gui/graphics.py`, Aktionen *Niveauschema* und *Im Niveauschema zeigen* (Ansicht, Rechtsklick), Sprung aus der Peak-Suche (*Linie … keV im Niveauschema*, wählt die Tochter mit der Linie), Hilfe, Handbuch. Tests mit erfundenen Daten (`tests/test_levels_tab.py`).
+- Fütterung aus `decay_beta`/`decay_alpha` mit `daughter_level_kev`; DDEP nennt bei α keine Tochterniveaus, dann ENSDF (Quelle im Tooltip). Zweige in einen anderen Kern (Tc-99m β⁻ nach Ru-99) werden über ΔZ/ΔA ausgeschlossen.
+- Q-Wert aus den Nuklidwerten (AME); ist er mehr als 1,6-mal so groß wie das höchste Niveau, steht die Mutter nicht maßstäblich darüber.
+- Geprüft an Co-60, Cs-137/Ba-137m, Eu-152 (beide Töchter), Ra-226 (α), Tc-99m (IT), Na-22 (β⁺/EC), hell und dunkel.
+- Nicht umgesetzt: Primärgammas ab dem Einfangniveau (Schritt 4), Winkel- oder Zeitkorrelationen.
+- Ursprünglicher Plan:
 - Klassische Darstellung: waagrechte Niveaus, links Spin/Parität, rechts Energie und T½, senkrechte Pfeile mit Energie und Intensität.
 - Zerfallsansicht: Mutterniveau versetzt, mit α-, β- und EC-Zweigen. Pfeildicke oder Farbe nach Intensität, Farbe nach Multipolarität wählbar.
 - Enge Niveaus: Beschriftung auseinanderziehen, Zoom, Details beim Überfahren. Passend für Hell und Dunkel.

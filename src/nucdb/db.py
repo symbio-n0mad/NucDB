@@ -595,9 +595,17 @@ class NucDB:
             self._cache["placement"] = dict(by)
         return self._cache["placement"]
 
+    def _has_file(self, name: str, loaded: str, load) -> bool:
+        """Gibt es Daten in einer optionalen Datei? Ohne abgeschaltete Quellen genügt ein Blick auf die Datei."""
+        if loaded in self._cache:
+            return bool(self._cache[loaded])
+        if not any((base / f"{name}.json").is_file() for base in (self.location, self.overlay_location) if base):
+            return False
+        return True if not self.disabled_sources else bool(load())
+
     def has_placements(self) -> bool:
         """Gibt es Niveauzuordnungen (``decay_placement.json``, nur in lokalen Datenbanken)?"""
-        return bool(self._placements())
+        return self._has_file("decay_placement", "placement", self._placements)
 
     def placements(self, name: str) -> list[Placement]:
         """Niveauzuordnungen aller Gammalinien eines Nuklids (alle Quellen der Linien)."""
@@ -659,8 +667,8 @@ class NucDB:
         return self._cache["levels"]
 
     def has_levels(self) -> bool:
-        """Gibt es Kernniveaus (``levels.json``, nur in lokalen Datenbanken)?"""
-        return bool(self._levels())
+        """Gibt es Kernniveaus (``levels.json``, nur in lokalen Datenbanken)? Lädt die Datei nicht ohne Not."""
+        return self._has_file("levels", "levels", self._levels)
 
     def levels(self, name: str) -> list[Level]:
         """Niveaus des Kerns eines Nuklids, nach Energie (``"Ba-137m"`` und ``"Ba-137"`` liefern dieselben)."""

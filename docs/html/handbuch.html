@@ -38,6 +38,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#quellen-ein-und-ausschalten">Quellen ein- und ausschalten</a></li>
 <li><a href="#peak-suche">Peak-Suche</a></li>
 <li><a href="#zerfallsreihen">Zerfallsreihen</a></li>
+<li><a href="#niveauschema">Niveauschema</a></li>
 </ul>
 </li>
 <li><a href="#5-plots">5. Plots</a></li>
@@ -165,7 +166,7 @@ mit allen.</p>
 </tr>
 <tr>
 <td>Ansicht</td>
-<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Quellen wählen</td>
+<td>Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen</td>
 </tr>
 <tr>
 <td>Hilfe</td>
@@ -184,6 +185,7 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <li><strong>Peak-Suche:</strong> Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
   siehe unten.</li>
 <li><strong>Zerfallsreihen:</strong> die vier natürlichen Reihen und jede andere Kette als Schema, siehe unten.</li>
+<li><strong>Niveauschema:</strong> Kernniveaus mit Übergängen und Zerfallsschemata (nur lokale Datenbank), siehe unten.</li>
 <li><strong>Plots:</strong> siehe Abschnitt 5.</li>
 <li><strong>Eigene Einträge:</strong> alles aus der Ergänzungsdatenbank, übernehmbar in die zentrale Datenbank. Der Tab
   erscheint nur, wenn es eigene Einträge gibt; <em>Bearbeiten → Eigene Einträge</em> öffnet ihn immer.</li>
@@ -193,7 +195,7 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
 <h3 id="im-netz-nachschlagen">Im Netz nachschlagen</h3>
 <p>Der Knopf <strong>Nachschlagen</strong> (Strg+L) öffnet das gewählte Nuklid im Browser; der Pfeil daneben zeigt alle Ziele. Der Knopf
 merkt sich das zuletzt benutzte. Dieselben Ziele stehen im Menü <em>Nachschlagen</em> und nach einem Rechtsklick auf ein Nuklid in
-der Nuklidliste, in der Peak-Suche, im Tab „Zerfallsreihen“ und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.</p>
+der Nuklidliste, in der Peak-Suche, in den Tabs „Zerfallsreihen“ und „Niveauschema“ und im Datenfeld der Plots. Es zählt das Nuklid, das im sichtbaren Tab gewählt ist.</p>
 <table>
 <thead>
 <tr>
@@ -380,6 +382,27 @@ Plots. Ein Klick auf einen Pfeil oder eine Marke zeigt Zerfallsart, Anteil, Q-We
 Eingabe öffnet das Nuklid, die Pfeiltasten folgen den Zerfallswegen. Rechtsklick: öffnen, Nuklidkarte, Linien in der
 Peak-Suche, Nachschlagen. Sind Quellen abgeschaltet und bricht die Reihe deshalb ab, steht unter dem Schema, an
 welchem Nuklid und warum.</p>
+<h3 id="niveauschema">Niveauschema</h3>
+<p>Nur mit lokaler Datenbank (<code>nucdb fetch levels</code>, dann <code>nucdb build db-local --src db-source --local</code>, Abschnitt 7);
+sonst erklärt der Tab, wie man die Daten holt. Eingabe oben: ein <strong>Kern</strong> (<code>Ni-60</code>) zeigt seine adoptierten Niveaus,
+ein <strong>zerfallendes Nuklid</strong> (<code>Co-60</code>) das Zerfallsschema in die Tochter. <em>Zerfall von</em> wechselt die Mutter oder
+schaltet auf „nur Kern“; bei mehreren Töchtern (Eu-152 → Sm-152 und Gd-152) den Kern eingeben.</p>
+<p><strong>Darstellung:</strong> waagrechte Niveaus, rechts Energie, Spin/Parität, T½ und gegebenenfalls der Name des Isomers;
+senkrechte Pfeile mit Energie und Intensität: im Zerfall pro Zerfall in %, ohne Mutter relativ (stärkster Übergang
+aus dem Niveau = 100). Die Mutter steht links oben, violette Pfeile zeigen β⁻-, β⁺-, EC- und α-Zweige mit Anteil.
+Ist der Q-Wert viel größer als das höchste Niveau (α-Zerfall), steht die Mutter nicht maßstäblich darüber.
+<em>Farbe</em> wählt zwischen Intensität als Strichstärke, Intensität als Farbe und Multipolarität (E1, M1, E2, M1+E2, E0,
+höhere, unbekannt). Gestrichelt: adoptierter Übergang, der im Zerfall nicht als Linie zugeordnet ist.
+Beschriftungen naher Niveaus werden auseinandergezogen; Zoom mit dem Mausrad, Einzelheiten im Tooltip.</p>
+<p><strong>Filter</strong> (kombinierbar, als <em>Voreinstellung</em> speicherbar): Energie von–bis, Mindestintensität, Spin/Parität
+(<code>2+, 4+</code>), Multipolarität (<code>E2</code> trifft auch M1+E2), Mindest-T½ (<code>1 ns</code>), <em>nur im Zerfall</em> (mit Mutter, an),
+<em>nur beobachtete Linien</em>, höchstens N Niveaus (ohne Mutter, Standard 60). Per Rechtsklick: nur Übergänge von oder
+zu einem Niveau, nur Kaskaden durch eine Linie; aktive Klickfilter stehen als Knopf mit ✕ darüber.</p>
+<p><strong>Bedienung:</strong> Klick auf ein Niveau hebt seine Übergänge hervor, Klick auf einen Pfeil die Kaskaden durch ihn; rechts
+stehen Einzelheiten, Kaskadenpartner mit Summenpeak Σ und die Zerfallslinien ohne Niveau. Doppelklick auf ein Isomer
+öffnet es. Aus der Peak-Suche führt Rechtsklick auf einen Gamma-Treffer → <em>Linie … keV im Niveauschema</em> direkt zur
+Linie (bei Eu-152 und 344 keV also nach Gd-152). <em>Exportieren …</em> speichert SVG, PNG oder CSV (Niveaus, Übergänge,
+Fütterung). Die Daten stammen aus ENSDF und sind nicht weitergebbar.</p>
 <h2 id="5-plots">5. Plots</h2>
 <table>
 <thead>

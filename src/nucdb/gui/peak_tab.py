@@ -825,6 +825,10 @@ class PeakTab(QWidget):
                 seen.setdefault(h.nuclide)
         return list(seen)
 
+    def current_hit(self) -> Hit | None:
+        """Gewählter Treffer in der Listenansicht (in der Baumansicht ``None``)."""
+        return selected_row(self.view) if self.stack.currentIndex() == 0 else None
+
     def current_nuclide(self) -> str | None:
         """Nuklid der gewählten Zeile in der sichtbaren Ansicht (Sonderlinien haben keines)."""
         if self.stack.currentIndex() == 0:

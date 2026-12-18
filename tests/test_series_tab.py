@@ -165,7 +165,8 @@ def win(qapp, db):
 
 def test_tab_order_and_menu(win):
     assert [win.tabs.tabText(i) for i in range(win.tabs.count())] == [
-        "Nuklide", "Peak-Suche", "Zerfallsreihen", "Plots", "Eigene Einträge", "Quellen", "Änderungsprotokoll"]
+        "Nuklide", "Peak-Suche", "Zerfallsreihen", "Niveauschema", "Plots", "Eigene Einträge", "Quellen",
+        "Änderungsprotokoll"]
     win.select_nuclide("Rn-222")
     menu = win.act.table_menu("nuclides")
     assert win.act.show_series in menu.actions() and win.act.peak_lines in menu.actions()

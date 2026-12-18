@@ -29,6 +29,12 @@ mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid. Mit ei
 Klick auf ein Nuklid hebt seine Wege hervor und zeigt rechts Anteil, Zerfallswege und Linien; Doppelklick öffnet es,
 die Pfeiltasten folgen den Zerfallswegen. Cluster-Emission, Spaltung und 2β stehen als Marke an der Kachel.
 <i>In Zerfallsreihe zeigen</i> gibt es auch per Rechtsklick in der Nuklidliste.</p>
+<h3>Niveauschema</h3>
+<p>Der Tab <b>Niveauschema</b> (nur mit lokaler Datenbank) zeigt die Niveaus eines Kerns mit ihren Übergängen. Für ein
+zerfallendes Nuklid (z. B. Co-60) erscheint das Zerfallsschema: Mutter links oben, β-, EC- und α-Zweige, Intensitäten pro
+Zerfall. Filter für Energie, Intensität, Spin/Parität, Multipolarität und T½ lassen sich als Voreinstellung speichern.
+Klick hebt Wege hervor, Rechtsklick filtert auf ein Niveau oder auf Kaskaden durch eine Linie. Aus der Peak-Suche springt
+<i>Linie … im Niveauschema</i> (Rechtsklick auf einen Treffer) direkt zur Linie.</p>
 <h3>Vergleichen und darstellen</h3>
 <p>Der Tab <b>Plots</b> trägt beliebige Größen gegeneinander auf. Ein Klick auf einen Punkt zeigt die Daten des
 Nuklids.</p>

@@ -74,6 +74,7 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.nuclide_tab, "Nuklide")
         self.tabs.addTab(self._build_peak_tab(), "Peak-Suche")
         self.tabs.addTab(self._build_series_tab(), "Zerfallsreihen")
+        self.tabs.addTab(self._build_levels_tab(), "Niveauschema")
         self.tabs.addTab(self._build_plot_tab(), "Plots")
         self.overlay_tab = self._build_overlay_tab()              # nur sichtbar, wenn es Einträge gibt
         self.tabs.addTab(self.overlay_tab, "Eigene Einträge")
@@ -184,10 +185,17 @@ class MainWindow(QMainWindow):
             return self.plot_tab.panel.current
         if page is getattr(self, "series_tab", None):
             return self.series_tab.current_nuclide()
+        if page is getattr(self, "levels_tab", None):
+            return self.levels_tab.current_nuclide()
         return self.current
 
     def _nuclide_context(self, name: str, pos) -> None:
-        menu = self.act.nuclide_menu(name)
+        line = None
+        if self.tabs.currentWidget() is self.peak_tab:
+            h = self.peak_tab.current_hit()
+            if h is not None and getattr(h.line, "kind", None) == "gamma" and h.nuclide == name:
+                line = h.line.energy_kev
+        menu = self.act.nuclide_menu(name, line_kev=line)
         menu.exec(pos)
         menu.deleteLater()
 
@@ -364,6 +372,27 @@ class MainWindow(QMainWindow):
         self.series_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
         return self.series_tab
 
+    def _build_levels_tab(self) -> QWidget:
+        """Niveauschema: Klick auf ein Isomer-Niveau wählt es, Doppelklick öffnet es."""
+        from .levels_tab import LevelSchemeTab
+        self.levels_tab = LevelSchemeTab(self.db, self)
+        self.levels_tab.nuclide_selected.connect(self._series_selected)
+        self.levels_tab.nuclide_activated.connect(self.select_nuclide)
+        self.levels_tab.lines_requested.connect(self.show_peak_lines)
+        self.levels_tab.current_changed.connect(self.act.update)
+        self.levels_tab.message.connect(lambda text, ms: self.statusBar().showMessage(text, ms))
+        return self.levels_tab
+
+    def show_level_scheme(self, name: str | None, energy_kev: float | None = None) -> None:
+        """Zerfallsschema des Nuklids (sonst Niveaus seines Kerns), optional mit hervorgehobener Linie."""
+        if not name:
+            return
+        self.tabs.setCurrentWidget(self.levels_tab)
+        self.levels_tab.show_for(name, energy_kev)
+
+    def show_levels_tab(self) -> None:
+        self.tabs.setCurrentWidget(self.levels_tab)
+
     def _series_selected(self, name: str) -> None:
         if name != self.current:
             self.show_nuclide(name)
@@ -465,11 +494,14 @@ class MainWindow(QMainWindow):
         self._apply_filter()
         self.show_nuclide(self.current)
         self.series_tab.reload(self.db)
+        self.levels_tab.reload(self.db)
         self._refresh_aux()
 
     def _tab_changed(self) -> None:
         if self.tabs.currentWidget() is self.series_tab and self.current:
             self.series_tab.sync(self.current)          # gewähltes Nuklid übernehmen, falls es in der Reihe steht
+        if self.tabs.currentWidget() is self.levels_tab and self.current:
+            self.levels_tab.sync(self.current)
         self._refresh_aux()
 
     def _refresh_aux(self) -> None:

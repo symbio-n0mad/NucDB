@@ -17,6 +17,10 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   (Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen); `build --local` und `nucdb import levels` schreiben
   `levels.json` und `level_gammas.json`. API `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`,
   Klassen `Level`, `LevelGamma`; Niveaus von Isomeren tragen deren Namen. CLI `nucdb levels NAME [--gammas] [--csv]`.
+- **Editor: Tab „Niveauschema“** (nur lokal): Niveaus eines Kerns oder Zerfallsschema mit Mutter, β-/EC-/α-Fütterung und
+  Intensitäten pro Zerfall; Farbe nach Intensität oder Multipolarität; Filter (Energie, Intensität, Jπ, Multipolarität,
+  T½, nur im Zerfall, nur beobachtete Linien, von/zu einem Niveau, Kaskaden durch eine Linie) als Voreinstellungen;
+  Export SVG, PNG, CSV. Sprung aus der Peak-Suche hebt die Linie hervor. Datenteil `nucdb.levelscheme` (Standardbibliothek).
 - Peak-Suche: Spalten „Übergang“ und „Kaskade“ (mit Summenpeaks), einzeln einschaltbar, anfangs aus, werden gemerkt.
 - `nucdb validate` prüft die neue Datei.
 
