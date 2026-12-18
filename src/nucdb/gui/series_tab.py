@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QGraphicsIt
                                QLineEdit, QMessageBox, QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import names, series, units
+from . import i18n
 from ..db import NucDB, UnknownNuclideError
 from ..plotting.data import decay_category
 from ..series import MAIN, RARE, SUSPECTED, Branch, SeriesView
@@ -39,7 +40,7 @@ def short_half_life(n) -> str:
     t = n.half_life_s
     if t is None:
         return "T½ ?"
-    s = units.format_time(t, "auto", None, digits=3, decimal_comma=True)
+    s = units.format_time(t, "auto", None, digits=3, decimal_comma=i18n.comma())
     if "e" in s:
         num, rest = s.split("e", 1)
         exp, _sp, unit = rest.partition(" ")
@@ -414,7 +415,7 @@ class SeriesTab(QWidget):
     def _tile_tip(self, name: str) -> str:
         d = self.data
         n = self.db.nuclide(name)
-        parts = [f"{name}: T½ = {n.format_half_life(decimal_comma=True)}"]
+        parts = [f"{name}: T½ = {n.format_half_life(decimal_comma=i18n.comma())}"]
         if name in d.open_ends:
             parts.append(d.open_ends[name])
         if name in d.practically_stable:
@@ -718,7 +719,7 @@ class SeriesTab(QWidget):
         n = self.db.nuclide(name)
         hist = series.HISTORICAL.get(name)
         h = [f"<h3>{escape(name)}" + (f" <small>({escape(hist)})</small>" if hist else "") + "</h3>",
-             f"<p>T½ = {escape(n.format_half_life(decimal_comma=True))}"
+             f"<p>T½ = {escape(n.format_half_life(decimal_comma=i18n.comma()))}"
              + (f"<br>Zerfallsdaten: {escape(n.decay_source)}" if n.decay_source else "") + "</p>"]
         if d.tier_of[name] != MAIN:
             h.append(f"<p><i>Nur über {series.TIER_TEXT[d.tier_of[name]].replace('weg', 'Wege')} erreichbar.</i></p>")

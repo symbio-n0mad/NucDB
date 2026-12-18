@@ -44,7 +44,7 @@ Repository = "https://github.com/symbio-n0mad/NucDB"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nucdb = ["data/*.json"]
+nucdb = ["data/*.json", "gui/i18n_en.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

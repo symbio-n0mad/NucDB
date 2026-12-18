@@ -45,6 +45,7 @@ def main(argv: list[str] | None = None) -> int:
             "--clean", "--distpath", str(ROOT / "dist"), "--workpath", str(ROOT / "build" / "pyinstaller"),
             "--specpath", str(ROOT / "build" / "pyinstaller"),
             "--add-data", f"{data}{sep}nucdb/data",
+            "--add-data", f"{ROOT / 'src' / 'nucdb' / 'gui' / 'i18n_en.json'}{sep}nucdb/gui",
             "--collect-submodules", "nucdb",
             "--exclude-module", "xlrd", "--exclude-module", "pytest",
             "--exclude-module", "tkinter"]

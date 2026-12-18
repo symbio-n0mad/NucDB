@@ -88,8 +88,12 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 | Datei | Datenbank wählen, neu laden (F5), beenden (Strg+Q) |
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
 | Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten, eigene Data Sheets (PDF) |
-| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen |
+| Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen, Sprache / Language |
 | Hilfe | Kurzanleitung (F1), Dokumentation, Über NucDB |
+
+**Sprache:** *Ansicht → Sprache / Language* schaltet zwischen Deutsch und Englisch um; der Editor bietet dann einen
+Neustart an. Beim ersten Start gilt die Sprache des Systems (Deutsch auf deutschem System, sonst Englisch). Auf Englisch
+erscheinen auch Zahlen mit Dezimalpunkt; die Eingabe versteht weiter beides. Diese Dokumentation gibt es nur auf Deutsch.
 
 Was zu einer Tabelle passt, steht auch im **Rechtsklick-Menü** der Tabelle. „Entfernen“ wirkt auf die gewählte
 Zeile der sichtbaren Tabelle und fragt immer nach.
@@ -558,6 +562,19 @@ nucdb import levels db-local --src db-source/levels         # Niveaus in die lok
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 ```
+
+**Englische Oberfläche pflegen.** Die Oberfläche wird auf Deutsch geschrieben; die englischen Texte stehen im Katalog
+`src/nucdb/gui/i18n_en.json` (`text`: feste Texte, `pattern`: f-Strings mit `{}` je Feld, `"="`: bleibt gleich).
+Nach neuen oder geänderten Texten:
+
+```
+python tools/i18n.py             # neue Texte mit leerer Übersetzung eintragen
+python tools/i18n.py --missing   # was noch fehlt, mit Fundstelle
+python tools/i18n.py --prune     # nicht mehr benutzte Einträge entfernen
+```
+
+`tests/test_i18n.py` schlägt fehl, solange ein Eintrag leer ist oder Platzhalter bzw. Zeilenumbrüche nicht passen.
+Was zur Laufzeit trotzdem deutsch bleibt, sammelt `NUCDB_I18N_MISSING=datei nucdb editor` in einer Datei.
 
 - `build` wendet nach den Importern den Kurationsordner `curation/` an (Korrekturen aus dem Editor).
 - **CIAAW** (`db-source/ciaaw/atomic-weights.htm` und `abridged-atomic-weights.htm`, von ciaaw.org;

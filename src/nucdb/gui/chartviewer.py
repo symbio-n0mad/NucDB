@@ -1377,6 +1377,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(sys.argv[1:] if argv is None else argv)
 
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    from . import i18n
+    i18n.install(i18n.saved_language())
     win = ChartWindow()
     path = Path(args.file).resolve() if args.file else win.last_file()
     if path is not None and (args.render or args.page != 1):

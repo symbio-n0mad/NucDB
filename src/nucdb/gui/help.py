@@ -59,6 +59,8 @@ alle Programme, die NucDB nutzen, und verändern die mitgelieferte Datenbank nic
 <p>Im Tab <b>Quellen</b> das Häkchen entfernen. Darunter steht, was dann fehlt oder aus welcher anderen Quelle es
 kommt. Die Einstellung gilt für alle Programme, die NucDB nutzen; abgeschaltete Quellen stehen gelb in der
 Statusleiste.</p>
+<h3>Sprache</h3>
+<p><i>Ansicht → Sprache / Language</i> schaltet zwischen Deutsch und Englisch um (nach einem Neustart).</p>
 <h3>Tasten</h3>
 <table cellpadding="3">
 <tr><td>F1</td><td>diese Kurzanleitung</td></tr>
@@ -72,6 +74,73 @@ Statusleiste.</p>
 </table>
 <p>Mehr dazu: <i>Hilfe → Dokumentation</i>.</p>
 """
+
+QUICK_GUIDE_EN = """
+<h2>Quick guide</h2>
+<h3>Look up a nuclide</h3>
+<p>In the <b>Nuclides</b> tab, type at the top left: <code>Co-60</code>, <code>60Co</code>, <code>Cobalt</code>,
+<code>Z=27</code> or <code>A=60</code>. On the right you see values, decay modes and radiation, each with its source.
+Double-clicking a decay mode opens the daughter. <i>View → Show values of all sources</i> also shows the values that
+are not preferred.</p>
+<h3>Identify a line</h3>
+<p>In the <b>Peak search</b> tab, enter one or more energies in keV, separated by semicolons. Nuclides that explain
+several peaks are listed first. Double-clicking opens the nuclide. With a local database, the check boxes
+<i>Transition</i> and <i>Cascade</i> show the start and end level of the line and cascade partners with sum peak.</p>
+<h3>Decay series</h3>
+<p>The <b>Decay series</b> tab shows the four natural series and, via <i>Chain from …</i>, any other chain. Clicking a
+nuclide highlights its paths and shows fraction, decay modes and lines on the right; double-clicking opens it, the arrow
+keys follow the decay paths. Cluster emission, fission and 2β appear as markers at the tile.
+<i>Show in decay series</i> is also available by right-clicking in the nuclide list.</p>
+<h3>Level scheme</h3>
+<p>The <b>Level scheme</b> tab (local database only) shows the levels of a nucleus with their transitions. For a
+decaying nuclide (e.g. Co-60) the decay scheme appears: parent at the top left, β, EC and α branches, intensities per
+decay. Filters for energy, intensity, spin/parity, multipolarity and T½ can be saved as presets. Clicking highlights
+paths, right-clicking filters on a level or on cascades through a line. From the peak search,
+<i>Line … in the level scheme</i> (right-click a hit) jumps straight to the line. With EGAF (local),
+<code>Fe-56(n,γ)</code> shows the capture level scheme: primary gammas from the capture state, intensity per captured
+neutron.</p>
+<h3>Compare and plot</h3>
+<p>The <b>Plots</b> tab plots any quantities against each other. Clicking a point shows the data of the nuclide.</p>
+<h3>Look up on the web</h3>
+<p>The <b>Look up</b> button (Ctrl+L) opens the selected nuclide in the browser, for example in NuDat, as an ENSDF data
+sheet or in the LiveChart. The arrow next to it shows all targets, <i>Manage targets …</i> adds your own. Also works
+by right-clicking a nuclide.</p>
+<h3>Own data sheets (PDF)</h3>
+<p>In the <b>Look up</b> menu, <i>Own PDF for A = 60</i> opens your own data sheet for the mass number of the selected
+nuclide in the PDF viewer. The first time, <i>Set PDF folder …</i>: the mass number is recognised from the file name
+(<code>A60</code>) or the title (“Nuclear Data Sheets for A = 60”); unclear files are assigned in
+<i>Manage own PDFs …</i> by double-clicking. The files stay where they are.</p>
+<h3>Own nuclide chart</h3>
+<p>The orange button (Ctrl+K) opens your own chart as an image or PDF. Once calibrated, it follows the selected
+nuclide.</p>
+<h3>Enter your own values</h3>
+<p>Via the <b>Edit</b> menu or by right-clicking in the table. Own entries are blue, apply to all programs that use
+NucDB and do not change the bundled database. The <b>Own entries</b> tab appears as soon as there are any.</p>
+<h3>Switch sources on and off</h3>
+<p>Untick the source in the <b>Sources</b> tab. Below it you see what is then missing or which other source takes over.
+The setting applies to all programs that use NucDB; switched-off sources are shown in yellow in the status bar.</p>
+<h3>Language</h3>
+<p><i>View → Sprache / Language</i> switches between German and English (after a restart). The documentation
+(<i>Help → Documentation</i>) is written in German.</p>
+<h3>Keys</h3>
+<table cellpadding="3">
+<tr><td>F1</td><td>this quick guide</td></tr>
+<tr><td>F2 or double-click</td><td>edit the selected value</td></tr>
+<tr><td>Del</td><td>remove the selected entry (with confirmation)</td></tr>
+<tr><td>F5</td><td>reload</td></tr>
+<tr><td>Ctrl+N</td><td>new nuclide</td></tr>
+<tr><td>Ctrl+K</td><td>external nuclide chart</td></tr>
+<tr><td>Ctrl+L</td><td>look up the selected nuclide in the browser</td></tr>
+<tr><td>Ctrl+Q</td><td>quit</td></tr>
+</table>
+<p>More: <i>Help → Documentation</i>.</p>
+"""
+
+
+
+def quick_guide() -> str:
+    from .i18n import language
+    return QUICK_GUIDE_EN if language() == "en" else QUICK_GUIDE
 
 
 def local_docs() -> Path | None:

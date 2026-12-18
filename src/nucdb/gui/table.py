@@ -9,6 +9,8 @@ from PySide6.QtCore import QAbstractTableModel, QModelIndex, QSortFilterProxyMod
 from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import QAbstractItemView, QHeaderView, QTableView
 
+from .i18n import tr
+
 ROW_ROLE = Qt.ItemDataRole.UserRole
 SORT_ROLE = Qt.ItemDataRole.UserRole + 1
 USER_BRUSH = QBrush(QColor(30, 110, 200))
@@ -53,7 +55,7 @@ class RecordModel(QAbstractTableModel):
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):  # noqa: N802
         if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
-            return self.columns[section].header
+            return tr(self.columns[section].header)
         return None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -63,7 +65,7 @@ class RecordModel(QAbstractTableModel):
         col = self.columns[index.column()]
         if role == Qt.ItemDataRole.DisplayRole:
             v = col.text(row)
-            return "" if v is None else str(v)
+            return "" if v is None else tr(str(v)) if isinstance(v, str) else str(v)
         if role == Qt.ItemDataRole.CheckStateRole and col.checked:
             on = col.checked(row)
             return None if on is None else Qt.CheckState.Checked if on else Qt.CheckState.Unchecked
@@ -73,7 +75,7 @@ class RecordModel(QAbstractTableModel):
             v = col.sort(row) if col.sort else col.text(row)
             return (1, "") if v is None else (0, v)
         if role == Qt.ItemDataRole.ToolTipRole and col.tooltip:
-            return col.tooltip(row)
+            return tr(col.tooltip(row))
         if role == Qt.ItemDataRole.ForegroundRole and _is_user(row):
             return USER_BRUSH
         if role == Qt.ItemDataRole.TextAlignmentRole and col.align_right:

@@ -396,9 +396,9 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 |---|---|---|
 | Eigenständig (7) | ✅ Grunddatenbank im Paket | – |
 | Kommandozeile (8) | ✅ `nucdb` | Meldungen Englisch als Standard, `--lang de` |
-| Sprache (9) | ❌ nur Deutsch | Texte von Editor, Plot-Tab, Dialogen und Nuklidkarte über einen Katalog EN/DE, Standard Englisch, Test auf Vollständigkeit |
+| Sprache (9) | ✅ Deutsch/Englisch (*Ansicht → Sprache / Language*, Neustart), erster Start nach Systemsprache; Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py`, Test auf Vollständigkeit (2026-12-18) | CLI-Meldungen (8) |
 | Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
-| Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1), Dokumentation, Über (`gui/help.py`) | Übersetzung mit der Sprache (9) |
+| Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1) deutsch/englisch, Dokumentation, Über (`gui/help.py`) | – |
 | HTML-Doku (11) | 🟡 Handbuch, Spezifikation, Integration als HTML (`tools/build_docs.py`), keine Formeln | auf Sphinx + MyST umstellen (einheitlich mit den Tools, `autodoc` für die Lese-API) oder `build_docs.py` um MathJax erweitern; neues Kapitel „Physik und Rechenwege“ |
 | Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |
 
@@ -540,7 +540,7 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 | Datei | Datenbank wählen …, Neu laden (F5), Beenden (Strg+Q) |
 | Bearbeiten | Neues Nuklid … (Strg+N), Wert/Linie/Zerfallsweg hinzufügen …, Bearbeiten …, Entfernen …, Eigene Einträge; nur mit Kurationsordner: Neue Quelle …, Untermenü „Ziel“ (eigene/zentrale Datenbank) |
 | Nachschlagen | Externe Nuklidkarte (Strg+K), alle Ziele aus Schritt 4 |
-| Ansicht | Nuklidkarte folgt, alle Quellen zeigen; später Sprache und Hell/Dunkel (Abschnitt 12) |
+| Ansicht | Nuklidkarte folgt, alle Quellen zeigen, Sprache; später Hell/Dunkel (Abschnitt 12) |
 | Hilfe | Kurzanleitung (F1), Dokumentation, Über (Version, Spezifikation, Datenstand, Quellen, Lizenz) |
 
 - Die Werkzeugleiste behält nur „Externe Nuklidkarte“ und „Nachschlagen“. Datenbank, Datenstand und abgeschaltete Quellen stehen in der Statusleiste.

@@ -14,6 +14,7 @@ from PySide6.QtCore import QPoint, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import elements, units
+from . import i18n
 from ..db import NucDB
 from ..models import Element, Value
 from .table import Column, make_table, selected_row
@@ -46,7 +47,7 @@ def mass_text(n, el=None) -> str:
         parts.append(f"M = {mm:.9g} g/mol".replace(".", ","))
         sa = n.specific_activity()
         if sa:
-            parts.append("spez. Aktivität " + units.format_quantity(sa, "Bq/g", decimal_comma=True))
+            parts.append(f"spez. Aktivität {units.format_quantity(sa, 'Bq/g', decimal_comma=i18n.comma())}")
     if el is not None and el.atomic_weight is not None:
         parts.append(f"A<sub>r</sub>({el.symbol}) = {el.atomic_weight}".replace(".", ","))
     return " · ".join(parts)
@@ -141,7 +142,7 @@ class NuclidePanel(QWidget):
         self.header.setText(
             f"<b style='font-size:14pt'>{n.name}</b> &nbsp;{el}<br>Z={n.z} N={n.n} A={n.a}"
             + (f" · Isomer {n.isomer}" if n.isomer else "")
-            + f"<br>T½ = {n.format_half_life(decimal_comma=True)}"
+            + f"<br>T½ = {n.format_half_life(decimal_comma=i18n.comma())}"
             + (f"<br>{mt}" if mt else "")
             + ("<br><span style='color:#1e6ec8'>eigenes Nuklid (Overlay)</span>" if n.user else ""))
         self.model.set_rows([(q, v) for q in n.quantities for v in n.values(q)])

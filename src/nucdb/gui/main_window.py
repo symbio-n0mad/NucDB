@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import sys
+
 from typing import Any, Callable
 
 from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
@@ -15,6 +17,7 @@ from ..db import NucDB
 from ..models import DecayMode, Emission, Nuclide, Value
 from ..overlay import OverlayLockedError
 from . import dialogs, help
+from . import i18n
 from .actions import EditorActions
 from .nuclide_panel import edit_text, element_of, format_value, mass_text
 from .sources_tab import SourcesTab, warning_text
@@ -135,7 +138,7 @@ class MainWindow(QMainWindow):
         self.act.update()
 
     def show_guide(self) -> None:
-        help.TextDialog("Kurzanleitung", help.QUICK_GUIDE, self).exec()
+        help.TextDialog("Kurzanleitung", help.quick_guide(), self).exec()
 
     def show_about(self) -> None:
         help.TextDialog("Über NucDB", help.about_html(self.db), self).exec()
@@ -625,7 +628,7 @@ class MainWindow(QMainWindow):
             self.header.setText(
                 f"<b style='font-size:15pt'>{n.name}</b> &nbsp; {el.name_de} · Z={n.z} N={n.n} A={n.a}"
                 + (f" · Isomer {n.isomer}" if n.isomer else "")
-                + f"<br>T½ = {n.format_half_life(decimal_comma=True)}"
+                + f"<br>T½ = {n.format_half_life(decimal_comma=i18n.comma())}"
                 + (f" · Zerfallsdaten: {n.decay_source}" if n.decay_source else "")
                 + (f"<br>{mt}" if (mt := mass_text(n, el)) else "")
                 + ("<br>" + " · ".join(flags) if flags else ""))
@@ -674,6 +677,16 @@ class MainWindow(QMainWindow):
                 self.select_nuclide(name)
             finally:
                 self.chart_follow.setChecked(follow)
+
+    #: Aufruf für einen Neustart (setzt gui/app.py), z. B. nach dem Wechsel der Sprache
+    restart_command: list[str] | None = None
+
+    def restart(self) -> None:
+        from PySide6.QtCore import QProcess
+        from PySide6.QtWidgets import QApplication
+        cmd = self.restart_command or [sys.executable, "-m", "nucdb.gui.app"]
+        if QProcess.startDetached(cmd[0], cmd[1:]):
+            QApplication.instance().quit()
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt)
         if self.chart is not None:

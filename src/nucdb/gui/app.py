@@ -24,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
     app = QApplication.instance() or QApplication(sys.argv[:1])
     from PySide6.QtWidgets import QMessageBox
 
+    from . import i18n
+    i18n.install(i18n.saved_language())
+
     from .dbchoice import startup_database
     location, warning = (args.db, "") if args.db else startup_database()
     if warning:
@@ -32,6 +35,9 @@ def main(argv: list[str] | None = None) -> int:
     cur_dir = Path(args.curation) if args.curation else default_curation_dir()
     curation = Curation(cur_dir, db.location) if cur_dir and os.access(db.location, os.W_OK) else None
     w = MainWindow(db, curation)
+    raw = sys.argv[1:] if argv is None else argv
+    w.restart_command = ([sys.executable, *raw] if getattr(sys, "frozen", False)
+                         else [sys.executable, "-m", "nucdb.gui.app", *raw])
     w.show()
     return app.exec()
 

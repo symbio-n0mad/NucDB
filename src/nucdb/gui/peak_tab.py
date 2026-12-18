@@ -338,7 +338,7 @@ class PeakTab(QWidget):
             "prompt": "Prompt-Gammas aus Neutroneneinfang – keine Zerfallslinien, immer gekennzeichnet",
             "activation": "Zerfallslinien von Aktivierungsprodukten mit σ/k0 bezogen auf das Target (NAA)",
         }
-        t = f"{tips.get(key, key)}\n{n:,} Linien in dieser Datenbank".replace(",", ".")
+        t = f"{tips.get(key, key)}\n{format(n, ',').replace(',', '.')} Linien in dieser Datenbank"
         if n == 0 and key in SEPARATE_LISTS:
             fname = "prompt_gamma.json" if key == "prompt" else "activation_gamma.json"
             where = self.db.overlay_location or "Ordner der Ergänzungsdatenbank"
@@ -1084,7 +1084,7 @@ class PeakTab(QWidget):
 
     def _update_toggle_text(self) -> None:
         n = self.active_filter_count()
-        self.toggle.setText("Filter" + (f" ({n} aktiv)" if n else ""))
+        self.toggle.setText(f"Filter ({n} aktiv)" if n else "Filter")
 
     def _update_visibility(self) -> None:
         rng = self.mode.currentData() == "range"

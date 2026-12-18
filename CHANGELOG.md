@@ -8,6 +8,10 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 Spezifikation **1.5** (in Arbeit; MINOR, voll kompatibel zu 1.3 und 1.4). Datenstand 2026.12.2, Werte der verteilten
 Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Paket.
 
+- **Englische Oberfläche**: *Ansicht → Sprache / Language* (Deutsch/Englisch, gilt nach Neustart, erster Start nach
+  Systemsprache). Alle Menüs, Tabs, Dialoge, Meldungen, Tooltips, Plot-Vorlagen und die Kurzanleitung; Zahlen auf
+  Englisch mit Dezimalpunkt. Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py` (Handbuch Abschnitt 7).
+
 - **Niveaus der Gammalinien** (nur lokale Datenbanken): `nucdb build … --local` schreibt `decay_placement.json` mit
   Start- und Endniveau aus dem vorhandenen LiveChart-Zwischenspeicher (Quelle `ENSDF-LEVELS`, nicht weitergebbar).
   DDEP-Linien werden über Tochter und Energie zugeordnet, notfalls über die Intensität; Mehrdeutiges bleibt markiert.

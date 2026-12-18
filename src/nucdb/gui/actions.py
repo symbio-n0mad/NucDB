@@ -8,6 +8,8 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import QMenu
 
+from . import i18n
+
 from .datasheets import Datasheets
 from .lookup_menu import Lookup
 
@@ -74,6 +76,13 @@ class EditorActions(QObject):
                           tip="Kernniveaus mit Übergängen, Zerfallsschemata (nur mit lokaler Datenbank)")
         self.sources = new("Quellen wählen …", win.show_sources_tab,
                            tip="Quellen für alle Programme ein- und ausschalten, die NucDB nutzen")
+        self.languages = QActionGroup(self)
+        self.language = {}
+        for code, label in i18n.LANGUAGES.items():
+            a = self._check(label, code == i18n.language(), "Sprache der Oberfläche; gilt nach einem Neustart")
+            a.setActionGroup(self.languages)
+            a.triggered.connect(lambda _c=False, code=code: self.choose_language(code))
+            self.language[code] = a
         # Hilfe
         self.guide = new("Kurzanleitung", win.show_guide, "F1")
         self.docs = new("Dokumentation", win.open_docs, tip="Handbuch im Browser öffnen")
@@ -91,6 +100,17 @@ class EditorActions(QObject):
             a.setToolTip(tip)
             a.setStatusTip(tip)
         return a
+
+    def choose_language(self, code: str) -> None:
+        """Sprache merken; auf Wunsch gleich neu starten (die Oberfläche wird beim Start übersetzt)."""
+        from PySide6.QtWidgets import QMessageBox
+        i18n.save_language(code)
+        if code == i18n.language():
+            return
+        text = ("Die Sprache wechselt beim nächsten Start. Jetzt neu starten?" if code == "de" else
+                "The language changes at the next start. Restart now?")
+        if QMessageBox.question(self.win, "NucDB", text) == QMessageBox.StandardButton.Yes:
+            self.win.restart()
 
     def _check(self, text: str, checked: bool, tip: str) -> QAction:
         a = QAction(text, self)
@@ -141,6 +161,8 @@ class EditorActions(QObject):
         m.addActions([self.levels, self.show_levels])
         m.addSeparator()
         m.addAction(self.sources)
+        m.addSeparator()
+        m.addMenu("Sprache / Language").addActions(list(self.language.values()))
         m = bar.addMenu("&Hilfe")
         m.addActions([self.guide, self.docs])
         m.addSeparator()
