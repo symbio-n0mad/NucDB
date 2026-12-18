@@ -13,6 +13,10 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
   DDEP-Linien werden über Tochter und Energie zugeordnet, notfalls über die Intensität; Mehrdeutiges bleibt markiert.
   Stand: 56 539 ENSDF- und 5 708 DDEP-Linien zugeordnet, 1 760 mehrdeutig.
 - API: `db.placement_of(linie)`, `db.placements(name)`, `db.has_placements()`, Klasse `Placement`.
+- **Kernniveaus** (nur lokal): `nucdb fetch levels` holt adoptierte Niveaus und Gammaübergänge je Kern von der LiveChart-API
+  (Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen); `build --local` und `nucdb import levels` schreiben
+  `levels.json` und `level_gammas.json`. API `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`,
+  Klassen `Level`, `LevelGamma`; Niveaus von Isomeren tragen deren Namen. CLI `nucdb levels NAME [--gammas] [--csv]`.
 - Peak-Suche: Spalten „Übergang“ und „Kaskade“ (mit Summenpeaks), einzeln einschaltbar, anfangs aus, werden gemerkt.
 - `nucdb validate` prüft die neue Datei.
 

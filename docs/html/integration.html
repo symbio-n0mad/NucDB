@@ -215,7 +215,9 @@ die Quelle des einzelnen Wertes mit ausgeben.</p>
 <p>Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben unverändert. Wer Kaskaden oder
 Summenpeaks zeigen will (plotSPE), fragt <code>db.placement_of(linie)</code> (Spezifikation 4.7a). Das liefert
 <code>None</code>, wenn die Datenbank keine Niveaus hat; in der verteilten Datenbank ist das immer so. Mehrdeutige
-Zuordnungen (<code>p.ambiguous</code>) nicht als Niveau anzeigen, sondern höchstens die <code>candidates</code> nennen.</p>
+Zuordnungen (<code>p.ambiguous</code>) nicht als Niveau anzeigen, sondern höchstens die <code>candidates</code> nennen.
+Ebenso optional sind die Kernniveaus <code>db.levels(name)</code> und <code>db.level_gammas(name)</code> (4.7b, 4.7c), z. B. für ein
+Niveauschema. Ihre <code>relative_intensity</code> ist <strong>nicht</strong> pro Zerfall; für Aktivitäten immer <code>decay_gamma.json</code> nehmen.</p>
 <h3 id="17-was-nicht-geht">1.7 Was nicht geht</h3>
 <ul>
 <li>Die zentrale Datenbank nicht verändern. Eigene Nuklide und Werte gehen über <code>db.user</code>

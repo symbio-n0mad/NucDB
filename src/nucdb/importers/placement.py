@@ -36,12 +36,13 @@ MAX_CANDIDATES = 6
 
 SOURCE_RECORD = {
     "key": SOURCE,
-    "title": "Start- und Endniveau der Gammaübergänge aus ENSDF, abgerufen über die IAEA LiveChart of Nuclides API",
+    "title": "Kernniveaus und Gammaübergänge aus ENSDF (Niveauzuordnung der Linien, adoptierte Niveaus), "
+             "abgerufen über die IAEA LiveChart of Nuclides API",
     "publisher": livechart.SOURCE_RECORD["publisher"],
     "url": livechart.SOURCE_RECORD["url"],
     "license": livechart.SOURCE_RECORD["license"] + ". Vorerst nur in lokalen Datenbanken (KONZEPT Abschnitt 14)",
     "redistributable": False,
-    "citation": "ENSDF via IAEA LiveChart of Nuclides, https://www-nds.iaea.org/livechart/ (Niveauzuordnung)",
+    "citation": "ENSDF via IAEA LiveChart of Nuclides, https://www-nds.iaea.org/livechart/ (Niveaus)",
 }
 
 

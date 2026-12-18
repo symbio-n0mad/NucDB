@@ -154,6 +154,8 @@ Nichts zu tun, wer es nicht braucht: Vorhandene Dateien und Funktionen bleiben u
 Summenpeaks zeigen will (plotSPE), fragt `db.placement_of(linie)` (Spezifikation 4.7a). Das liefert
 `None`, wenn die Datenbank keine Niveaus hat; in der verteilten Datenbank ist das immer so. Mehrdeutige
 Zuordnungen (`p.ambiguous`) nicht als Niveau anzeigen, sondern höchstens die `candidates` nennen.
+Ebenso optional sind die Kernniveaus `db.levels(name)` und `db.level_gammas(name)` (4.7b, 4.7c), z. B. für ein
+Niveauschema. Ihre `relative_intensity` ist **nicht** pro Zerfall; für Aktivitäten immer `decay_gamma.json` nehmen.
 
 ### 1.7 Was nicht geht
 

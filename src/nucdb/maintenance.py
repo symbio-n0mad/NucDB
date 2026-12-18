@@ -167,13 +167,14 @@ BUILD_STEPS = [
     ("ddep", "nucdb.importers.ddep", "ddep"),
     ("livechart", "nucdb.importers.livechart", "livechart"),
     ("placement", "nucdb.importers.placement", "livechart"),      # nach DDEP und LiveChart, gleicher Zwischenspeicher
+    ("levels", "nucdb.importers.levels", "levels"),               # adoptierte Niveaus; ohne Zwischenspeicher übersprungen
     ("endf", "nucdb.importers.endf", "endf-b8.1"),
     ("pgaa", "nucdb.importers.pgaa_xls", "."),
 ]
 
 
 #: Schritte nur für lokale Datenbanken (Quellen mit redistributable: false)
-LOCAL_ONLY = frozenset({"ddep", "placement", "pgaa"})
+LOCAL_ONLY = frozenset({"ddep", "levels", "placement", "pgaa"})
 
 
 def build_all(root: str | Path, src_root: str | Path, *, data_version: str | None = None,

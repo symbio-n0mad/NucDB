@@ -308,6 +308,57 @@ class Placement(_Extra):
 
 
 @dataclass(frozen=True)
+class Level(_Extra):
+    """Niveau eines Kerns (Datei ``levels.json``, seit Spezifikation 1.5, nur lokale Datenbanken).
+
+    ``nuclide`` ist der Grundzustandsname des Kerns. ``energy_shift`` (z. B. ``X``): Energie bezogen auf ein
+    Niveau unbekannter Lage. ``state``: Name des Zustands in nuclides.json, wenn das Niveau einer ist
+    (Grundzustand oder Isomer, z. B. ``Ba-137m``).
+    """
+    nuclide: str
+    index: int
+    energy_kev: float
+    source: str
+    energy_kev_unc: float | None = None
+    energy_shift: str | None = None
+    jp: str | None = None
+    half_life_s: float | None = None
+    half_life_s_unc: float | None = None
+    half_life_flag: str | None = None
+    stable: bool = False
+    decays: tuple[tuple[str, float | None], ...] = ()
+    state: str | None = None
+    fields: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def energy_text(self) -> str:
+        e = f"{self.energy_kev:g}"
+        return f"{e}+{self.energy_shift}" if self.energy_shift else e
+
+
+@dataclass(frozen=True)
+class LevelGamma(_Extra):
+    """Gammaübergang zwischen zwei Niveaus (Datei ``level_gammas.json``, seit Spezifikation 1.5).
+
+    ``relative_intensity``: relativ zum stärksten Übergang **aus demselben Niveau** (= 100), nicht pro Zerfall.
+    """
+    nuclide: str
+    start_index: int
+    end_index: int
+    energy_kev: float
+    source: str
+    energy_kev_unc: float | None = None
+    start_level_kev: float | None = None
+    end_level_kev: float | None = None
+    relative_intensity: float | None = None
+    relative_intensity_unc: float | None = None
+    multipolarity: str | None = None
+    mixing_ratio: float | None = None
+    conversion_coeff: float | None = None
+    fields: dict = field(default_factory=dict, repr=False)
+
+
+@dataclass(frozen=True)
 class SpecialLine(_Extra):
     kind: str
     source: str

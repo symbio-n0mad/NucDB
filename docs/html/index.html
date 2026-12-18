@@ -128,6 +128,7 @@ nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikati
 nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
 nucdb chain Rn-222                 # Zerfallskette
 nucdb chain U-238 --all-paths      # mit seltenen und vermuteten Wegen wie im Editor; --csv für eine Tabelle
+nucdb --db db-local levels Ni-60 --gammas --max-energy 3000   # Kernniveaus und Übergänge (nur lokal)
 nucdb convert &quot;5,27 a&quot; d           # Einheiten, auch T½ → λ: convert &quot;3.8235 d&quot; 1/h
 nucdb convert &quot;1 Ci/mmol&quot; GBq/µmol # auch Masse (g, mg …), Molmasse, spez./molare Aktivität
 nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
@@ -664,6 +665,9 @@ units.parse_quantity(&quot;5,27(1) a&quot;, kind=&quot;half_life&quot;)
 u = db.nuclide(&quot;U-238&quot;)
 u.molar_mass(), u.specific_activity(&quot;Bq/g&quot;)     # 238.0507870 g/mol, ≈ 12 445 Bq/g (reines Nuklid)
 db.element(&quot;U&quot;).molar_mass()                    # 238.02891 g/mol (Standardatomgewicht, CIAAW)
+ldb = NucDB(&quot;db-local&quot;)                         # nur lokal (seit Spezifikation 1.5):
+ldb.levels(&quot;Ba-137&quot;), ldb.level_gammas(&quot;Ni-60&quot;, start=1)   # Niveaus und Übergänge eines Kerns
+ldb.placement_of(ldb.gammas(&quot;Co-60&quot;)[0])        # Start- und Endniveau einer Zerfallslinie
 </code></pre>
 <p>Molmasse M = Atommasse · M_u (M_u = 0,999 999 999 65 g/mol), spezifische Aktivität A/m = λ · N_A / M.
 Alle Nuklide der zentralen Datenbank haben eine Atommasse, Isomere aus dem NUBASE-Massenexzess.
@@ -675,6 +679,8 @@ haben keines.</p>
 <pre><code>nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
 nucdb build db-local --src db-source --local                # zusätzlich DDEP, PGAA (nie weitergeben)
 nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
+nucdb fetch levels --out db-source/levels                   # Kernniveaus holen (≈ 25 min, fortsetzbar, nur lokal)
+nucdb import levels db-local --src db-source/levels         # Niveaus in die lokale Datenbank, ohne Neubau
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 </code></pre>
@@ -684,7 +690,14 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   <code>--download</code> lädt sie): Standardatomgewichte für <code>elements.json</code>, bei Intervall-Elementen der
   gekürzte Wert. <code>validate</code> vergleicht sie mit Häufigkeit × Atommasse der Isotope und prüft, ob die
   Häufigkeiten je Element 100 % ergeben.</li>
-<li>Quellen mit <code>redistributable: false</code> (DDEP, PGAA) gelangen nie in die verteilte Datenbank;
+<li><strong>Kernniveaus</strong> (<code>ENSDF-LEVELS</code>, nur lokal): <code>nucdb fetch levels</code> fragt je Kern die LiveChart-API nach
+  adoptierten Niveaus und Gammaübergängen (höchstens 3 Verbindungen, ein abgebrochener Lauf setzt fort).
+  <code>build --local</code> baut sie ein, fehlt der Zwischenspeicher, entfallen sie. Dazu kommt die Niveauzuordnung
+  der Zerfallslinien aus <code>db-source/livechart</code> (<code>decay_placement.json</code>, Peak-Suche: Übergang und Kaskade).
+  Ein Niveau trägt den Namen eines Isomers aus NUBASE, wenn die Energie passt (±1 keV bzw. 0,1 %) oder, bei
+  abweichender Energie, die Halbwertszeit (Faktor 1,5). So erkennt NucDB 658 der 896 Isomere wieder; bei den übrigen
+  widersprechen sich NUBASE und ENSDF (Al-34: Grundzustand und Isomer vertauscht), dann bleibt das Niveau ohne Namen.</li>
+<li>Quellen mit <code>redistributable: false</code> (DDEP, PGAA, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   <code>validate --distributable</code> meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
   und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).</li>
 <li><strong>ENDF/B-VIII.1</strong> (<code>db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz</code>, 344 MB, NNDC; <code>--download</code>

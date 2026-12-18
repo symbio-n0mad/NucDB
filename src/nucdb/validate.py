@@ -246,6 +246,35 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
         elif levels[0] <= levels[1]:
             err("decay_placement.json", rid, f"Startniveau {levels[0]} nicht über Endniveau {levels[1]}")
 
+    level_index: dict[str, set[int]] = defaultdict(set)
+    for r in data.get("levels", []):
+        nuc = _canon(r.get("nuclide"))
+        rid = f"{nuc} #{r.get('index')}"
+        check_source("levels.json", rid, r.get("source"))
+        if not known(nuc):
+            warn("levels.json", rid, "Kern fehlt in nuclides.json")
+        if not isinstance(r.get("index"), int):
+            err("levels.json", rid, "index muss eine ganze Zahl sein")
+        elif r["index"] in level_index[nuc]:
+            err("levels.json", rid, "index doppelt")
+        else:
+            level_index[nuc].add(r["index"])
+        e = r.get("energy_kev")
+        if not isinstance(e, (int, float)) or e < 0:
+            err("levels.json", rid, f"energy_kev {e!r} ungültig")
+    bad_ref = 0
+    for r in data.get("level_gammas", []):
+        nuc = _canon(r.get("nuclide"))
+        rid = f"{nuc} {r.get('energy_kev')}"
+        check_source("level_gammas.json", rid, r.get("source"))
+        e = r.get("energy_kev")
+        if not isinstance(e, (int, float)) or e <= 0:
+            err("level_gammas.json", rid, f"energy_kev {e!r} ungültig")
+        if level_index and (r.get("start_index") not in level_index[nuc] or r.get("end_index") not in level_index[nuc]):
+            bad_ref += 1
+    if bad_ref:
+        warn("level_gammas.json", "", f"{bad_ref} Übergänge verweisen auf Niveaus, die in levels.json fehlen")
+
     for i, r in enumerate(data.get("prompt_gamma", [])):
         rid = f"{_canon(r.get('target'))} {r.get('energy_kev')}"
         check_source("prompt_gamma.json", rid, r.get("source"))

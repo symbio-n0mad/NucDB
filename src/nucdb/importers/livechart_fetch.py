@@ -57,7 +57,11 @@ def fetch_one(z: int, a: int, rt: str, out: Path, *, retries: int = 3) -> Path:
     target = out / f"{code(z, a)}_{rt}.csv"
     if target.is_file():
         return target
-    url = API.format(code=code(z, a), rt=rt)
+    return download(API.format(code=code(z, a), rt=rt), target, retries=retries)
+
+
+def download(url: str, target: Path, *, retries: int = 3) -> Path:
+    """Eine Antwort der API speichern (erst als .part, dann umbenennen); wiederholt bei Netzfehlern."""
     req = urllib.request.Request(url, headers={"User-Agent": "nucdb-importer"})
     for attempt in range(retries):
         try:
@@ -71,7 +75,7 @@ def fetch_one(z: int, a: int, rt: str, out: Path, *, retries: int = 3) -> Path:
             if attempt == retries - 1:
                 raise
             time.sleep(5 * (attempt + 1))
-            print(f"  Wiederholung {code(z, a)} {rt}: {e}", file=sys.stderr)
+            print(f"  Wiederholung {target.stem}: {e}", file=sys.stderr)
     return target
 
 

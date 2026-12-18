@@ -15,6 +15,7 @@ import bisect
 import os
 import warnings
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Iterable
 
@@ -22,8 +23,8 @@ from . import elements as _elements
 from . import names, schema, selection
 from .fileformat import FormatError, read_file, read_json
 from .locate import MANIFEST, default_overlay_dir, find_database
-from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, LineMatch, Nuclide, Placement,
-                     PromptGamma, Source, SpecialLine, Value)
+from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, Level, LevelGamma, LineMatch, Nuclide,
+                     Placement, PromptGamma, Source, SpecialLine, Value)
 from .physics import ELECTRON_MASS_KEV, PAIR_THRESHOLD_KEV
 
 
@@ -616,6 +617,91 @@ class NucDB:
             cands = [p for p in cands if p.fields.get("line_intensity") == line.intensity] or cands
         return cands[0] if len(cands) == 1 else None
 
+    # ------------------------------------------------------------------------------------
+    # Kernniveaus und Übergänge (seit Spezifikation 1.5, nur lokale Datenbanken)
+    # ------------------------------------------------------------------------------------
+    #: Spielraum beim Zuordnen von Niveaus zu Isomeren aus nuclides.json (keV, mindestens; sonst 0,1 %)
+    STATE_TOL_KEV = 1.0
+
+    def _nucleus(self, name: str) -> str:
+        nid = names.parse(name)
+        return names.canonical_name(nid.z, nid.a, 0)
+
+    def _levels(self) -> dict[str, list[Level]]:
+        if "levels" not in self._cache:
+            by: dict[str, list[Level]] = defaultdict(list)
+            for rec, _user in self._raw("levels"):
+                e, idx = _f(rec.get("energy_kev")), rec.get("index")
+                if e is None or not isinstance(idx, int):
+                    continue
+                nuc = _canon(rec.get("nuclide"))
+                decays = tuple((str(d.get("mode")), _f(d.get("percent"))) for d in rec.get("decays") or []
+                               if isinstance(d, dict) and d.get("mode"))
+                extra = {k: v for k, v in rec.items() if k not in (
+                    "nuclide", "index", "energy_kev", "source", "energy_kev_unc", "energy_shift", "jp", "half_life_s",
+                    "half_life_s_unc", "half_life_flag", "stable", "decays")}
+                by[nuc].append(Level(
+                    nuclide=nuc, index=idx, energy_kev=e, source=str(rec.get("source", "")),
+                    energy_kev_unc=_f(rec.get("energy_kev_unc")), energy_shift=rec.get("energy_shift"),
+                    jp=rec.get("jp"), half_life_s=_f(rec.get("half_life_s")),
+                    half_life_s_unc=_f(rec.get("half_life_s_unc")), half_life_flag=rec.get("half_life_flag"),
+                    stable=bool(rec.get("stable")), decays=decays, fields=extra))
+            isomers: dict[str, list[Nuclide]] = defaultdict(list)
+            for n in self._nuclide_map().values():
+                if n.isomer:
+                    isomers[names.canonical_name(n.z, n.a, 0)].append(n)
+            known = self._nuclide_map()
+            for nuc, lv in by.items():
+                lv.sort(key=lambda x: (x.energy_kev, x.index))
+                states = _match_states(lv, nuc if nuc in known else None, isomers.get(nuc, ()), self.STATE_TOL_KEV)
+                by[nuc] = [replace(x, state=states[x.index]) if x.index in states else x for x in lv]
+            self._cache["levels"] = dict(by)
+        return self._cache["levels"]
+
+    def has_levels(self) -> bool:
+        """Gibt es Kernniveaus (``levels.json``, nur in lokalen Datenbanken)?"""
+        return bool(self._levels())
+
+    def levels(self, name: str) -> list[Level]:
+        """Niveaus des Kerns eines Nuklids, nach Energie (``"Ba-137m"`` und ``"Ba-137"`` liefern dieselben)."""
+        return list(self._levels().get(self._nucleus(name), ()))
+
+    def level(self, name: str, energy_kev: float, tol_kev: float = 0.5) -> Level | None:
+        """Niveau nahe einer Energie (ohne Niveaus mit unbekanntem Bezug), sonst ``None``."""
+        near = [(abs(x.energy_kev - energy_kev), x.index, x) for x in self.levels(name)
+                if not x.energy_shift and abs(x.energy_kev - energy_kev) <= tol_kev]
+        return min(near)[2] if near else None
+
+    def _level_gammas(self) -> dict[str, list[LevelGamma]]:
+        if "level_gammas" not in self._cache:
+            by: dict[str, list[LevelGamma]] = defaultdict(list)
+            for rec, _user in self._raw("level_gammas"):
+                e = _f(rec.get("energy_kev"))
+                si, ei = rec.get("start_index"), rec.get("end_index")
+                if e is None or not isinstance(si, int) or not isinstance(ei, int):
+                    continue
+                nuc = _canon(rec.get("nuclide"))
+                extra = {k: v for k, v in rec.items() if k not in (
+                    "nuclide", "start_index", "end_index", "energy_kev", "source", "energy_kev_unc",
+                    "start_level_kev", "end_level_kev", "relative_intensity", "relative_intensity_unc",
+                    "multipolarity", "mixing_ratio", "conversion_coeff")}
+                by[nuc].append(LevelGamma(
+                    nuclide=nuc, start_index=si, end_index=ei, energy_kev=e, source=str(rec.get("source", "")),
+                    energy_kev_unc=_f(rec.get("energy_kev_unc")), start_level_kev=_f(rec.get("start_level_kev")),
+                    end_level_kev=_f(rec.get("end_level_kev")), relative_intensity=_f(rec.get("relative_intensity")),
+                    relative_intensity_unc=_f(rec.get("relative_intensity_unc")), multipolarity=rec.get("multipolarity"),
+                    mixing_ratio=_f(rec.get("mixing_ratio")), conversion_coeff=_f(rec.get("conversion_coeff")),
+                    fields=extra))
+            for lst in by.values():
+                lst.sort(key=lambda g: (g.start_index, -(g.relative_intensity or 0.0), g.energy_kev))
+            self._cache["level_gammas"] = dict(by)
+        return self._cache["level_gammas"]
+
+    def level_gammas(self, name: str, *, start: int | None = None, end: int | None = None) -> list[LevelGamma]:
+        """Gammaübergänge im Kern eines Nuklids; ``start``/``end``: nur von bzw. zu einem Niveau (``Level.index``)."""
+        return [g for g in self._level_gammas().get(self._nucleus(name), ())
+                if (start is None or g.start_index == start) and (end is None or g.end_index == end)]
+
     def special_lines(self, kind: str | None = None) -> list[SpecialLine]:
         if "special" not in self._cache:
             out = []
@@ -802,3 +888,45 @@ def open_database(path: str | os.PathLike | None = None, **kw: Any) -> NucDB:
 
 
 __all__: Iterable[str] = ("NucDB", "IncompatibleSchemaError", "UnknownNuclideError", "open_database")
+
+
+#: Halbwertszeiten gelten beim Zuordnen von Niveaus zu Isomeren als gleich, wenn sie höchstens um diesen Faktor abweichen
+STATE_HL_FACTOR = 1.5
+
+
+def _match_states(levels: list[Level], ground: str | None, isomers: Iterable[Nuclide], tol_kev: float) -> dict[int, str]:
+    """Niveau-Index → Name in nuclides.json (Grundzustand, Isomere); jedes Isomer höchstens einmal.
+
+    1. Energie: Niveau ohne unbekannten Bezug innerhalb max(tol_kev, 0,1 %) der Anregungsenergie (NUBASE).
+    2. Sonst Halbwertszeit (höchstens Faktor 1,5) bei Energie innerhalb max(50 keV, 20 %); Niveaus mit
+       unbekanntem Bezug (+X) zählen hier mit, NUBASE schätzt deren Energie oft nur.
+    """
+    import math
+    out: dict[int, str] = {}
+    if ground:
+        g = next((x for x in levels if x.energy_kev == 0 and not x.energy_shift), None)
+        if g is not None:
+            out[g.index] = ground
+    pending = []
+    for n in sorted(isomers, key=lambda n: n.isomer):
+        e = n.value("level_energy_kev")
+        if e is None:
+            continue
+        tol = max(tol_kev, 1e-3 * e)
+        near = [(abs(x.energy_kev - e), x.index) for x in levels
+                if not x.energy_shift and x.index not in out and abs(x.energy_kev - e) <= tol]
+        if near:
+            out[min(near)[1]] = n.name
+        else:
+            pending.append((n, e))
+    for n, e in pending:
+        t = n.half_life_s
+        if not t or not math.isfinite(t):
+            continue
+        cands = [(abs(x.energy_kev - e), x.index) for x in levels
+                 if x.index not in out and x.half_life_s and x.energy_kev > 0
+                 and abs(math.log(x.half_life_s / t)) <= math.log(STATE_HL_FACTOR)
+                 and (x.energy_shift or abs(x.energy_kev - e) <= max(50.0, 0.2 * e))]
+        if cands:
+            out[min(cands)[1]] = n.name
+    return out

@@ -182,6 +182,67 @@ def cmd_find(args) -> int:
     return 0
 
 
+LEVELS_HOWTO = ("Niveaudaten gibt es nur in lokalen Datenbanken. Holen und einbauen:\n"
+                "  nucdb fetch levels --out db-source/levels\n"
+                "  nucdb build db-local --src db-source --local    (oder: nucdb import levels db-local --src db-source/levels)\n"
+                "Dann mit --db db-local aufrufen.")
+
+
+def cmd_levels(args) -> int:
+    db = _open(args)
+    if not db.has_levels():
+        print(f"Keine Niveaudaten in {db.location}.\n{LEVELS_HOWTO}", file=sys.stderr)
+        return 1
+    levels = [x for x in db.levels(args.nuclide) if args.max_energy is None or x.energy_kev <= args.max_energy]
+    gammas = db.level_gammas(args.nuclide)
+    if args.csv:
+        import csv
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        if args.gammas:
+            w.writerow(["start_index", "start_level_kev", "end_index", "end_level_kev", "energy_kev",
+                        "energy_kev_unc", "relative_intensity", "multipolarity", "conversion_coeff"])
+            keep = {x.index for x in levels}
+            for g in gammas:
+                if g.start_index in keep:
+                    w.writerow([g.start_index, _csv_num(g.start_level_kev), g.end_index, _csv_num(g.end_level_kev),
+                                _csv_num(g.energy_kev), _csv_num(g.energy_kev_unc), _csv_num(g.relative_intensity),
+                                g.multipolarity or "", _csv_num(g.conversion_coeff)])
+        else:
+            w.writerow(["index", "energy_kev", "energy_shift", "energy_kev_unc", "jp", "half_life_s", "stable",
+                        "state"])
+            for x in levels:
+                w.writerow([x.index, _csv_num(x.energy_kev), x.energy_shift or "", _csv_num(x.energy_kev_unc),
+                            x.jp or "", _csv_num(x.half_life_s), "1" if x.stable else "", x.state or ""])
+        return 0
+    by_start: dict[int, list] = {}
+    for g in gammas:
+        by_start.setdefault(g.start_index, []).append(g)
+    nuc = levels[0].nuclide if levels else args.nuclide
+    print(f"{nuc}: {len(db.levels(args.nuclide))} Niveaus, {len(gammas)} Gammaübergänge (Quelle "
+          f"{levels[0].source if levels else '–'})")
+    for x in levels:
+        hl = ("stabil" if x.stable else units.format_time(x.half_life_s, "auto", x.half_life_s_unc)
+              if x.half_life_s is not None else x.fields.get("half_life_text", ""))
+        if x.half_life_flag and not x.stable:
+            hl = f"{x.half_life_flag} {hl}"
+        state = f"  = {x.state}" if x.state and x.energy_kev else ""
+        print(f"  {x.energy_text:>12s} keV  {x.jp or '':10s} {hl}{state}")
+        if args.gammas:
+            for g in by_start.get(x.index, []):
+                ri = "" if g.relative_intensity is None else f"  I_rel {g.relative_intensity:g}"
+                print(f"      γ {g.energy_kev:g} keV → {_g_or(g.end_level_kev)} keV{ri}  {g.multipolarity or ''}")
+    return 0
+
+
+def _g_or(x) -> str:
+    return "?" if x is None else f"{x:g}"
+
+
+def cmd_fetch(args) -> int:
+    from .importers import levels_fetch
+    return 1 if levels_fetch.fetch(args.out, args.db, workers=args.workers) else 0
+
+
 def cmd_chain(args) -> int:
     db = _open(args)
     if args.all_paths:
@@ -422,7 +483,8 @@ def cmd_build_base(args) -> int:
 
 IMPORTERS = {"amdc2020": "nucdb.importers.amdc2020", "ddep": "nucdb.importers.ddep",
              "livechart": "nucdb.importers.livechart", "pgaa": "nucdb.importers.pgaa_xls",
-             "endf": "nucdb.importers.endf", "ciaaw": "nucdb.importers.ciaaw"}
+             "endf": "nucdb.importers.endf", "ciaaw": "nucdb.importers.ciaaw",
+             "placement": "nucdb.importers.placement", "levels": "nucdb.importers.levels"}
 
 
 def cmd_import(args) -> int:
@@ -514,6 +576,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--csv", action="store_true", help="Zweige als CSV ausgeben")
     s.set_defaults(func=cmd_chain)
 
+    s = sub.add_parser("levels", help="Kernniveaus und Gammaübergänge eines Kerns (nur lokale Datenbanken)")
+    s.add_argument("nuclide", help="Nuklid; Isomere zeigen die Niveaus ihres Kerns")
+    s.add_argument("--gammas", action="store_true", help="Übergänge unter jedem Niveau zeigen")
+    s.add_argument("--max-energy", type=float, help="nur Niveaus bis zu dieser Energie (keV)")
+    s.add_argument("--csv", action="store_true", help="als CSV (mit --gammas: die Übergänge)")
+    s.set_defaults(func=cmd_levels)
+
     s = sub.add_parser("plot", help="Plot (B/A, Massenexzess, Nuklidkarte …) als Bild oder Daten speichern")
     s.add_argument("preset", nargs="?", help="Vorlage, z. B. ba, mass_excess, chart_decay (--list)")
     s.add_argument("-o", "--output", help="Zieldatei: .png/.pdf/.svg (Bild) oder .csv/.dat (Daten, gnuplot)")
@@ -595,6 +664,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--download", action="store_true", help="fehlende Originaldateien herunterladen")
     s.add_argument("--data-version")
     s.set_defaults(func=cmd_import)
+
+    s = sub.add_parser("fetch", help="Daten nicht weitergebbarer Quellen selbst herunterladen (nur für db-local)")
+    s.add_argument("what", choices=["levels"], help="levels: Kernniveaus und Übergänge (ENSDF über LiveChart, ~25 min)")
+    s.add_argument("--out", default="db-source/levels", help="Zwischenspeicher (Standard: db-source/levels)")
+    s.add_argument("--workers", type=int, default=3, help="gleichzeitige Verbindungen (höchstens 3)")
+    s.set_defaults(func=cmd_fetch)
 
     s = sub.add_parser("manifest", help="(Pflege) Manifest mit Prüfsummen aktualisieren")
     s.add_argument("path")

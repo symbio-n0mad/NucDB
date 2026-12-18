@@ -444,7 +444,7 @@ vergleichen; Spezifikations-MAJOR beachten). Als CLI-Befehl und im Editor.
 - Voll kompatibel zu 1.2 (MINOR), Paket 1.4.0 (2026-12-01). Tag `v1.4.0` und GitHub-Release am 2026-12-01. Offen: im
   ActivityPartitioner „Mengen als Masse“ umsetzen (`NUCDB-INTEGRATION.md` 3.2 Punkt 7).
 
-## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritt 1 erledigt)
+## 14. Plan: Niveauschemata und Prompt-Gammas (2026-12-16, Schritte 1 und 2 erledigt)
 
 Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mit zitierbarer Quelle.
 
@@ -465,7 +465,13 @@ Ziel: Linien über Kernniveaus deuten, Niveauschemata anzeigen, Prompt-Gammas mi
 - Peak-Suche: Spalte „Übergang“ (z. B. 2505,7 → 1332,5) und Kaskadenpartner samt möglicher Summenpeaks.
 - Beides ist einzeln abschaltbar, anfangs aus und wird gemerkt. Ausgeschaltet sieht die Suche aus wie heute.
 
-### Schritt 2: Niveaudaten
+### Schritt 2: Niveaudaten (erledigt 2026-12-18)
+- Umgesetzt: `importers/levels_fetch.py` (`nucdb fetch levels`, Zwischenspeicher `db-source/levels/`, 7116 Abfragen in rund 25 min, 0 Fehler, 78 MB), `importers/levels.py` (Bauschritt `levels`, nur `--local`, ohne Zwischenspeicher übersprungen; auch `nucdb import levels`), Spezifikation 4.7b/4.7c, API `db.levels()`, `db.level()`, `db.level_gammas()`, CLI `nucdb levels`, Prüfung in `validate`, Tests mit erfundenen Werten (`tests/test_levels.py`).
+- Ergebnis: 3373 Kerne, 194 528 Niveaus, 298 073 Übergänge; `levels.json` 25 MB, `level_gammas.json` 71 MB. Erstes Laden dauert 2,6 s bzw. 3,4 s, danach aus dem Speicher.
+- Isomere: 658 von 896 einem Niveau zugeordnet (Energie, sonst T½). Der Rest widerspricht sich zwischen NUBASE und ENSDF und bleibt offen.
+- 452 Übergänge verweisen auf Niveaus, die die API nicht liefert (z. B. Co-62, Pm-136); `validate` warnt, der Import behält sie.
+- Noch offen, kommt mit Schritt 3: Der Editor erklärt dort, wie man fehlende Niveaudaten holt. Sind die Ladezeiten im Tab zu lang, eine Index-Datei je Kern ergänzen.
+- Ursprünglicher Plan:
 - Abruf von `levels` und `gammas` je Nuklid über die LiveChart-API: mit Zwischenspeicher, fortsetzbar, höchstens 3 Verbindungen.
 - Neue optionale Dateien `levels.json` (Energie, Spin/Parität, T½) und `level_gammas.json` (Übergang, Intensität, Multipolarität, Konversion).
 - Lese-API lädt sie erst bei Bedarf. Fehlen sie, läuft alles weiter, und der Editor erklärt, wie man sie holt.

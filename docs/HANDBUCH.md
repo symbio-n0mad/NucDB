@@ -63,6 +63,7 @@ nucdb find 609.3 --tol 1.5         # Linien bei einer Energie (Peak-Identifikati
 nucdb find 2223.2 --prompt         # Prompt-Gammas (nur lokale Datenbank)
 nucdb chain Rn-222                 # Zerfallskette
 nucdb chain U-238 --all-paths      # mit seltenen und vermuteten Wegen wie im Editor; --csv für eine Tabelle
+nucdb --db db-local levels Ni-60 --gammas --max-energy 3000   # Kernniveaus und Übergänge (nur lokal)
 nucdb convert "5,27 a" d           # Einheiten, auch T½ → λ: convert "3.8235 d" 1/h
 nucdb convert "1 Ci/mmol" GBq/µmol # auch Masse (g, mg …), Molmasse, spez./molare Aktivität
 nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
@@ -476,6 +477,9 @@ units.parse_quantity("5,27(1) a", kind="half_life")
 u = db.nuclide("U-238")
 u.molar_mass(), u.specific_activity("Bq/g")     # 238.0507870 g/mol, ≈ 12 445 Bq/g (reines Nuklid)
 db.element("U").molar_mass()                    # 238.02891 g/mol (Standardatomgewicht, CIAAW)
+ldb = NucDB("db-local")                         # nur lokal (seit Spezifikation 1.5):
+ldb.levels("Ba-137"), ldb.level_gammas("Ni-60", start=1)   # Niveaus und Übergänge eines Kerns
+ldb.placement_of(ldb.gammas("Co-60")[0])        # Start- und Endniveau einer Zerfallslinie
 ```
 
 Molmasse M = Atommasse · M_u (M_u = 0,999 999 999 65 g/mol), spezifische Aktivität A/m = λ · N_A / M.
@@ -493,6 +497,8 @@ Nur für die Pflege im Repository (Rohdaten in `db-source/`, nicht im Repository
 nucdb build src/nucdb/data --src db-source [--download]     # alles neu aus den Primärquellen
 nucdb build db-local --src db-source --local                # zusätzlich DDEP, PGAA (nie weitergeben)
 nucdb import endf src/nucdb/data --src db-source/endf-b8.1  # nur Einfangquerschnitte neu (≈ 1,5 min)
+nucdb fetch levels --out db-source/levels                   # Kernniveaus holen (≈ 25 min, fortsetzbar, nur lokal)
+nucdb import levels db-local --src db-source/levels         # Niveaus in die lokale Datenbank, ohne Neubau
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 ```
@@ -502,7 +508,14 @@ nucdb manifest src/nucdb/data                               # nach Datenänderun
   `--download` lädt sie): Standardatomgewichte für `elements.json`, bei Intervall-Elementen der
   gekürzte Wert. `validate` vergleicht sie mit Häufigkeit × Atommasse der Isotope und prüft, ob die
   Häufigkeiten je Element 100 % ergeben.
-- Quellen mit `redistributable: false` (DDEP, PGAA) gelangen nie in die verteilte Datenbank;
+- **Kernniveaus** (`ENSDF-LEVELS`, nur lokal): `nucdb fetch levels` fragt je Kern die LiveChart-API nach
+  adoptierten Niveaus und Gammaübergängen (höchstens 3 Verbindungen, ein abgebrochener Lauf setzt fort).
+  `build --local` baut sie ein, fehlt der Zwischenspeicher, entfallen sie. Dazu kommt die Niveauzuordnung
+  der Zerfallslinien aus `db-source/livechart` (`decay_placement.json`, Peak-Suche: Übergang und Kaskade).
+  Ein Niveau trägt den Namen eines Isomers aus NUBASE, wenn die Energie passt (±1 keV bzw. 0,1 %) oder, bei
+  abweichender Energie, die Halbwertszeit (Faktor 1,5). So erkennt NucDB 658 der 896 Isomere wieder; bei den übrigen
+  widersprechen sich NUBASE und ENSDF (Al-34: Grundzustand und Isomer vertauscht), dann bleibt das Niveau ohne Namen.
+- Quellen mit `redistributable: false` (DDEP, PGAA, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
   und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).
 - **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`

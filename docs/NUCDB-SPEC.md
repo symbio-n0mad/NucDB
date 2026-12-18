@@ -123,6 +123,8 @@ Jede Datei hat diesen Aufbau:
 | `isomer_feeding.json` | Anteil der Zerfälle, der in einem Tochter-Isomer landet (Mo-99 → Tc-99m) | bei Bedarf |
 | `decay_gamma.json` | Gamma- und Röntgenlinien, Annihilation | bei Bedarf |
 | `decay_placement.json` | Start- und Endniveau der Gammalinien (seit 1.5, nur lokale Datenbanken, 4.7a) | bei Bedarf |
+| `levels.json` | Kernniveaus: Energie, Spin/Parität, T½ (seit 1.5, nur lokal, 4.7b) | bei Bedarf |
+| `level_gammas.json` | Gammaübergänge zwischen Niveaus (seit 1.5, nur lokal, 4.7c) | bei Bedarf |
 | `decay_alpha.json` | Alpha-Linien | bei Bedarf |
 | `decay_beta.json` | Beta⁻- und Beta⁺-Zweige (E_max, E_mittel) | bei Bedarf |
 | `decay_electron.json` | Konversions- und Auger-Elektronen | bei Bedarf |
@@ -345,6 +347,40 @@ sie, hat keine Linie eine Zuordnung; Tools müssen ohne sie auskommen.
 - **Kaskade:** Zwei zugeordnete Linien desselben Nuklids, derselben Quelle und derselben Tochter stehen in
   Kaskade, wenn das Endniveau der einen das Startniveau der anderen ist (Spielraum 0,05 keV). Der mögliche
   Summenpeak liegt bei der Summe ihrer Energien.
+
+### 4.7b `levels.json`: Kernniveaus (seit 1.5)
+
+Adoptierte Niveaus aus ENSDF (Quelle `ENSDF-LEVELS`, nur lokale Datenbanken wie 4.7a), unabhängig von einem
+Zerfall. Ein Kern steht unter dem Namen seines Grundzustands: Das Niveau von Ba-137m steht bei `Ba-137`.
+
+```json
+{"nuclide": "Ni-60", "index": 1, "energy_kev": 1332.514, "energy_kev_unc": 0.004, "jp": "2+",
+ "half_life_s": 7.35e-13, "half_life_s_unc": 2.1e-14, "source": "ENSDF-LEVELS"}
+```
+
+- `index`: laufende Nummer des Niveaus im Kern (0 = Grundzustand), eindeutig je Kern; `level_gammas.json`
+  verweist darauf.
+- `energy_kev` (+ `_unc`); `energy_shift` (z. B. `X`), wenn die Energie über einem Niveau unbekannter Lage
+  gemessen ist. Solche Niveaus sind nicht mit anderen Energien vergleichbar.
+- `jp`: Spin und Parität in ENSDF-Schreibweise (`2+`, `(5/2-)`, `[3/2+]`), fehlt wenn unbekannt.
+- `stable: true` oder `half_life_s` (+ `_unc`), `half_life_flag` wie in der Quelle (`GT`, `LT`, `AP` …);
+  `half_life_text`, wenn die Quelle nur Text nennt.
+- `decays`: Zerfallsarten des Niveaus `[{"mode": "IT", "percent": 100}]`, wie in ENSDF (Prozent, nicht Bruchteil).
+
+### 4.7c `level_gammas.json`: Übergänge zwischen Niveaus (seit 1.5)
+
+```json
+{"nuclide": "Ni-60", "start_index": 2, "end_index": 1, "start_level_kev": 2158.632, "end_level_kev": 1332.514,
+ "energy_kev": 826.06, "energy_kev_unc": 0.03, "relative_intensity": 100, "relative_intensity_unc": 2.4,
+ "multipolarity": "M1+E2", "mixing_ratio": 0.9, "mixing_ratio_unc": 0.3, "conversion_coeff": 0.000337,
+ "conversion_coeff_unc": 0.000018, "source": "ENSDF-LEVELS"}
+```
+
+- `start_index`, `end_index` verweisen auf `levels.json` desselben Kerns.
+- `relative_intensity`: relativ zum stärksten Übergang **aus demselben Niveau** (= 100), **nicht** pro Zerfall.
+  Intensitäten pro Zerfall stehen nur in `decay_gamma.json`.
+- `multipolarity` in ENSDF-Schreibweise (`E2`, `M1+E2`, `[E1]`, `(M1)`), `mixing_ratio` δ, `conversion_coeff`
+  = gesamter Konversionskoeffizient α.
 
 ### 4.8 `special_lines.json`
 
@@ -655,6 +691,10 @@ db.location, db.data_version, db.schema_version      # welche Datenbank geladen 
 g = db.gammas("Co-60")[0]                      # seit 1.5, nur lokale Datenbanken (4.7a):
 p = db.placement_of(g)                         # Placement(start_level_kev=2505.748, end_level_kev=1332.508, match="energy", …) oder None
 db.placements("Co-60"); db.has_placements()    # alle Zuordnungen eines Nuklids; gibt es überhaupt welche?
+db.levels("Ba-137m")                           # seit 1.5, nur lokal (4.7b): Level(index, energy_kev, jp, half_life_s, state="Ba-137m" …)
+db.level("Ni-60", 1332.5)                      # Niveau nahe einer Energie (±0,5 keV) oder None
+db.level_gammas("Ni-60", start=2)              # Übergänge aus Niveau 2 (4.7c); end= für die hineinführenden
+db.has_levels()
 ```
 
 Weitere Funktionen: `db.nuclides(z=, a=, stable=)`, `db.has_nuclide()`, `db.element()`,
@@ -664,7 +704,11 @@ nicht in `open_ends`) und `db.user.has_own_decays(name)`; seit 1.3 `Nuclide.mola
 `molar_mass_unc`, `specific_activity`, `molar_activity`, `Element.atomic_weight`, `atomic_weight_unc`,
 `atomic_weight_interval`, `molar_mass`, Konstanten `physics.AVOGADRO` und `physics.MOLAR_MASS_CONSTANT_G`; seit 1.4 `db.disabled_sources`,
 `db.sources_changed()` und der Parameter `sources="selected"` (Standard) oder `"all"`; seit 1.5 `db.placement_of(line)`,
-`db.placements(name)`, `db.has_placements()` und die Klasse `Placement` (`placed`, `ambiguous`, `candidates`); Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
+`db.placements(name)`, `db.has_placements()` und die Klasse `Placement` (`placed`, `ambiguous`, `candidates`),
+`db.levels(name)`, `db.level(name, energy_kev, tol_kev=)`, `db.level_gammas(name, start=, end=)`, `db.has_levels()`,
+Klassen `Level` (`state`: Name in nuclides.json, wenn das Niveau Grundzustand oder Isomer ist, erkannt an der
+Anregungsenergie ±max(1 keV, 0,1 %) oder sonst an der Halbwertszeit bis Faktor 1,5; ohne sicheren Treffer `None`; `energy_text`) und
+`LevelGamma`; Module `nucdb.names` (Namen lesen/normalisieren), `nucdb.units`, `nucdb.physics`
 (`compton_edge`, `backscatter`, `single_escape`, `double_escape`, Konstanten).
 Fehlerklassen: `UnknownNuclideError` (Unterklasse von `KeyError`), `NuclideNameError` (`ValueError`),
 `units.UnitError` (`ValueError`), `IncompatibleSchemaError`, `OverlayLockedError` (Overlay gerade
@@ -708,4 +752,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.3 | 2026-12-01 | Molmassen (für Mengenangaben als Masse, z. B. ActivityPartitioner): `mass_u` auch für alle 896 Isomere (aus dem NUBASE-Massenexzess), Standardatomgewichte der Elemente aus CIAAW in der verteilten Datenbank (4.4, neue Felder `atomic_weight_interval_u`, `atomic_weight_notes`), Molmasse und spezifische/molare Aktivität in der API (6, 9), Einheiten für Masse in g, Molmasse, spezifische und molare Aktivität (6a). Format unverändert, voll kompatibel zu 1.2 |
 | 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
-| 1.5 (in Arbeit) | 2026-12-18 | Niveaus der Gammalinien: neue Datei `decay_placement.json` (4.7a) mit Start- und Endniveau, Art der Zuordnung und Kandidaten bei Mehrdeutigkeit; Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, Klasse `Placement`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
+| 1.5 (in Arbeit) | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
