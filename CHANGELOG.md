@@ -5,6 +5,10 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+## 1.6.0 – 2026-12-18
+
+Spezifikation **1.4** (MINOR, voll kompatibel zu 1.3), Datenstand 2026.12.2 (Werte unverändert).
+
 - **Editor mit Menüleiste:** Datei, Bearbeiten, Nachschlagen, Ansicht und Hilfe ersetzen die Knöpfe der Werkzeugleiste
   und unter den Tabellen; nur „Externe Nuklidkarte“ bleibt als Knopf. Dazu Rechtsklick-Menüs in allen Tabellen,
   Tasten F2 (Wert bearbeiten) und Entf (entfernen, mit Rückfrage).

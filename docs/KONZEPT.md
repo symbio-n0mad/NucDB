@@ -346,7 +346,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     `prompt_gamma.json`/`activation_gamma.json` von Hand anzulegen. Braucht Schreibfunktionen in
     `db.user` (Spezifikation 8, MINOR-Erweiterung) und einen Dialog wie `EmissionDialog`.
 11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16; Schritte 1 bis 5
-    erledigt 2026-12-18, offen: Release 1.6.0 und Schritt 6 nach Etappe 10): siehe Abschnitt 15.
+    erledigt 2026-12-18, Release 1.6.0 vorbereitet; offen: Schritt 6 nach Etappe 10): siehe Abschnitt 15.
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
@@ -635,7 +635,7 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 ### Reihenfolge und Abschluss
 - 1, 2, 3, 4, 5, dann Abschnitt 14, dann 6. Je Schritt Tests, Handbuch, `CHANGELOG.md` und ein eigener Commit. Push und Tags nur auf Anweisung.
 - Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
-- Nach Schritt 5 ist ein Release sinnvoll (Paket 1.6.0, Spezifikation 1.4). Danach können die anderen Tools auf die Quellenwahl umstellen.
+- Nach Schritt 5 ist ein Release sinnvoll (Paket 1.6.0, Spezifikation 1.4; vorbereitet 2026-12-18). Danach können die anderen Tools auf die Quellenwahl umstellen.
 
 ## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16)
 

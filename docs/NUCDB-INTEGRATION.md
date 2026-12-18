@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.4** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl ab 1.6.0) · Stand 2026-12-17
+**Zu NucDB-Spezifikation 1.4** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl ab 1.6.0) · Stand 2026-12-18
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -17,8 +17,8 @@ Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
 NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht belegt ist. Format und
 Lese-API bleiben gleich. Zu tun ist:
 
-- **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt `@v1.5.0`
-  einbinden, auch in Programmpaketen, die `nucdb/data` mitliefern.
+- **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt mindestens `@v1.5.0`
+  einbinden (empfohlen `@v1.6.0`), auch in Programmpaketen, die `nucdb/data` mitliefern.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
 - **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).
@@ -42,16 +42,16 @@ ohne weitere Einrichtung.
 
 | Wann | Eintrag in `pyproject.toml` bzw. `requirements.txt` |
 |---|---|
-| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.5.0` |
-| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.5.0-py3-none-any.whl` |
+| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.6.0` |
+| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.6.0-py3-none-any.whl` |
 | beim Entwickeln an NucDB selbst | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
 
-Immer auf ein **Release-Tag** festlegen (`@v1.5.0`), nicht auf `main`. Ein Update auf `v1.x` ist
+Immer auf ein **Release-Tag** festlegen (`@v1.6.0`), nicht auf `main`. Ein Update auf `v1.x` ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
 Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
-Atomgewichten, 1.5.0 enthält keine DDEP-Werte mehr (Abschnitt 0). Was sich ändert, steht in
-`CHANGELOG.md`.
+Atomgewichten, 1.5.0 enthält keine DDEP-Werte mehr (Abschnitt 0), 1.6.0 implementiert Spezifikation 1.4 mit der
+Quellenwahl (Abschnitt 1.6a). Was sich ändert, steht in `CHANGELOG.md`.
 
 ### 1.2 PyInstaller-Builds
 
