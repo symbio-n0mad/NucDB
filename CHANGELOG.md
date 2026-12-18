@@ -3,9 +3,10 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## Unveröffentlicht (wird 1.6.0, Release am Ende von KONZEPT Abschnitt 14)
 
-Spezifikation **1.5** (in Arbeit, MINOR, voll kompatibel zu 1.4).
+Spezifikation **1.5** (in Arbeit; MINOR, voll kompatibel zu 1.3 und 1.4). Datenstand 2026.12.2, Werte der verteilten
+Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Paket.
 
 - **Niveaus der Gammalinien** (nur lokale Datenbanken): `nucdb build … --local` schreibt `decay_placement.json` mit
   Start- und Endniveau aus dem vorhandenen LiveChart-Zwischenspeicher (Quelle `ENSDF-LEVELS`, nicht weitergebbar).
@@ -14,10 +15,6 @@ Spezifikation **1.5** (in Arbeit, MINOR, voll kompatibel zu 1.4).
 - API: `db.placement_of(linie)`, `db.placements(name)`, `db.has_placements()`, Klasse `Placement`.
 - Peak-Suche: Spalten „Übergang“ und „Kaskade“ (mit Summenpeaks), einzeln einschaltbar, anfangs aus, werden gemerkt.
 - `nucdb validate` prüft die neue Datei.
-
-## 1.6.0 – 2026-12-18
-
-Spezifikation **1.4** (MINOR, voll kompatibel zu 1.3), Datenstand 2026.12.2 (Werte unverändert).
 
 - **Editor mit Menüleiste:** Datei, Bearbeiten, Nachschlagen, Ansicht und Hilfe ersetzen die Knöpfe der Werkzeugleiste
   und unter den Tabellen; nur „Externe Nuklidkarte“ bleibt als Knopf. Dazu Rechtsklick-Menüs in allen Tabellen,

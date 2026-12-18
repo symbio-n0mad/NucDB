@@ -12,7 +12,7 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 - **Ergänzungsdatenbank** für eigene Einträge, gemeinsam für alle Tools.
 - Prompt-Gammas getrennt von den Zerfallslinien.
 
-Status: Paket 1.6.0, Spezifikation 1.4; Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release), von Etappe 9 Menüs, Quellenwahl, Nachschlagen und Zerfallsreihen; die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
+Status: Release 1.5.0, auf `main` Paket 1.6.0 in Arbeit (Spezifikation 1.5); Etappen 1–6 erledigt, von Etappe 7 die NucDB-Seite (Doku, Release), von Etappe 9 Menüs, Quellenwahl, Nachschlagen und Zerfallsreihen; die Umstellung der Tools folgt, siehe [`docs/KONZEPT.md`](docs/KONZEPT.md)). Die mitgelieferte
 Datenbank enthält alle 4454 Nuklide aus NUBASE2020 mit Massen (AME2020), Halbwertszeiten,
 Zerfallsarten sowie Gamma-, Röntgen-, Alpha-, Beta- und Elektronenstrahlung (ENSDF über die IAEA
 LiveChart-API), thermische Einfangquerschnitte (ENDF/B-VIII.1) und die
