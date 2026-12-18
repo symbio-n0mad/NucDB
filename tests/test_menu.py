@@ -176,7 +176,11 @@ def test_help(win, monkeypatch):
     opened = []
     monkeypatch.setattr("nucdb.gui.main_window.QDesktopServices.openUrl", lambda url: opened.append(url) or True)
     win.act.docs.trigger()
-    assert opened[0].isLocalFile() and opened[0].toLocalFile().endswith("docs/html/index.html")
-    monkeypatch.setattr(help_, "local_docs", lambda: None)              # als Wheel installiert: Online-Fassung
+    assert opened[0].isLocalFile() and opened[0].toLocalFile().endswith("nucdb/docs/index.html")
+    win.act.physics_docs.trigger()
+    assert opened[1].toLocalFile().endswith("nucdb/docs/physik.html")
+    monkeypatch.setattr(help_, "local_docs", lambda page="index.html": None)   # ohne gebaute Doku: Online-Fassung
     win.act.docs.trigger()
-    assert opened[1].toString() == f"https://github.com/symbio-n0mad/NucDB/blob/v{__version__}/docs/HANDBUCH.md"
+    assert opened[2].toString() == f"https://github.com/symbio-n0mad/NucDB/blob/v{__version__}/docs/HANDBUCH.md"
+    win.act.physics_docs.trigger()
+    assert opened[3].toString().endswith("/docs/PHYSIK.md")

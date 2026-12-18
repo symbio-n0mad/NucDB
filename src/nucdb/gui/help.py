@@ -143,18 +143,23 @@ def quick_guide() -> str:
     return QUICK_GUIDE_EN if language() == "en" else QUICK_GUIDE
 
 
-def local_docs() -> Path | None:
-    """HTML-Doku neben dem Programm: im Programmpaket oder im Quellordner, sonst ``None``."""
-    roots = [Path(sys._MEIPASS)] if hasattr(sys, "_MEIPASS") else []
-    repo = Path(__file__).resolve().parents[3]
-    if (repo / "pyproject.toml").is_file():
-        roots.append(repo)
-    return next((p for r in roots if (p := r / "docs" / "html" / "index.html").is_file()), None)
+#: Seiten der HTML-Doku (tools/build_docs.py) → Markdown-Quelle für die Online-Fassung
+DOC_PAGES = {"index.html": "docs/HANDBUCH.md", "handbuch.html": "docs/HANDBUCH.md", "physik.html": "docs/PHYSIK.md",
+             "spezifikation.html": "docs/NUCDB-SPEC.md", "integration.html": "docs/NUCDB-INTEGRATION.md",
+             "api.html": "docs/NUCDB-SPEC.md"}
 
 
-def online_docs() -> str:
-    """Handbuch im Repository, passend zur installierten Version."""
-    return f"{PROJECT_URL}/blob/v{__version__}/docs/HANDBUCH.md"
+def local_docs(page: str = "index.html") -> Path | None:
+    """HTML-Doku im Paket (``nucdb/docs/``, auch im Programmpaket), sonst ``None``."""
+    roots = [Path(__file__).resolve().parents[1] / "docs"]
+    if hasattr(sys, "_MEIPASS"):
+        roots.append(Path(sys._MEIPASS) / "nucdb" / "docs")
+    return next((p for r in roots if (p := r / page).is_file()), None)
+
+
+def online_docs(page: str = "index.html") -> str:
+    """Markdown-Fassung im Repository, passend zur installierten Version."""
+    return f"{PROJECT_URL}/blob/v{__version__}/{DOC_PAGES.get(page, 'docs/HANDBUCH.md')}"
 
 
 def about_html(db: NucDB) -> str:

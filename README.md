@@ -5,7 +5,8 @@ Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, Activit
 - **Daten** als lesbarer Ordner mit JSON-Dateien, jede Angabe mit Quelle
   (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.4; Einbindung in die Tools:
   [`docs/NUCDB-INTEGRATION.md`](docs/NUCDB-INTEGRATION.md); Bedienung: [`docs/HANDBUCH.md`](docs/HANDBUCH.md);
-  HTML-Fassung in `docs/html/`; Änderungen: [`CHANGELOG.md`](CHANGELOG.md)).
+  Formeln und Rechenwege: [`docs/PHYSIK.md`](docs/PHYSIK.md); HTML-Fassung mit Suche und API-Referenz im Paket unter
+  `src/nucdb/docs/`, im Editor *Hilfe → Dokumentation*; Änderungen: [`CHANGELOG.md`](CHANGELOG.md)).
 - **Lese-API** `nucdb` ohne Abhängigkeiten außer der Python-Standardbibliothek (Python ≥ 3.11).
 - **Einheiten** zentral in `nucdb.units`: Halbwertszeiten und Zerfallskonstanten in jeder gängigen
   Einheit eingeben und anzeigen; Molmassen und spezifische Aktivität je Nuklid.

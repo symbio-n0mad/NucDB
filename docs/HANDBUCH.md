@@ -89,7 +89,7 @@ Start mit `nucdb editor` (oder `nucdb-editor`, im Repository `./start.sh`). F1 �
 | Bearbeiten | neues Nuklid (Strg+N), Werte, Zerfallswege und Linien hinzufügen, Wert bearbeiten (F2), Eintrag entfernen (Entf), eigene Einträge; mit Kurationsordner außerdem neue Quelle, Übernehmen und Ziel |
 | Nachschlagen | externe Nuklidkarte (Strg+K), gewähltes Nuklid darin zeigen, Datenbanken im Netz (Strg+L), Ziele verwalten, eigene Data Sheets (PDF) |
 | Ansicht | Nuklidkarte folgt der Auswahl, Werte aller Quellen zeigen, Zerfallsreihen, gewähltes Nuklid in der Zerfallsreihe zeigen, seine Linien in der Peak-Suche, Niveauschema, gewähltes Nuklid im Niveauschema zeigen, Quellen wählen, Sprache / Language |
-| Hilfe | Kurzanleitung (F1), Dokumentation, Über NucDB |
+| Hilfe | Kurzanleitung (F1), Dokumentation (diese Seiten mit Suche), Physik und Rechenwege, API-Referenz, Über NucDB |
 
 **Sprache:** *Ansicht → Sprache / Language* schaltet zwischen Deutsch und Englisch um; der Editor bietet dann einen
 Neustart an. Beim ersten Start gilt die Sprache des Systems (Deutsch auf deutschem System, sonst Englisch). Auf Englisch
@@ -562,6 +562,12 @@ nucdb import levels db-local --src db-source/levels         # Niveaus in die lok
 nucdb validate src/nucdb/data --distributable               # vor jeder Veröffentlichung
 nucdb manifest src/nucdb/data                               # nach Datenänderungen
 ```
+
+**Dokumentation pflegen.** Quelle sind die Markdown-Dateien in `docs/` (Handbuch, `PHYSIK.md`, Spezifikation,
+Einbindung); die API-Referenz entsteht aus den Docstrings. `python tools/build_docs.py` (Extra `docs`: markdown,
+matplotlib) schreibt die HTML-Fassung nach `src/nucdb/docs/`, die mit dem Paket ausgeliefert wird. Formeln stehen als
+`$…$` bzw. `$$…$$` im Markdown (TeX-Teilmenge von matplotlib mathtext, z. B. `\frac`, `\sqrt`, `\sum`, `\left(`)
+und werden beim Bauen zu Bildern. `tests/test_docs.py` schlägt fehl, wenn eine Markdown-Datei neuer ist als ihre HTML.
 
 **Englische Oberfläche pflegen.** Die Oberfläche wird auf Deutsch geschrieben; die englischen Texte stehen im Katalog
 `src/nucdb/gui/i18n_en.json` (`text`: feste Texte, `pattern`: f-Strings mit `{}` je Feld, `"="`: bleibt gleich).

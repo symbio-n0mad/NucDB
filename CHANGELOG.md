@@ -11,6 +11,10 @@ Datenbank unverändert. Spezifikation 1.4 (Quellenwahl) kommt mit demselben Pake
 - **Englische Oberfläche**: *Ansicht → Sprache / Language* (Deutsch/Englisch, gilt nach Neustart, erster Start nach
   Systemsprache). Alle Menüs, Tabs, Dialoge, Meldungen, Tooltips, Plot-Vorlagen und die Kurzanleitung; Zahlen auf
   Englisch mit Dezimalpunkt. Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py` (Handbuch Abschnitt 7).
+- **Ausführliche HTML-Dokumentation** im Paket (`nucdb/docs/`, auch im Programmpaket): Startseite, Handbuch, neues
+  Kapitel **Physik und Rechenwege** (`docs/PHYSIK.md`, Formeln offline als SVG), Spezifikation, Einbindung,
+  **API-Referenz** aus den Docstrings und eine Volltextsuche. Editor: *Hilfe → Dokumentation*, *Physik und Rechenwege*,
+  *API-Referenz*. `tools/build_docs.py` baut alles; `docs/html/` entfällt.
 
 - **Niveaus der Gammalinien** (nur lokale Datenbanken): `nucdb build … --local` schreibt `decay_placement.json` mit
   Start- und Endniveau aus dem vorhandenen LiveChart-Zwischenspeicher (Quelle `ENSDF-LEVELS`, nicht weitergebbar).

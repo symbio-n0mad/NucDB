@@ -52,8 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     for f in ("LICENSE", "DATA-LICENSE.md", "README.md"):
         if (ROOT / f).is_file():
             args += ["--add-data", f"{ROOT / f}{sep}."]
-    if (ROOT / "docs" / "html").is_dir():
-        args += ["--add-data", f"{ROOT / 'docs' / 'html'}{sep}docs/html"]
+    if (ROOT / "src" / "nucdb" / "docs" / "index.html").is_file():
+        args += ["--add-data", f"{ROOT / 'src' / 'nucdb' / 'docs'}{sep}nucdb/docs"]
     if a.no_chart:
         args += ["--exclude-module", "pymupdf", "--exclude-module", "fitz", "--exclude-module", "pyvips"]
     else:

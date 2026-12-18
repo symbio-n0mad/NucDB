@@ -399,7 +399,7 @@ Gilt für Editor, Plots und Nuklidkarte. Die Lese-API bleibt reine Standardbibli
 | Sprache (9) | ✅ Deutsch/Englisch (*Ansicht → Sprache / Language*, Neustart), erster Start nach Systemsprache; Katalog `gui/i18n_en.json`, Pflege mit `tools/i18n.py`, Test auf Vollständigkeit (2026-12-18) | CLI-Meldungen (8) |
 | Dunkelmodus (9) | ❌ | Hell/Dunkel/System inkl. Plot-Tab (matplotlib) und Nuklidkarten-Viewer; Hervorhebungen (z. B. Fehlerrot `#b00020`) aus einer Palette |
 | Hilfe (10) | ✅ Menü „Hilfe“: Kurzanleitung (F1) deutsch/englisch, Dokumentation, Über (`gui/help.py`) | – |
-| HTML-Doku (11) | 🟡 Handbuch, Spezifikation, Integration als HTML (`tools/build_docs.py`), keine Formeln | auf Sphinx + MyST umstellen (einheitlich mit den Tools, `autodoc` für die Lese-API) oder `build_docs.py` um MathJax erweitern; neues Kapitel „Physik und Rechenwege“ |
+| HTML-Doku (11) | ✅ Handbuch, Physik und Rechenwege (Formeln offline als SVG), Spezifikation, Integration, API-Referenz aus Docstrings, Suche; im Paket (`src/nucdb/docs/`, `tools/build_docs.py`), Hilfe-Menü öffnet sie (2026-12-18) | – |
 | Programmpaket (12) | 🟡 `tools/make_exe.py` (PyInstaller, Ordner + ZIP, Editor mit Plots, Nuklidkarte und Grunddatenbank, ohne CLI; `--selftest`); unter Linux geprüft | unter Windows prüfen; Entscheidung 2026-12-11: **keine Programmdateien veröffentlichen**, nur Quellcode, kein Workflow |
 
 Formel-Kapitel (Kandidaten), jeweils mit Umsetzung im Code und Beispiel: Einheiten und

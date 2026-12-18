@@ -143,9 +143,10 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         help.TextDialog("Über NucDB", help.about_html(self.db), self).exec()
 
-    def open_docs(self) -> None:
-        local = help.local_docs()
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(local)) if local else QUrl(help.online_docs()))
+    def open_docs(self, page: str = "index.html") -> None:
+        """HTML-Doku im Browser öffnen (mitgeliefert, sonst die Markdown-Fassung auf GitHub)."""
+        local = help.local_docs(page)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(local)) if local else QUrl(help.online_docs(page)))
 
     def _add_table(self, kind: str, view) -> None:
         """Tabelle für Menü und Rechtsklick anmelden."""

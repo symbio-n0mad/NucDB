@@ -1,22 +1,29 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="nucdb-source" content="3fc84dcee86df60f5bfc653d9f56d25649af184af276a2dd6449f02292bd6dc7">
 <title>NucDB – Einbindung in die Tools</title><style>
-:root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; }
+:root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg:#16181c; --fg:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --code:#23262b; --accent:#8ab4f8; }
+  :root { --bg:#16181c; --fg:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --code:#23262b; --accent:#8ab4f8; --hit:#4a4224; }
+  img.math { filter: invert(1) hue-rotate(180deg); }
 }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--fg);
        font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-.wrap { display:flex; gap:2rem; max-width:1200px; margin:0 auto; padding:1.5rem 1rem 4rem; }
-nav { flex:0 0 260px; position:sticky; top:1rem; align-self:flex-start; max-height:calc(100vh - 2rem);
+.wrap { display:flex; gap:2rem; max-width:1240px; margin:0 auto; padding:1.5rem 1rem 4rem; }
+nav { flex:0 0 270px; position:sticky; top:1rem; align-self:flex-start; max-height:calc(100vh - 2rem);
       overflow:auto; font-size:.9rem; }
 nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--accent); }
 nav ul { list-style:none; padding-left:.8rem; margin:.2rem 0; } nav > ul { padding-left:0; }
-nav .pages a { font-weight:600; color:var(--fg); }
+nav .pages a { font-weight:600; color:var(--fg); } nav .pages a.here { color:var(--accent); }
+#q { width:100%; padding:.45rem .6rem; border:1px solid var(--line); border-radius:6px; background:var(--bg);
+     color:var(--fg); font:inherit; margin-bottom:.6rem; }
+#hits { margin:0 0 .8rem; } #hits a { display:block; padding:.3rem .2rem; border-bottom:1px solid var(--line); color:var(--fg); }
+#hits small { display:block; color:var(--muted); } #hits mark { background:var(--hit); color:inherit; }
 main { flex:1; min-width:0; }
 h1 { font-size:1.9rem; margin-top:0; } h2 { border-bottom:1px solid var(--line); padding-bottom:.3rem; margin-top:2.2rem; }
+h3 code, h2 code { font-size:.95em; }
 a { color:var(--accent); }
 code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.9em; }
 pre { background:var(--code); padding:.9rem 1rem; border-radius:8px; overflow:auto; }
@@ -25,10 +32,16 @@ table { border-collapse:collapse; display:block; overflow-x:auto; margin:1rem 0;
 th, td { border:1px solid var(--line); padding:.4rem .6rem; text-align:left; vertical-align:top; }
 th { background:var(--code); }
 blockquote { margin:1rem 0; padding:.6rem 1rem; border-left:4px solid var(--accent); background:var(--code); border-radius:0 6px 6px 0; }
+.math-display { margin:1rem 0; overflow-x:auto; text-align:center; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem; margin:1.5rem 0; }
+.card { border:1px solid var(--line); border-radius:10px; padding:1rem; } .card h3 { margin:.1rem 0 .4rem; }
+.card p { margin:0; color:var(--muted); }
+.sig { font-family: ui-monospace, monospace; font-size:.9em; color:var(--muted); }
 footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 @media (max-width: 860px) { .wrap { display:block; } nav { position:static; max-height:none; margin-bottom:1.5rem; } }
 </style></head>
-<body><div class="wrap"><nav><ul class="pages"><li><a href="handbuch.html">Handbuch</a></li><li><a href="spezifikation.html">Spezifikation</a></li><li><a href="integration.html">Einbindung in die Tools</a></li></ul><hr><div class="toc">
+<body><div class="wrap"><nav><input id="q" type="search" placeholder="Suchen …" aria-label="Suchen">
+<div id="hits"></div><ul class="pages"><li><a href="index.html">Übersicht</a></li><li><a href="handbuch.html">Handbuch</a></li><li><a href="physik.html">Physik und Rechenwege</a></li><li><a href="spezifikation.html">Spezifikation</a></li><li><a href="integration.html" class=here>Einbindung in die Tools</a></li><li><a href="api.html">API-Referenz</a></li></ul><hr><div class="toc">
 <ul>
 <li><a href="#0-umstieg-auf-die-datenbank-ohne-ddep-ab-datenstand-2026122">0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)</a></li>
 <li><a href="#1-fur-alle-tools">1. Für alle Tools</a><ul>
@@ -465,5 +478,5 @@ NucOffice <em>kann</em> zusätzlich zentral aktualisieren:</p>
       und die Quellennennung (1.4).</li>
 <li>[ ] Prompt-Gammas nur im ausdrücklichen Prompt-Modus, leere Liste wird verständlich behandelt.</li>
 <li>[ ] Lizenz auf GPL-3.0-or-later umgestellt (1.8).</li>
-</ul><footer>Erzeugt aus <code>docs/NUCDB-INTEGRATION.md</code> mit <code>tools/build_docs.py</code>.</footer></main>
-</div></body></html>
+</ul><footer>NucDB 1.6.0 · erzeugt aus <code>docs/NUCDB-INTEGRATION.md</code> mit <code>tools/build_docs.py</code></footer></main>
+</div><script src="search-index.js"></script><script src="search.js"></script></body></html>

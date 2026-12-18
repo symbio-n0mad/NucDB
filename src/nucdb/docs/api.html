@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="nucdb-source" content="d4b803f494c2c40be17ae4f4563fd44fb602bb8fb2282f3ad0451f1fe2df1d5b">
+<title>NucDB – API-Referenz</title><style>
+:root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#16181c; --fg:#e8eaed; --muted:#9aa0a6; --line:#3c4043; --code:#23262b; --accent:#8ab4f8; --hit:#4a4224; }
+  img.math { filter: invert(1) hue-rotate(180deg); }
+}
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg);
+       font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { display:flex; gap:2rem; max-width:1240px; margin:0 auto; padding:1.5rem 1rem 4rem; }
+nav { flex:0 0 270px; position:sticky; top:1rem; align-self:flex-start; max-height:calc(100vh - 2rem);
+      overflow:auto; font-size:.9rem; }
+nav a { color:var(--muted); text-decoration:none; } nav a:hover { color:var(--accent); }
+nav ul { list-style:none; padding-left:.8rem; margin:.2rem 0; } nav > ul { padding-left:0; }
+nav .pages a { font-weight:600; color:var(--fg); } nav .pages a.here { color:var(--accent); }
+#q { width:100%; padding:.45rem .6rem; border:1px solid var(--line); border-radius:6px; background:var(--bg);
+     color:var(--fg); font:inherit; margin-bottom:.6rem; }
+#hits { margin:0 0 .8rem; } #hits a { display:block; padding:.3rem .2rem; border-bottom:1px solid var(--line); color:var(--fg); }
+#hits small { display:block; color:var(--muted); } #hits mark { background:var(--hit); color:inherit; }
+main { flex:1; min-width:0; }
+h1 { font-size:1.9rem; margin-top:0; } h2 { border-bottom:1px solid var(--line); padding-bottom:.3rem; margin-top:2.2rem; }
+h3 code, h2 code { font-size:.95em; }
+a { color:var(--accent); }
+code { background:var(--code); padding:.1em .35em; border-radius:4px; font-size:.9em; }
+pre { background:var(--code); padding:.9rem 1rem; border-radius:8px; overflow:auto; }
+pre code { background:none; padding:0; }
+table { border-collapse:collapse; display:block; overflow-x:auto; margin:1rem 0; }
+th, td { border:1px solid var(--line); padding:.4rem .6rem; text-align:left; vertical-align:top; }
+th { background:var(--code); }
+blockquote { margin:1rem 0; padding:.6rem 1rem; border-left:4px solid var(--accent); background:var(--code); border-radius:0 6px 6px 0; }
+.math-display { margin:1rem 0; overflow-x:auto; text-align:center; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:1rem; margin:1.5rem 0; }
+.card { border:1px solid var(--line); border-radius:10px; padding:1rem; } .card h3 { margin:.1rem 0 .4rem; }
+.card p { margin:0; color:var(--muted); }
+.sig { font-family: ui-monospace, monospace; font-size:.9em; color:var(--muted); }
+footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
+@media (max-width: 860px) { .wrap { display:block; } nav { position:static; max-height:none; margin-bottom:1.5rem; } }
+</style></head>
+<body><div class="wrap"><nav><input id="q" type="search" placeholder="Suchen …" aria-label="Suchen">
+<div id="hits"></div><ul class="pages"><li><a href="index.html">Übersicht</a></li><li><a href="handbuch.html">Handbuch</a></li><li><a href="physik.html">Physik und Rechenwege</a></li><li><a href="spezifikation.html">Spezifikation</a></li><li><a href="integration.html">Einbindung in die Tools</a></li><li><a href="api.html" class=here>API-Referenz</a></li></ul><hr><div class="toc">
+<ul>
+<li><a href="#api-referenz">API-Referenz</a><ul>
+<li><a href="#klasse-nucdb">Klasse NucDB</a></li>
+<li><a href="#funktion-open_database">Funktion open_database</a></li>
+<li><a href="#fehler-incompatibleschemaerror">Fehler IncompatibleSchemaError</a></li>
+<li><a href="#fehler-unknownnuclideerror">Fehler UnknownNuclideError</a></li>
+<li><a href="#fehler-overlaylockederror">Fehler OverlayLockedError</a></li>
+<li><a href="#klasse-nuclide">Klasse Nuclide</a></li>
+<li><a href="#klasse-value">Klasse Value</a></li>
+<li><a href="#klasse-source">Klasse Source</a></li>
+<li><a href="#klasse-element">Klasse Element</a></li>
+<li><a href="#klasse-decaymode">Klasse DecayMode</a></li>
+<li><a href="#klasse-emission">Klasse Emission</a></li>
+<li><a href="#klasse-specialline">Klasse SpecialLine</a></li>
+<li><a href="#klasse-promptgamma">Klasse PromptGamma</a></li>
+<li><a href="#klasse-linematch">Klasse LineMatch</a></li>
+<li><a href="#klasse-chain">Klasse Chain</a></li>
+<li><a href="#klasse-activationgamma">Klasse ActivationGamma</a></li>
+<li><a href="#klasse-placement">Klasse Placement</a></li>
+<li><a href="#klasse-level">Klasse Level</a></li>
+<li><a href="#klasse-levelgamma">Klasse LevelGamma</a></li>
+<li><a href="#klasse-nuclideid">Klasse NuclideId</a></li>
+<li><a href="#fehler-nuclidenameerror">Fehler NuclideNameError</a></li>
+<li><a href="#konstante-schema_version">Konstante SCHEMA_VERSION</a></li>
+<li><a href="#konstante-practically_stable_s">Konstante PRACTICALLY_STABLE_S</a></li>
+<li><a href="#modul-nucdbnames">Modul nucdb.names</a></li>
+<li><a href="#modul-nucdbunits">Modul nucdb.units</a></li>
+<li><a href="#modul-nucdbphysics">Modul nucdb.physics</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<main><h1 id="api-referenz">API-Referenz</h1>
+<p>Lese-API des Pakets <code>nucdb</code> 1.6.0 (Spezifikation 1.5.0), erzeugt aus den Docstrings. Einstieg: <code>from nucdb import NucDB; db = NucDB()</code>; Überblick in der Spezifikation, Abschnitt 9. Gebraucht wird nur die Standardbibliothek.</p>
+<h2 id="klasse-nucdb">Klasse <code>NucDB</code></h2>
+<p class="sig">NucDB(path: str | os.PathLike | None = None, *, overlay: bool | str | os.PathLike = True, sources: str = selected)</p>
+
+<p>Zugriff auf eine NucDB-Datenbank samt Ergänzungsdatenbank (Overlay).</p>
+<ul>
+<li><code>path</code>: Datenbankordner. <code>None</code> = automatisch suchen (Spezifikation 2).</li>
+<li><code>overlay</code>: <code>True</code> = gemeinsame Ergänzungsdatenbank im Benutzerordner verwenden, <code>False</code> = keine, oder ein eigener Pfad.</li>
+<li><code>sources</code>: <code>"selected"</code> = vom Benutzer abgeschaltete Quellen weglassen (Spezifikation 8a), <code>"all"</code> = alle Quellen, unabhängig von der Einstellung (Pflege, Prüfung).</li>
+</ul>
+<h3 id="nucdbreload"><code>NucDB.reload</code></h3>
+<p class="sig">reload(self) -&gt; None</p>
+
+<p>Alle zwischengespeicherten Daten verwerfen (z. B. nach Änderungen am Overlay oder an der Quellenwahl).</p>
+<h3 id="nucdbdisabled_sources"><code>NucDB.disabled_sources</code></h3>
+<p><em>Eigenschaft</em></p>
+<p>Vom Benutzer abgeschaltete Quellen dieser Datenbank (leer: alle an). Im Bericht nennen.</p>
+<h3 id="nucdbsources_changed"><code>NucDB.sources_changed</code></h3>
+<p class="sig">sources_changed(self) -&gt; bool</p>
+
+<p><code>True</code>, wenn die Quellenwahl seit dem Laden geändert wurde (z. B. im Editor).</p>
+<h3 id="nucdboverlay_changed"><code>NucDB.overlay_changed</code></h3>
+<p class="sig">overlay_changed(self) -&gt; bool</p>
+
+<p><code>True</code>, wenn ein anderes Programm die Ergänzungsdatenbank seit dem Laden geändert hat.</p>
+<h3 id="nucdbreload_if_changed"><code>NucDB.reload_if_changed</code></h3>
+<p class="sig">reload_if_changed(self) -&gt; bool</p>
+
+<p>Neu laden, falls Ergänzungsdatenbank oder Quellenwahl von außen geändert wurden. Liefert, ob neu geladen wurde.</p>
+<p>Gedacht für langlebige Programme (GUIs): z. B. beim Fokuswechsel aufrufen, damit ein in
+ActivityPartitioner angelegtes Nuklid auch in plotSPE erscheint.</p>
+<h3 id="nucdbsources"><code>NucDB.sources</code></h3>
+<p class="sig">sources(self) -&gt; dict[str, Source]</p>
+
+<h3 id="nucdbsource"><code>NucDB.source</code></h3>
+<p class="sig">source(self, key: str) -&gt; Source</p>
+
+<h3 id="nucdbquantities"><code>NucDB.quantities</code></h3>
+<p class="sig">quantities(self) -&gt; dict[str, dict]</p>
+
+<p>Registry der skalaren Größen: Name → Datensatz (unit, dtype, description).</p>
+<h3 id="nucdbelements"><code>NucDB.elements</code></h3>
+<p class="sig">elements(self) -&gt; dict[int, Element]</p>
+
+<h3 id="nucdbelement"><code>NucDB.element</code></h3>
+<p class="sig">element(self, key: int | str) -&gt; Element</p>
+
+<h3 id="nucdbnuclide"><code>NucDB.nuclide</code></h3>
+<p class="sig">nuclide(self, name: str) -&gt; Nuclide</p>
+
+<p>Nuklid nach Namen (beliebige gängige Schreibweise, z. B. <code>"60Co"</code>).</p>
+<h3 id="nucdbhas_nuclide"><code>NucDB.has_nuclide</code></h3>
+<p class="sig">has_nuclide(self, name: str) -&gt; bool</p>
+
+<h3 id="nucdbnuclides"><code>NucDB.nuclides</code></h3>
+<p class="sig">nuclides(self, *, z: int | None = None, a: int | None = None, stable: bool | None = None, user: bool | None = None) -&gt; list[Nuclide]</p>
+
+<p>Alle Nuklide (sortiert nach Z, A, Isomer), optional gefiltert.</p>
+<h3 id="nucdbdecay_modes"><code>NucDB.decay_modes</code></h3>
+<p class="sig">decay_modes(self, name: str, *, all_sources: bool = False) -&gt; list[DecayMode]</p>
+
+<p>Zerfallsarten eines Nuklids (aus seiner bevorzugten Quelle).</p>
+<p>Hat das Nuklid eigene Zerfallswege im Overlay (<code>DecayMode.user</code>), ersetzen sie <strong>alle</strong>
+zentralen Zweige dieses Nuklids (Spezifikation 8.3). <code>all_sources=True</code> liefert alles.</p>
+<p>Jede Zerfallsart trägt <code>effective_branching</code>: den Anteil, der wirklich zu ihrer Tochter
+führt (Hauptzweig minus Teilzweige mit anderer Tochter, Spezifikation 4.6).</p>
+<h3 id="nucdbisomer_feedings"><code>NucDB.isomer_feedings</code></h3>
+<p class="sig">isomer_feedings(self, name: str) -&gt; list[dict]</p>
+
+<p>Bevölkerung von Tochter-Isomeren je Mutter (Datei <code>isomer_feeding.json</code>).</p>
+<h3 id="nucdbchain"><code>NucDB.chain</code></h3>
+<p class="sig">chain(self, name: str, *, min_branching: float | None = None, include_unknown: bool = True, stable_above_s: float | None = None, max_nuclides: int = 1000) -&gt; Chain</p>
+
+<p>Zerfallskette ab <code>name</code> bis zu den stabilen Endprodukten.</p>
+<p><code>Chain.nuclides</code> ist so sortiert, dass jede Mutter vor ihren Töchtern steht.
+Töchter, die nicht in der Datenbank stehen, landen in <code>Chain.unknown</code> (Datenfehler, sie
+gelten nicht als stabil). Instabile Nuklide ohne Zerfallsdaten landen in <code>Chain.open_ends</code>.</p>
+<ul>
+<li><code>min_branching</code>: Zweige mit kleinerem effektivem Anteil weglassen, z. B. <code>1e-4</code> für eine übersichtliche Kette ohne extrem seltene Zweige (Clusterzerfälle, 2β …).</li>
+<li><code>include_unknown</code>: Zweige mit unbekanntem Anteil (<code>?</code>) mitnehmen.</li>
+<li><code>stable_above_s</code>: Nuklide mit T½ ≥ diesem Wert (in s) als Endprodukt behandeln („praktisch stabil“, z. B. Bi-209 mit 2·10¹⁹ a). Empfohlen: <code>nucdb.PRACTICALLY_STABLE_S</code> (10¹⁵ a), damit alle Tools gleich rechnen. Sie stehen in <code>Chain.practically_stable</code>. <code>None</code> (Standard) = nur echte stabile Nuklide beenden die Kette.</li>
+</ul>
+<h3 id="nucdbemissions"><code>NucDB.emissions</code></h3>
+<p class="sig">emissions(self, kind: str, name: str, *, min_intensity: float | None = None, all_sources: bool = False, **filters: Any) -&gt; list[Emission]</p>
+
+<p>Strahlung eines Nuklids. <code>kind</code>: gamma, alpha, beta, electron.</p>
+<p>Weitere Schlüsselwörter filtern nach Feldern, z. B. <code>radiation="G"</code> oder <code>type="B-"</code>.</p>
+<h3 id="nucdbgammas"><code>NucDB.gammas</code></h3>
+<p class="sig">gammas(self, name: str, *, min_intensity: float | None = None, all_sources: bool = False, radiation: str | None = None) -&gt; list[Emission]</p>
+
+<p>Gamma-/Röntgenlinien eines Nuklids. <code>radiation</code>: G, XK, XL, ANN (oder <code>None</code> = alle).</p>
+<h3 id="nucdbalphas"><code>NucDB.alphas</code></h3>
+<p class="sig">alphas(self, name: str, *, min_intensity: float | None = None, all_sources: bool = False) -&gt; list[Emission]</p>
+
+<h3 id="nucdbbetas"><code>NucDB.betas</code></h3>
+<p class="sig">betas(self, name: str, *, type: str | None = None, min_intensity: float | None = None, all_sources: bool = False) -&gt; list[Emission]</p>
+
+<p>Beta-Zweige (<code>energy_kev</code> = Endpunktenergie, <code>mean_energy_kev</code> im Feld).</p>
+<h3 id="nucdbelectrons"><code>NucDB.electrons</code></h3>
+<p class="sig">electrons(self, name: str, *, type: str | None = None, min_intensity: float | None = None, all_sources: bool = False) -&gt; list[Emission]</p>
+
+<h3 id="nucdbhas_placements"><code>NucDB.has_placements</code></h3>
+<p class="sig">has_placements(self) -&gt; bool</p>
+
+<p>Gibt es Niveauzuordnungen (<code>decay_placement.json</code>, nur in lokalen Datenbanken)?</p>
+<h3 id="nucdbplacements"><code>NucDB.placements</code></h3>
+<p class="sig">placements(self, name: str) -&gt; list[Placement]</p>
+
+<p>Niveauzuordnungen aller Gammalinien eines Nuklids (alle Quellen der Linien).</p>
+<h3 id="nucdbplacement_of"><code>NucDB.placement_of</code></h3>
+<p class="sig">placement_of(self, line: Emission) -&gt; Placement | None</p>
+
+<p>Start- und Endniveau einer Gammalinie aus <code>gammas()</code>; <code>None</code>, wenn nicht zugeordnet.</p>
+<h3 id="nucdbhas_levels"><code>NucDB.has_levels</code></h3>
+<p class="sig">has_levels(self) -&gt; bool</p>
+
+<p>Gibt es Kernniveaus (<code>levels.json</code>, nur in lokalen Datenbanken)? Lädt die Datei nicht ohne Not.</p>
+<h3 id="nucdblevels"><code>NucDB.levels</code></h3>
+<p class="sig">levels(self, name: str) -&gt; list[Level]</p>
+
+<p>Niveaus des Kerns eines Nuklids, nach Energie (<code>"Ba-137m"</code> und <code>"Ba-137"</code> liefern dieselben).</p>
+<h3 id="nucdblevel"><code>NucDB.level</code></h3>
+<p class="sig">level(self, name: str, energy_kev: float, tol_kev: float = 0.5) -&gt; Level | None</p>
+
+<p>Niveau nahe einer Energie (ohne Niveaus mit unbekanntem Bezug), sonst <code>None</code>.</p>
+<h3 id="nucdblevel_gammas"><code>NucDB.level_gammas</code></h3>
+<p class="sig">level_gammas(self, name: str, *, start: int | None = None, end: int | None = None) -&gt; list[LevelGamma]</p>
+
+<p>Gammaübergänge im Kern eines Nuklids; <code>start</code>/<code>end</code>: nur von bzw. zu einem Niveau (<code>Level.index</code>).</p>
+<h3 id="nucdbspecial_lines"><code>NucDB.special_lines</code></h3>
+<p class="sig">special_lines(self, kind: str | None = None) -&gt; list[SpecialLine]</p>
+
+<h3 id="nucdbfind_gammas"><code>NucDB.find_gammas</code></h3>
+<p class="sig">find_gammas(self, energy_kev: float, tol_kev: float = 1.0, *, min_intensity: float | None = None, min_half_life_s: float | None = None, nuclides: Iterable[str] | None = None, include_special: bool = True, include_escapes: bool = True, include_annihilation: bool = False, sort: str = score) -&gt; list[LineMatch]</p>
+
+<p>Peak-Identifikation in <strong>Zerfalls</strong>spektren: Kandidaten bei <code>energy_kev ± tol_kev</code>.</p>
+<p>Durchsucht Gamma-/Röntgenlinien (bevorzugte Quelle je Nuklid), feste Sonderlinien
+(511 keV, 1022 keV, Pb-Röntgen …) und – wenn <code>include_escapes</code> – Single-/Double-Escape-Peaks.
+Prompt-Gammas werden <strong>nie</strong> einbezogen.</p>
+<ul>
+<li><code>min_intensity</code>: Linien mit kleinerer (bekannter) Intensität weglassen.</li>
+<li><code>min_half_life_s</code>: Nuklide mit kürzerer Halbwertszeit weglassen, z. B. <code>3600</code> für Proben, die erst nach einer Stunde gemessen werden. Achtung: kurzlebige Folgeprodukte (Bi-214, Pb-214 …) fallen dann auch weg; dafür besser <code>nuclides</code> verwenden.</li>
+<li><code>nuclides</code>: nur diese Nuklide berücksichtigen (z. B. die Bibliothek eines Tools).</li>
+<li><code>include_annihilation</code>: auch die 511-keV-Linien (<code>ANN</code>) einzelner β⁺-Strahler liefern. Standard: nein, die Sonderlinie <code>annihilation</code> steht für alle.</li>
+<li><code>sort</code>: <code>"score"</code> (Standard): nach Bewertung = Intensität × Gauß-Gewicht des Abstands (Breite <code>tol_kev/2</code>); Escape-Peaks zählen schwächer, Linien ohne Intensität fast gar nicht. <code>"delta"</code>: nur nach Abstand.
+Die Bewertung steht in <code>LineMatch.score</code>.</li>
+</ul>
+<h3 id="nucdbactivation_gammas"><code>NucDB.activation_gammas</code></h3>
+<p class="sig">activation_gammas(self, *, element: str | None = None, target: str | None = None, product: str | None = None) -&gt; list[ActivationGamma]</p>
+
+<p>Zerfallslinien von Aktivierungsprodukten mit partiellem Querschnitt σγ und k0 (für NAA).</p>
+<p>Anders als <code>gammas()</code> beziehen sich die Werte auf das <strong>Target</strong> (Neutroneneinfang), nicht
+auf einen Zerfall. Nur in Datenbanken mit entsprechender Quelle vorhanden.</p>
+<h3 id="nucdbprompt_gammas"><code>NucDB.prompt_gammas</code></h3>
+<p class="sig">prompt_gammas(self, *, element: str | None = None, target: str | None = None, all_sources: bool = False) -&gt; list[PromptGamma]</p>
+
+<p>Prompt-Gammas (n,γ), optional nach Element oder Target-Nuklid gefiltert.</p>
+<p>Je Target nur die bevorzugte Quelle (EGAF vor PGAA-XLS, <code>PROMPT_PRIORITY</code>); <code>all_sources=True</code>: alle.</p>
+<h3 id="nucdbfind_prompt_gammas"><code>NucDB.find_prompt_gammas</code></h3>
+<p class="sig">find_prompt_gammas(self, energy_kev: float, tol_kev: float = 1.0, *, all_sources: bool = False) -&gt; list[LineMatch]</p>
+
+<h2 id="funktion-open_database">Funktion <code>open_database</code></h2>
+<p class="sig">open_database(path: str | os.PathLike | None = None, **kw: Any) -&gt; NucDB</p>
+
+<p>Kurzform für <code>NucDB</code>.</p>
+<h2 id="fehler-incompatibleschemaerror">Fehler <code>IncompatibleSchemaError</code></h2>
+<p>Die Datenbank hat eine andere MAJOR-Version als diese Bibliothek.</p>
+<h2 id="fehler-unknownnuclideerror">Fehler <code>UnknownNuclideError</code></h2>
+<p>Nuklid ist nicht in der Datenbank.</p>
+<h2 id="fehler-overlaylockederror">Fehler <code>OverlayLockedError</code></h2>
+<p>Ein anderes Programm schreibt gerade in die Ergänzungsdatenbank.</p>
+<h2 id="klasse-nuclide">Klasse <code>Nuclide</code></h2>
+<p class="sig">Nuclide(name: str, z: int, a: int, isomer: int, stable: bool, decay_source: str | None, values_by_quantity: dict[str, tuple[Value, ...]] = &lt;factory&gt;, fields: dict = &lt;factory&gt;, user: bool = False) -&gt; None</p>
+
+<p>Nuclide(name: 'str', z: 'int', a: 'int', isomer: 'int', stable: 'bool', decay_source: 'str | None', values_by_quantity: 'dict[str, tuple[Value, ...]]' = <factory>, fields: 'dict' = <factory>, user: 'bool' = False)</p>
+<h3 id="nucliden"><code>Nuclide.n</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclideid"><code>Nuclide.id</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclidesymbol"><code>Nuclide.symbol</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclidevalues"><code>Nuclide.values</code></h3>
+<p class="sig">values(self, quantity: str) -&gt; tuple[Value, ...]</p>
+
+<p>Alle Werte einer Größe (alle Quellen), bevorzugter Wert zuerst.</p>
+<h3 id="nuclidepreferred"><code>Nuclide.preferred</code></h3>
+<p class="sig">preferred(self, quantity: str) -&gt; Value | None</p>
+
+<h3 id="nuclidevalue"><code>Nuclide.value</code></h3>
+<p class="sig">value(self, quantity: str, default: Any = None) -&gt; Any</p>
+
+<p>Bevorzugter Zahlenwert einer Größe in der Basiseinheit (oder <code>default</code>).</p>
+<h3 id="nuclideunc"><code>Nuclide.unc</code></h3>
+<p class="sig">unc(self, quantity: str) -&gt; float | None</p>
+
+<h3 id="nuclidequantities"><code>Nuclide.quantities</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclidehalf_life_s"><code>Nuclide.half_life_s</code></h3>
+<p><em>Eigenschaft</em></p>
+<p>T½ in s; <code>None</code> wenn unbekannt; <code>math.inf</code> bei stabilen Nukliden ohne Wert.</p>
+<h3 id="nuclidehalf_life_unc_s"><code>Nuclide.half_life_unc_s</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclidepractically_stable"><code>Nuclide.practically_stable</code></h3>
+<p class="sig">practically_stable(self, limit_s: float | None = None) -&gt; bool</p>
+
+<p>Stabil oder T½ ≥ <code>limit_s</code> (Standard <code>PRACTICALLY_STABLE_S</code>, 10¹⁵ a).</p>
+<p>Die Daten bleiben unverändert (Bi-209 bleibt radioaktiv); das ist nur eine gemeinsame
+Grenze, damit alle Tools Ketten an derselben Stelle enden lassen.</p>
+<h3 id="nuclidehalf_life"><code>Nuclide.half_life</code></h3>
+<p class="sig">half_life(self, unit: str = s) -&gt; float | None</p>
+
+<h3 id="nuclidedecay_constant"><code>Nuclide.decay_constant</code></h3>
+<p class="sig">decay_constant(self, unit: str = 1/s) -&gt; float | None</p>
+
+<p>λ in der gewünschten Einheit; 0 bei stabilen Nukliden, <code>None</code> wenn unbekannt.</p>
+<h3 id="nuclideformat_half_life"><code>Nuclide.format_half_life</code></h3>
+<p class="sig">format_half_life(self, unit: str = auto, digits: int = 4, decimal_comma: bool = False) -&gt; str</p>
+
+<h3 id="nuclidemolar_mass"><code>Nuclide.molar_mass</code></h3>
+<p class="sig">molar_mass(self, unit: str = g/mol, *, mass_number_fallback: bool = False) -&gt; float | None</p>
+
+<p>Molmasse M = m_a · M_u (Atommasse inkl. Elektronen), Standard in g/mol.</p>
+<p>Quelle ist <code>mass_u</code> (AME2020, bei Isomeren NUBASE2020), sonst der Massenexzess. Fehlt
+beides (z. B. bei eigenen Nukliden im Overlay), ist das Ergebnis <code>None</code>, mit
+<code>mass_number_fallback=True</code> die Massenzahl A als Näherung (Fehler meist unter 0,1 %).</p>
+<h3 id="nuclidemolar_mass_unc"><code>Nuclide.molar_mass_unc</code></h3>
+<p class="sig">molar_mass_unc(self, unit: str = g/mol) -&gt; float | None</p>
+
+<h3 id="nuclidemolar_activity"><code>Nuclide.molar_activity</code></h3>
+<p class="sig">molar_activity(self, unit: str = Bq/mol) -&gt; float | None</p>
+
+<p>Aktivität je Stoffmenge des reinen (trägerfreien) Nuklids, A/n = λ · N_A.</p>
+<p>0 bei stabilen Nukliden, <code>None</code> bei unbekannter Halbwertszeit.</p>
+<h3 id="nuclidespecific_activity"><code>Nuclide.specific_activity</code></h3>
+<p class="sig">specific_activity(self, unit: str = Bq/g, *, mass_number_fallback: bool = False) -&gt; float | None</p>
+
+<p>Spezifische Aktivität des reinen Nuklids, A/m = λ · N_A / M (Standard Bq/g).</p>
+<p><code>None</code>, wenn Halbwertszeit oder Molmasse fehlen (siehe <code>molar_mass</code>).</p>
+<h2 id="klasse-value">Klasse <code>Value</code></h2>
+<p class="sig">Value(value: Any, source: str, unc: float | None = None, preferred: bool = False, text: str | None = None, flag: str | None = None, user: bool = False) -&gt; None</p>
+
+<p>Ein Messwert einer skalaren Größe aus einer Quelle (Spezifikation 3.2/4.5).</p>
+<h2 id="klasse-source">Klasse <code>Source</code></h2>
+<p class="sig">Source(key: str, fields: dict = &lt;factory&gt;, user: bool = False) -&gt; None</p>
+
+<p>Source(key: 'str', fields: 'dict' = <factory>, user: 'bool' = False)</p>
+<h3 id="sourcecitation"><code>Source.citation</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="sourceredistributable"><code>Source.redistributable</code></h3>
+<p><em>Eigenschaft</em></p>
+<h2 id="klasse-element">Klasse <code>Element</code></h2>
+<p class="sig">Element(z: int, symbol: str, name_en: str, name_de: str, fields: dict = &lt;factory&gt;) -&gt; None</p>
+
+<p>Element(z: 'int', symbol: 'str', name_en: 'str', name_de: 'str', fields: 'dict' = <factory>)</p>
+<h3 id="elementatomic_weight"><code>Element.atomic_weight</code></h3>
+<p><em>Eigenschaft</em></p>
+<p>Standardatomgewicht A_r (relative Atommasse, Zahl ohne Einheit), <code>None</code> ohne Wert.</p>
+<p>Elemente ohne stabile Isotope (Tc, Pm, Po … Ra, Np …) haben kein Standardatomgewicht;
+für sie gilt die Molmasse des jeweiligen Nuklids (<code>Nuclide.molar_mass</code>).</p>
+<h3 id="elementatomic_weight_unc"><code>Element.atomic_weight_unc</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="elementatomic_weight_interval"><code>Element.atomic_weight_interval</code></h3>
+<p><em>Eigenschaft</em></p>
+<p>Intervall [von, bis] bei Elementen mit natürlicher Schwankung (H, C, O …), sonst <code>None</code>.</p>
+<h3 id="elementmolar_mass"><code>Element.molar_mass</code></h3>
+<p class="sig">molar_mass(self, unit: str = g/mol) -&gt; float | None</p>
+
+<p>Molmasse des Elements in natürlicher Isotopenzusammensetzung, M = A_r · M_u.</p>
+<h2 id="klasse-decaymode">Klasse <code>DecayMode</code></h2>
+<p class="sig">DecayMode(parent: str, mode: str | None, daughter: str | None, branching: float | None, source: str, branching_unc: float | None = None, q_value_kev: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False, effective_branching: float | None = None, informational: bool = False) -&gt; None</p>
+
+<p>DecayMode(parent: 'str', mode: 'str | None', daughter: 'str | None', branching: 'float | None', source: 'str', branching_unc: 'float | None' = None, q_value_kev: 'float | None' = None, fields: 'dict' = <factory>, user: 'bool' = False, effective_branching: 'float | None' = None, informational: 'bool' = False)</p>
+<h3 id="decaymodeparent_mode"><code>DecayMode.parent_mode</code></h3>
+<p><em>Eigenschaft</em></p>
+<h2 id="klasse-emission">Klasse <code>Emission</code></h2>
+<p class="sig">Emission(kind: str, nuclide: str, energy_kev: float, source: str, energy_kev_unc: float | None = None, intensity: float | None = None, intensity_unc: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False) -&gt; None</p>
+
+<p>Eine Linie bzw. ein Zweig der Zerfallsstrahlung (Gamma, Röntgen, Alpha, Beta, Elektron).</p>
+<p>Bei Beta-Zweigen ist <code>energy_kev</code> die Endpunktenergie (E_max).</p>
+<h2 id="klasse-specialline">Klasse <code>SpecialLine</code></h2>
+<p class="sig">SpecialLine(kind: str, source: str, energy_kev: float | None = None, offset_kev: float | None = None, origin: str | None = None, description: str | None = None, fields: dict = &lt;factory&gt;) -&gt; None</p>
+
+<p>SpecialLine(kind: 'str', source: 'str', energy_kev: 'float | None' = None, offset_kev: 'float | None' = None, origin: 'str | None' = None, description: 'str | None' = None, fields: 'dict' = <factory>)</p>
+<h2 id="klasse-promptgamma">Klasse <code>PromptGamma</code></h2>
+<p class="sig">PromptGamma(target: str, energy_kev: float, source: str, product: str | None = None, element: str | None = None, energy_kev_unc: float | None = None, sigma_partial_b: float | None = None, sigma_partial_b_unc: float | None = None, k0: float | None = None, k0_unc: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False) -&gt; None</p>
+
+<p>PromptGamma(target: 'str', energy_kev: 'float', source: 'str', product: 'str | None' = None, element: 'str | None' = None, energy_kev_unc: 'float | None' = None, sigma_partial_b: 'float | None' = None, sigma_partial_b_unc: 'float | None' = None, k0: 'float | None' = None, k0_unc: 'float | None' = None, fields: 'dict' = <factory>, user: 'bool' = False)</p>
+<h2 id="klasse-linematch">Klasse <code>LineMatch</code></h2>
+<p class="sig">LineMatch(kind: str, energy_kev: float, delta_kev: float, line: Emission | SpecialLine | PromptGamma, score: float = 0.0) -&gt; None</p>
+
+<p>Treffer bei der Peak-Identifikation.</p>
+<p><code>kind</code>: <code>"decay"</code> (Linie selbst), <code>"single_escape"</code>/<code>"double_escape"</code> (Escape-Peak der
+Linie <code>line</code>) oder <code>"special"</code> (feste Sonderlinie wie 511 keV).
+<code>energy_kev</code> ist die erwartete Peaklage, <code>delta_kev</code> = gesuchte Energie − erwartete Lage.</p>
+<h2 id="klasse-chain">Klasse <code>Chain</code></h2>
+<p class="sig">Chain(root: str, nuclides: tuple[str, ...], edges: tuple[DecayMode, ...], unknown: tuple[str, ...] = (), open_ends: tuple[str, ...] = (), practically_stable: tuple[str, ...] = ()) -&gt; None</p>
+
+<p>Zerfallskette ab <code>root</code>: alle erreichbaren Nuklide (Mutter vor Töchtern) und Zweige.</p>
+<h3 id="chaindaughters"><code>Chain.daughters</code></h3>
+<p class="sig">daughters(self, name: str) -&gt; list[DecayMode]</p>
+
+<h2 id="klasse-activationgamma">Klasse <code>ActivationGamma</code></h2>
+<p class="sig">ActivationGamma(target: str, energy_kev: float, source: str, product: str | None = None, element: str | None = None, energy_kev_unc: float | None = None, sigma_partial_b: float | None = None, sigma_partial_b_unc: float | None = None, k0: float | None = None, k0_unc: float | None = None, half_life_s: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False) -&gt; None</p>
+
+<p>Linie eines Aktivierungsprodukts mit partiellem Querschnitt bezogen auf das Target (NAA).</p>
+<h2 id="klasse-placement">Klasse <code>Placement</code></h2>
+<p class="sig">Placement(nuclide: str, energy_kev: float, line_source: str, match: str, source: str, start_level_kev: float | None = None, end_level_kev: float | None = None, daughter: str | None = None, candidates: tuple[tuple[float, float], ...] = (), fields: dict = &lt;factory&gt;) -&gt; None</p>
+
+<p>Start- und Endniveau einer Gammalinie (Datei <code>decay_placement.json</code>, seit Spezifikation 1.5).</p>
+<p><code>match</code>: <code>exact</code> (Zeile der Quelle selbst), <code>energy</code> bzw. <code>energy_intensity</code> (Linie einer
+anderen Quelle über Energie und Tochter, notfalls Intensität zugeordnet) oder <code>ambiguous</code>
+(mehrere Übergänge möglich, alle in <code>candidates</code>; dann fehlen Start- und Endniveau).</p>
+<h3 id="placementplaced"><code>Placement.placed</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="placementambiguous"><code>Placement.ambiguous</code></h3>
+<p><em>Eigenschaft</em></p>
+<h2 id="klasse-level">Klasse <code>Level</code></h2>
+<p class="sig">Level(nuclide: str, index: int, energy_kev: float, source: str, energy_kev_unc: float | None = None, energy_shift: str | None = None, jp: str | None = None, half_life_s: float | None = None, half_life_s_unc: float | None = None, half_life_flag: str | None = None, stable: bool = False, decays: tuple[tuple[str, float | None], ...] = (), state: str | None = None, fields: dict = &lt;factory&gt;) -&gt; None</p>
+
+<p>Niveau eines Kerns (Datei <code>levels.json</code>, seit Spezifikation 1.5, nur lokale Datenbanken).</p>
+<p><code>nuclide</code> ist der Grundzustandsname des Kerns. <code>energy_shift</code> (z. B. <code>X</code>): Energie bezogen auf ein
+Niveau unbekannter Lage. <code>state</code>: Name des Zustands in nuclides.json, wenn das Niveau einer ist
+(Grundzustand oder Isomer, z. B. <code>Ba-137m</code>).</p>
+<h3 id="levelenergy_text"><code>Level.energy_text</code></h3>
+<p><em>Eigenschaft</em></p>
+<h2 id="klasse-levelgamma">Klasse <code>LevelGamma</code></h2>
+<p class="sig">LevelGamma(nuclide: str, start_index: int, end_index: int, energy_kev: float, source: str, energy_kev_unc: float | None = None, start_level_kev: float | None = None, end_level_kev: float | None = None, relative_intensity: float | None = None, relative_intensity_unc: float | None = None, multipolarity: str | None = None, mixing_ratio: float | None = None, conversion_coeff: float | None = None, fields: dict = &lt;factory&gt;) -&gt; None</p>
+
+<p>Gammaübergang zwischen zwei Niveaus (Datei <code>level_gammas.json</code>, seit Spezifikation 1.5).</p>
+<p><code>relative_intensity</code>: relativ zum stärksten Übergang <strong>aus demselben Niveau</strong> (= 100), nicht pro Zerfall.</p>
+<h2 id="klasse-nuclideid">Klasse <code>NuclideId</code></h2>
+<p class="sig">NuclideId(z: ForwardRef(int), a: ForwardRef(int), isomer: ForwardRef(int) = 0)</p>
+
+<p>NuclideId(z, a, isomer)</p>
+<h3 id="nuclideidn"><code>NuclideId.n</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclideidsymbol"><code>NuclideId.symbol</code></h3>
+<p><em>Eigenschaft</em></p>
+<h3 id="nuclideidname"><code>NuclideId.name</code></h3>
+<p><em>Eigenschaft</em></p>
+<h2 id="fehler-nuclidenameerror">Fehler <code>NuclideNameError</code></h2>
+<p>Der Text lässt sich keinem Nuklid zuordnen.</p>
+<h2 id="konstante-schema_version">Konstante <code>SCHEMA_VERSION</code></h2>
+<p><code>SCHEMA_VERSION = '1.5.0'</code></p>
+<h2 id="konstante-practically_stable_s">Konstante <code>PRACTICALLY_STABLE_S</code></h2>
+<p><code>PRACTICALLY_STABLE_S = 3.155692608e+22</code></p>
+<h2 id="modul-nucdbnames">Modul <code>nucdb.names</code></h2>
+<p>Nuklidnamen erkennen und in die kanonische Form bringen (Spezifikation 3.3).</p>
+<p>Kanonisch: <code>&lt;Symbol&gt;-&lt;A&gt;[m[n]]</code>, z. B. <code>Co-60</code>, <code>Tc-99m</code>, <code>Hf-178m2</code>, <code>n-1</code>.
+Akzeptiert werden außerdem u. a. <code>60Co</code>, <code>Co60</code>, <code>60-Co</code>, <code>CO-60</code>, <code>co 60</code>,
+<code>99mTc</code>, <code>Tc99m</code>, <code>Am-242g</code> (Grundzustand) sowie <code>D</code> (H-2) und <code>T</code> (H-3).</p>
+<h3 id="namescanonical_name"><code>names.canonical_name</code></h3>
+<p class="sig">canonical_name(z: int, a: int, isomer: int = 0) -&gt; str</p>
+
+<h3 id="namesnormalize"><code>names.normalize</code></h3>
+<p class="sig">normalize(text: str) -&gt; str</p>
+
+<p>Text → kanonischer Name, z. B. <code>"60co"</code> → <code>"Co-60"</code>.</p>
+<h3 id="namesis_canonical"><code>names.is_canonical</code></h3>
+<p class="sig">is_canonical(text: str) -&gt; bool</p>
+
+<h3 id="namessort_key"><code>names.sort_key</code></h3>
+<p class="sig">sort_key(name: str) -&gt; tuple[int, int, int, str]</p>
+
+<p>Sortierschlüssel (Z, A, Isomer). Ungültige Namen landen am Ende.</p>
+<h2 id="modul-nucdbunits">Modul <code>nucdb.units</code></h2>
+<p>Einheiten: umrechnen, Eingaben lesen, Werte anzeigen (Spezifikation Abschnitt 6a).</p>
+<p>In der Datenbank steht jede Größe in genau einer Basiseinheit:</p>
+<p>=================  =========
+Größenart (kind)   Basis
+=================  =========
+time               s
+decay_constant     1/s
+energy             keV
+mass               u (auch g, mg … für Stoffportionen)
+molar_mass         g/mol
+specific_activity  Bq/g
+molar_activity     Bq/mol
+cross_section      b
+fraction           Bruchteil (1)
+=================  =========</p>
+<p>Alle Tools rechnen ausschließlich über dieses Modul um. Es braucht nur die Standardbibliothek.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Wert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ATOMIC_MASS_UNIT_KEV</code></td>
+<td><code>931494.10242</code></td>
+</tr>
+<tr>
+<td><code>ATOMIC_MASS_UNIT_KG</code></td>
+<td><code>1.6605390666e-27</code></td>
+</tr>
+<tr>
+<td><code>AVOGADRO</code></td>
+<td><code>6.02214076e+23</code></td>
+</tr>
+<tr>
+<td><code>DAY_S</code></td>
+<td><code>86400.0</code></td>
+</tr>
+<tr>
+<td><code>YEAR_DAYS</code></td>
+<td><code>365.2422</code></td>
+</tr>
+<tr>
+<td><code>YEAR_S</code></td>
+<td><code>31556926.080000002</code></td>
+</tr>
+<tr>
+<td><code>JULIAN_YEAR_S</code></td>
+<td><code>31557600.0</code></td>
+</tr>
+<tr>
+<td><code>LN2</code></td>
+<td><code>0.6931471805599453</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="unitsunits_of"><code>units.units_of</code></h3>
+<p class="sig">units_of(kind: str) -&gt; list[str]</p>
+
+<p>Kanonische Einheitensymbole einer Größenart.</p>
+<h3 id="unitslookup"><code>units.lookup</code></h3>
+<p class="sig">lookup(unit: str, kind: str | None = None) -&gt; tuple[str, str]</p>
+
+<p>Einheit erkennen → (Größenart, kanonisches Symbol).</p>
+<h3 id="unitsfactor"><code>units.factor</code></h3>
+<p class="sig">factor(unit: str, kind: str | None = None) -&gt; float</p>
+
+<p>Faktor, mit dem ein Wert in <code>unit</code> in die Basiseinheit umgerechnet wird.</p>
+<h3 id="unitsconvert"><code>units.convert</code></h3>
+<p class="sig">convert(value: float, from_unit: str, to_unit: str, kind: str | None = None) -&gt; float</p>
+
+<p>Umrechnen innerhalb einer Größenart, z. B. <code>convert(3.8235, "d", "h")</code>.</p>
+<h3 id="unitsto_base"><code>units.to_base</code></h3>
+<p class="sig">to_base(value: float, unit: str, kind: str | None = None) -&gt; float</p>
+
+<h3 id="unitsfrom_base"><code>units.from_base</code></h3>
+<p class="sig">from_base(value: float, unit: str, kind: str | None = None) -&gt; float</p>
+
+<h3 id="unitshalf_life_to_lambda"><code>units.half_life_to_lambda</code></h3>
+<p class="sig">half_life_to_lambda(t_s: float, unc_s: float | None = None) -&gt; tuple[float, float | None]</p>
+
+<p>T½ (s) → (λ in 1/s, Unsicherheit). Relative Unsicherheit bleibt gleich.</p>
+<h3 id="unitslambda_to_half_life"><code>units.lambda_to_half_life</code></h3>
+<p class="sig">lambda_to_half_life(lam: float, unc: float | None = None) -&gt; tuple[float, float | None]</p>
+
+<p>λ (1/s) → (T½ in s, Unsicherheit).</p>
+<h3 id="unitsparse_number"><code>units.parse_number</code></h3>
+<p class="sig">parse_number(text: str) -&gt; tuple[float, float | None]</p>
+
+<p>Zahl mit optionaler Unsicherheit lesen: <code>"5,2714(5)"</code>, <code>"2.60E-15(5)"</code>, <code>"12.3 ± 0.4"</code>.</p>
+<h3 id="unitsparse_quantity"><code>units.parse_quantity</code></h3>
+<p class="sig">parse_quantity(text: str, kind: str, default_unit: str | None = None) -&gt; Quantity</p>
+
+<p>Größe aus Text lesen und in die Basiseinheit umrechnen.</p>
+<p><code>kind</code> ist eine Größenart aus <code>KINDS</code> oder <code>"half_life"</code>: Dann darf die Eingabe
+eine Zeit <strong>oder</strong> eine Zerfallskonstante sein, das Ergebnis ist immer T½ in Sekunden.
+Fehlt die Einheit, gilt <code>default_unit</code> (sonst Fehler, außer bei <code>fraction</code>).</p>
+<h3 id="unitsauto_time_unit"><code>units.auto_time_unit</code></h3>
+<p class="sig">auto_time_unit(seconds: float) -&gt; str</p>
+
+<p>Gut lesbare Zeiteinheit: die größte, in der der Wert noch ≥ 1 ist.</p>
+<h3 id="unitsformat_measurement"><code>units.format_measurement</code></h3>
+<p class="sig">format_measurement(value: float, unc: float | None = None, digits: int = 4) -&gt; str</p>
+
+<p>Wert mit Unsicherheit in Klammerschreibweise, z. B. <code>5.2711(8)</code>.</p>
+<p>Die Unsicherheit wird auf zwei signifikante Stellen gerundet (bzw. eine, wenn sie mit
+3…9 beginnt), der Wert auf dieselbe Stelle. Ohne Unsicherheit: <code>digits</code> signifikante Stellen.</p>
+<h3 id="unitsformat_quantity"><code>units.format_quantity</code></h3>
+<p class="sig">format_quantity(value: float, unit: str, unc: float | None = None, *, kind: str | None = None, digits: int = 4, decimal_comma: bool = False) -&gt; str</p>
+
+<p>Wert aus der Basiseinheit in <code>unit</code> umrechnen und formatieren, z. B. <code>"5.2711(8) a"</code>.</p>
+<h3 id="unitsformat_time"><code>units.format_time</code></h3>
+<p class="sig">format_time(seconds: float, unit: str = auto, unc: float | None = None, *, digits: int = 4, decimal_comma: bool = False) -&gt; str</p>
+
+<p>Zeit (in s) anzeigen, z. B. <code>format_time(166339713)</code> → <code>"5.271 a"</code>.</p>
+<h2 id="modul-nucdbphysics">Modul <code>nucdb.physics</code></h2>
+<p>Physikalische Konstanten und einfache Formeln für Spektren.</p>
+<p>Konstanten nach CODATA 2018. Das ist derselbe Satz, den AME2020 für die Umrechnung zwischen
+Masseneinheiten und Energie verwendet. Nuklidmassen (Neutron, ¹H …) stehen <strong>nicht</strong> hier,
+sondern in der Datenbank (Quelle AME2020).</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Wert</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ELECTRON_MASS_KEV</code></td>
+<td><code>510.99895</code></td>
+</tr>
+<tr>
+<td><code>ATOMIC_MASS_UNIT_KEV</code></td>
+<td><code>931494.10242</code></td>
+</tr>
+<tr>
+<td><code>ATOMIC_MASS_UNIT_KG</code></td>
+<td><code>1.6605390666e-27</code></td>
+</tr>
+<tr>
+<td><code>AVOGADRO</code></td>
+<td><code>6.02214076e+23</code></td>
+</tr>
+<tr>
+<td><code>NEUTRON_MASS_EXCESS_KEV</code></td>
+<td><code>8071.31806</code></td>
+</tr>
+<tr>
+<td><code>HYDROGEN_MASS_EXCESS_KEV</code></td>
+<td><code>7288.971064</code></td>
+</tr>
+<tr>
+<td><code>MOLAR_MASS_CONSTANT_G</code></td>
+<td><code>0.9999999996544214</code></td>
+</tr>
+<tr>
+<td><code>ANNIHILATION_KEV</code></td>
+<td><code>510.99895</code></td>
+</tr>
+<tr>
+<td><code>PAIR_THRESHOLD_KEV</code></td>
+<td><code>1021.9979</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="physicssingle_escape"><code>physics.single_escape</code></h3>
+<p class="sig">single_escape(energy_kev: float) -&gt; float | None</p>
+
+<p>Lage des Single-Escape-Peaks, <code>None</code> unterhalb der Paarbildungsschwelle.</p>
+<h3 id="physicsdouble_escape"><code>physics.double_escape</code></h3>
+<p class="sig">double_escape(energy_kev: float) -&gt; float | None</p>
+
+<p>Lage des Double-Escape-Peaks, <code>None</code> unterhalb der Paarbildungsschwelle.</p>
+<h3 id="physicscompton_edge"><code>physics.compton_edge</code></h3>
+<p class="sig">compton_edge(energy_kev: float) -&gt; float</p>
+
+<p>Compton-Kante: maximale Energie, die ein Photon an ein Elektron abgibt (Streuung um 180°).</p>
+<h3 id="physicsbackscatter"><code>physics.backscatter</code></h3>
+<p class="sig">backscatter(energy_kev: float) -&gt; float</p>
+
+<p>Rückstreupeak: Energie des um 180° gestreuten Photons.</p><footer>NucDB 1.6.0 · erzeugt aus <code>Docstrings von nucdb</code> mit <code>tools/build_docs.py</code></footer></main>
+</div><script src="search-index.js"></script><script src="search.js"></script></body></html>

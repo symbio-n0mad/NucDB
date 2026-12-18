@@ -24,7 +24,7 @@ dev = ["pytest>=8"]
 # nur für den Import der lokalen PGAA-Excel-Dateien (.xls)
 import = ["xlrd>=2"]
 # nur zum Erzeugen der HTML-Doku (tools/build_docs.py)
-docs = ["markdown>=3.5"]
+docs = ["markdown>=3.5", "matplotlib>=3.8"]
 # nur zum Bauen einer eigenen Programmdatei (tools/make_exe.py); wird nicht veröffentlicht
 bundle = ["pyinstaller>=6.6"]
 # nur zum Bauen eines Releases (tools/make_release.py)
@@ -44,7 +44,7 @@ Repository = "https://github.com/symbio-n0mad/NucDB"
 where = ["src"]
 
 [tool.setuptools.package-data]
-nucdb = ["data/*.json", "gui/i18n_en.json"]
+nucdb = ["data/*.json", "gui/i18n_en.json", "docs/*.html", "docs/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -85,7 +85,11 @@ class EditorActions(QObject):
             self.language[code] = a
         # Hilfe
         self.guide = new("Kurzanleitung", win.show_guide, "F1")
-        self.docs = new("Dokumentation", win.open_docs, tip="Handbuch im Browser öffnen")
+        self.docs = new("Dokumentation", win.open_docs, tip="Ausführliche Dokumentation im Browser öffnen (mit Suche)")
+        self.physics_docs = new("Physik und Rechenwege", lambda: win.open_docs("physik.html"),
+                                tip="Formeln hinter den Werten, der Peak-Suche und den Schemata")
+        self.api_docs = new("API-Referenz", lambda: win.open_docs("api.html"),
+                            tip="Lese-API des Pakets nucdb für eigene Programme")
         self.about = new("Über NucDB", win.show_about)
         # nur in Kontextmenüs
         self.open_daughter = new("Tochternuklid öffnen", win.jump_to_daughter)
@@ -164,7 +168,7 @@ class EditorActions(QObject):
         m.addSeparator()
         m.addMenu("Sprache / Language").addActions(list(self.language.values()))
         m = bar.addMenu("&Hilfe")
-        m.addActions([self.guide, self.docs])
+        m.addActions([self.guide, self.docs, self.physics_docs, self.api_docs])
         m.addSeparator()
         m.addAction(self.about)
 
