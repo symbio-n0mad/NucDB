@@ -26,7 +26,6 @@ Nur die Standardbibliothek. Aufruf über ``nucdb build`` bzw. direkt::
 
 from __future__ import annotations
 
-import cmath
 import hashlib
 import math
 import re
@@ -327,7 +326,7 @@ def _rml_range(sec: Section, e: float) -> float:
         aj, kbk, kps, nch = hj[0], int(hj[2]), int(hj[3]), int(hj[5])
         chans = [ch[6 * c:6 * c + 6] for c in range(nch)]
         hr, rv = sec.list()
-        nrs, nx = int(hr[3]), int(hr[5])
+        nrs = int(hr[3])
         per = len(rv) // nrs if nrs else 0
         if kbk or kps:
             raise NotImplementedError("LRF=7 mit Untergrund-R-Matrix oder Phasen")

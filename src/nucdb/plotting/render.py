@@ -13,11 +13,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable
 
-from matplotlib.colors import ListedColormap, LogNorm, Normalize
+from matplotlib.colors import LogNorm, Normalize
 from matplotlib.figure import Figure
 from matplotlib.patches import Patch
 
-from .data import DECAY_CATEGORIES, EVEN_ODD, MAGIC_NUMBERS, PlotData, category_order, group_label, groups, histogram
+from .data import DECAY_CATEGORIES, MAGIC_NUMBERS, PlotData, category_order, group_label, groups, histogram
 
 IMAGE_FORMATS = ("png", "pdf", "svg")
 

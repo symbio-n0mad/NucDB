@@ -84,6 +84,12 @@ def _user_config(tmp_path_factory, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(cfg))
     monkeypatch.setenv("APPDATA", str(cfg))
     monkeypatch.setattr("pathlib.Path.home", lambda: cfg)
+    import sys
+    if "nucdb.gui.series_tab" in sys.modules:       # Häkchen der Zerfallsreihen nie aus echten Einstellungen
+        from PySide6.QtCore import QSettings
+        ini = str(cfg / "series.ini")
+        monkeypatch.setattr(sys.modules["nucdb.gui.series_tab"].SeriesTab, "settings",
+                            staticmethod(lambda: QSettings(ini, QSettings.Format.IniFormat)))
     return cfg
 
 

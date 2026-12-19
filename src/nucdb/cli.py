@@ -86,11 +86,15 @@ def _open(args) -> NucDB:
 
 def cmd_info(args) -> int:
     db = _open(args)
-    print(f"Datenbank:      {db.location}")
-    print(f"Schema:         {db.schema_version} (Bibliothek {SCHEMA_VERSION})")
-    print(f"Datenstand:     {db.data_version}")
-    print(f"Ergänzungs-DB:  {db.overlay_location or '—'}")
-    print(f"Nuklide:        {len(db.nuclides())}")
+    rows = [("Datenbank:", str(db.location)),
+            ("Schema:", f"{db.schema_version} " + i18n.tr(f"(Bibliothek {SCHEMA_VERSION})")),
+            ("Datenstand:", str(db.data_version)),
+            ("Ergänzungs-DB:", str(db.overlay_location or "—")),
+            ("Nuklide:", str(len(db.nuclides())))]
+    labels = [i18n.tr(label) for label, _v in rows]
+    width = max(16, max(len(x) for x in labels) + 1)       # Spalte nach der Übersetzung ausrichten
+    for label, (_l, value) in zip(labels, rows):
+        print(label.ljust(width) + value)
     print("Quellen:")
     for s in db.sources().values():
         flag = ("" if s.redistributable else "  [nicht weitergebbar]") \
@@ -487,7 +491,7 @@ _DECAY_ALIASES = {"a": "α", "alpha": "α", "b-": "β⁻", "beta-": "β⁻", "b+
 
 def cmd_formula(args) -> int:
     """Eigene Plot-Größen (Formeln) auflisten, anlegen, löschen."""
-    from .plotting import Formula, PlotStore, fields, formula_errors
+    from .plotting import Formula, PlotStore, formula_errors
     store = PlotStore()
     if store.error:
         print(f"Fehler: {store.error}", file=sys.stderr)

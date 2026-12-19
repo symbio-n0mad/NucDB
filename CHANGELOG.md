@@ -14,6 +14,9 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   Halbwertszeit der nachliefernden Nuklide) und die mitgelieferte Voreinstellung *Langlebige und Kettenglieder
   (T½ ≥ 1 h)*: Cl-40 steht bei 1460,8 keV nicht mehr vor K-40, Tl-208, Pa-234m und Bi-214 bleiben.
   `PeakSearcher.supported_half_life()`, `Query.half_life_parents`.
+- **Zerfallsreihen:** Die Häkchen *Seltene Wege*, *Vermutete Wege* und *Historische Namen* werden gemerkt.
+- **`nucdb info`:** Werte stehen auch auf Englisch bündig untereinander.
+- Aufgeräumt: ungenutzte Importe und Variablen (pyflakes).
 
 - **Dunkelmodus**: *Ansicht → Farbschema* mit System, Hell und Dunkel; gilt sofort und wird gemerkt. Zerfallsreihen,
   Niveauschema und Plots (matplotlib) folgen dem Schema, exportierte Plot-Bilder bleiben hell. Hervorhebungsfarben

@@ -25,7 +25,6 @@ Konventionen:
 
 from __future__ import annotations
 
-import re
 import zipfile
 from decimal import Decimal
 from pathlib import Path
@@ -132,7 +131,7 @@ def parse_lara(text: str) -> dict:
             unit = key[len("Half-life ("):-1]
             if unit in _HL_UNITS and _f(p[1]) is not None:
                 f = _HL_UNITS[unit]
-                v, u = _f(p[1]), _f(p[2]) if len(p) > 2 else None
+                u = _f(p[2]) if len(p) > 2 else None
                 out["half_life"] = {"value": float(Decimal(p[1]) * Decimal(repr(f))),
                                     "unc": None if u is None else float(Decimal(p[2]) * Decimal(repr(f))),
                                     "text": f"{p[1]}({p[2] if len(p) > 2 else ''}) {unit}"}

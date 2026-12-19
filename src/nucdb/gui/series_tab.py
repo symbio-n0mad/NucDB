@@ -10,7 +10,7 @@ import math
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QLineF, QPoint, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QLineF, QPoint, QPointF, QRectF, QSettings, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QGraphicsItem, QGraphicsPathItem,
                                QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QHBoxLayout, QLabel,
@@ -21,7 +21,7 @@ from . import i18n, theme
 from ..db import NucDB, UnknownNuclideError
 from ..plotting.data import decay_category
 from ..series import MAIN, RARE, SUSPECTED, Branch, SeriesView
-from .graphics import ZoomView, decay_color, export_scene, is_dark, scheme, text_on
+from .graphics import ZoomView, decay_color, export_scene, scheme, text_on
 
 CELL_W, CELL_H = 156, 130         # Rasterzelle: Lücken für Beschriftungen (β⁻ waagrecht, α in der Zeilenlücke)
 TILE_W, TILE_H = 112, 80          # Kachel (bei Isomer und Grundzustand geteilt)
@@ -118,6 +118,14 @@ class SeriesTab(QWidget):
     current_changed = Signal()
     message = Signal(str, int)
 
+    #: gemerkte Häkchen (Schlüssel in den Einstellungen → Vorgabe)
+    SETTINGS_SHOW = {"show_rare": ("series/show_rare", True), "show_suspected": ("series/show_suspected", False),
+                     "show_historic": ("series/show_historic", False)}
+
+    @staticmethod
+    def settings() -> QSettings:
+        return QSettings("NucOffice", "NucDB")
+
     def __init__(self, db: NucDB, parent: QWidget | None = None):
         super().__init__(parent)
         self.db = db
@@ -181,14 +189,16 @@ class SeriesTab(QWidget):
         outer.addLayout(row)
         row = QHBoxLayout()
         self.show_rare = QCheckBox("Seltene Wege")
-        self.show_rare.setChecked(True)
         self.show_rare.setToolTip("Nachgewiesene Zweige, die nur eine andere Quelle nennt (violett, gestrichelt)")
         self.show_suspected = QCheckBox("Vermutete Wege")
         self.show_suspected.setToolTip("Zweige ohne bekannten Anteil, z. B. 2β⁻ von Th-232 (grau, gepunktet)")
         self.show_historic = QCheckBox("Historische Namen")
         self.show_historic.setToolTip("RaA, ThC″, AcB … (nur Thorium-, Uran-Radium- und Uran-Actinium-Reihe)")
-        for cb in (self.show_rare, self.show_suspected, self.show_historic):
-            cb.toggled.connect(lambda _b: self.render())
+        st = self.settings()
+        for attr, (key, default) in self.SETTINGS_SHOW.items():
+            cb = getattr(self, attr)
+            cb.setChecked(st.value(key, default, type=bool))
+            cb.toggled.connect(lambda on, k=key: self._show_toggled(k, on))
             row.addWidget(cb)
         row.addStretch()
         self.btn_fit = QPushButton("Einpassen")
@@ -312,6 +322,10 @@ class SeriesTab(QWidget):
         x = c * CELL_W + (CELL_W - TILE_W) / 2
         y = r * CELL_H + (CELL_H - TILE_H) / 2 + i * (h + SPLIT_GAP)
         return QRectF(x, y, TILE_W, h)
+
+    def _show_toggled(self, key: str, on: bool) -> None:
+        self.settings().setValue(key, on)
+        self.render()
 
     def render(self) -> None:
         """Szene aus ``self.data`` neu zeichnen (Stufen, Namen und Farben wie eingestellt)."""

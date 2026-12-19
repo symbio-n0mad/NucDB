@@ -29,7 +29,6 @@ from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
-from .. import elements, names
 from ..physics import PAIR_THRESHOLD_KEV
 from . import common
 from .livechart_fetch import code

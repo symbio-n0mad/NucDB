@@ -226,3 +226,14 @@ def test_wheel_zoom_is_clamped(tab, qapp):
                      Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
     v.wheelEvent(ev)
     assert v.zoom() > before
+
+
+def test_path_checkboxes_remembered(qapp, packaged):
+    t = SeriesTab(packaged)
+    assert t.show_rare.isChecked() and not t.show_suspected.isChecked() and not t.show_historic.isChecked()
+    t.show_suspected.setChecked(True)
+    t.show_rare.setChecked(False)
+    t2 = SeriesTab(packaged)
+    assert t2.show_suspected.isChecked() and not t2.show_rare.isChecked() and not t2.show_historic.isChecked()
+    t.close()
+    t2.close()
