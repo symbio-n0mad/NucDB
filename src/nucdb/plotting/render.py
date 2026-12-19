@@ -246,6 +246,13 @@ def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
     ax.grid(True, alpha=0.3)
 
 
+def _ground_last(data: PlotData) -> list[int]:
+    """Zeichenreihenfolge im Raster: Isomere zuerst, damit die Zelle den Grundzustand zeigt (wie der Klick)."""
+    if len(data.nuclides) != len(data):
+        return list(range(len(data)))
+    return sorted(range(len(data)), key=lambda i: -data.nuclides[i].isomer)
+
+
 def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
     import numpy as np
     xs = [int(v) for v in data.x]
@@ -262,8 +269,8 @@ def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
             legend, palette = [], {}
         else:
             colors, legend, palette = _categorical_colors(data)
-        for x, y, col in zip(xs, ys, colors):
-            rgba[y - y0, x - x0] = mcolors.to_rgba(col)
+        for i in _ground_last(data):
+            rgba[ys[i] - y0, xs[i] - x0] = mcolors.to_rgba(colors[i])
         if legend:
             ax.legend(handles=[Patch(color=palette.get(k, _T["missing"]), label=f"{k} ({n})") for k, n in legend],
                       fontsize=8, loc="upper left", title=f.label, title_fontsize=8)
@@ -271,7 +278,8 @@ def _draw_grid(fig: Figure, ax, data: PlotData) -> None:
         import matplotlib
         cmap = matplotlib.colormaps["viridis"]
         norm = _norm([c for c in data.c], data.spec.logc)
-        for x, y, c, n in zip(xs, ys, data.c, data.nuclides):
+        for i in _ground_last(data):
+            x, y, c, n = xs[i], ys[i], data.c[i], data.nuclides[i]
             if c is not None:
                 rgba[y - y0, x - x0] = cmap(norm(c))
             else:
@@ -449,10 +457,12 @@ def nearest(drawn: Drawn, px: float, py: float, max_px: float = 8.0) -> int | No
         except Exception:  # noqa: BLE001
             return None
         ix, iy = round(x), round(y)
-        for i, (a, b) in enumerate(zip(data.x, data.y)):
-            if int(a) == ix and int(b) == iy:
-                return i
-        return None
+        hits = [i for i, (a, b) in enumerate(zip(data.x, data.y)) if int(a) == ix and int(b) == iy]
+        if not hits:
+            return None
+        if len(data.nuclides) != len(data):
+            return hits[0]
+        return min(hits, key=lambda i: data.nuclides[i].isomer)        # Grundzustand, wie gezeichnet
     import numpy as np
     pts = drawn.ax.transData.transform(np.column_stack([data.x, data.y]))
     d = np.hypot(pts[:, 0] - px, pts[:, 1] - py)

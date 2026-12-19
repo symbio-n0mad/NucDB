@@ -222,7 +222,7 @@ def test_where_and_presets(tab):
     assert set(tab.data.names) == {"Rn-222", "Po-218", "At-218", "Pb-214", "Bi-214"}
     tab.where.setText("a >")
     tab.where.editingFinished.emit()
-    assert "b00020" in tab.where.styleSheet() and tab.spec().where is None
+    assert "b00020" in tab.where.styleSheet() and tab.spec().where == "a >"     # bleibt, Plot meldet den Fehler
     tab.where.setText("a > 200")
     tab.where.editingFinished.emit()
     _enter(tab.x, "a / 2")

@@ -262,9 +262,10 @@ class DatasheetStore:
 
     def scan_all(self, read_text: Callable[[Path], str] | None = None,
                  cancelled: Callable[[], bool] = lambda: False) -> ScanResult:
-        res = ScanResult(unchanged=self.pending()[1])
-        n = 0
-        for i, n, s in self.scan(read_text, cancelled):
+        todo, same = self.pending()
+        res = ScanResult(unchanged=same)
+        n = len(todo)
+        for _i, _n, s in self.scan(read_text, cancelled):
             (res.found if s.clear else res.unclear).append(s)
         res.cancelled = cancelled() and len(res.found) + len(res.unclear) < n
         return res

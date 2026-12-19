@@ -147,8 +147,10 @@ class LookupStore:
     def available(self, db: "NucDB", nuclide: str | None) -> list[Target]:
         """Sichtbare Ziele, die für dieses Nuklid (``None`` = ohne Auswahl) sinnvoll sind."""
         has_ddep = "DDEP" in db.sources()
-        evaluated = (nuclide is not None and db.has_nuclide(nuclide)
-                     and bool(db.nuclide(nuclide).fields.get("ddep_reference")))
+        ref = str(db.nuclide(nuclide).fields.get("ddep_reference") or "") \
+            if nuclide is not None and db.has_nuclide(nuclide) else ""
+        # „… (keine eigene Datei)“: Linien stammen aus der Datei eines anderen Nuklids, die PDF fehlt
+        evaluated = bool(ref) and "keine eigene Datei" not in ref
         show = {"": True, "ddep": evaluated, "no_ddep": not has_ddep}
         return [t for t in self.targets if t.key not in self.hidden and show.get(t.when, True)]
 

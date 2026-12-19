@@ -579,6 +579,8 @@ class MainWindow(QMainWindow):
                 canon = names.normalize(text)
             except names.NuclideNameError:
                 canon = None
+            if canon is not None and not self.db.has_nuclide(canon):
+                canon = None                    # z. B. „n“ → n-1 fehlt: dann Teilwortsuche
         low = text.lower()
         zf = af = None
         for part in low.replace(",", " ").split():
@@ -610,6 +612,9 @@ class MainWindow(QMainWindow):
             if self.nuc_proxy.rowCount() == 1 or (canon is not None and n.name == canon):
                 self.nuc_view.selectRow(r)
                 break
+        if self.current is not None and self.current not in {
+                self.nuc_proxy.index(r, 0).data(ROW_ROLE).name for r in range(self.nuc_proxy.rowCount())}:
+            self.show_nuclide(None)             # sonst wirkten Entf/F2 auf ein nicht sichtbares Nuklid
 
     def _min_half_life(self) -> float | None:
         """Untergrenze des T½-Filters in s (``None`` = alle); ungültige Eingabe wird rot markiert."""

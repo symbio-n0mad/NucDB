@@ -254,3 +254,43 @@ def test_main_window_jump(qapp, db, tmp_path, monkeypatch):
         assert w.peak_tab.current_hit().line.energy_kev == 1500.0
     finally:
         w.close()
+
+
+def test_old_level_selection_is_reset(tab):
+    tab.show_for("In-120")
+    line = tab.level_items[1].pen().color().name()
+    tab.selected = ("level", 1)
+    tab._apply_selection()
+    tab.selected = ("level", 2)
+    tab._apply_selection()
+    tab.selected = None
+    tab._apply_selection()
+    assert tab.level_items[1].pen().color().name() == line
+    tab.e_max.setText("1.5k")
+    tab.read_filters()
+    assert tab.e_max.styleSheet()
+    tab.e_max.setText("")
+    tab.read_filters()
+    assert not tab.e_max.styleSheet()
+
+
+def test_q_value_of_isomer_parent_from_ground_state(tmp_path):
+    from nucdb import levelscheme
+    r = create_base(tmp_path / "db")
+    upsert_source(r, {"key": "TEST", "title": "Test", "redistributable": True})
+    upsert_source(r, dict(SOURCE_RECORD))
+    write_file(r / "nuclides.json", "nuclides", [
+        {"name": "In-120", "z": 49, "a": 120, "decay_source": "TEST",
+         "values": {"half_life_s": [{"value": 3.0, "source": "TEST"}],
+                    "q_beta_minus_kev": [{"value": 5370.0, "source": "TEST"}]}},
+        {"name": "In-120m", "z": 49, "a": 120, "isomer": 1, "decay_source": "TEST",
+         "values": {"half_life_s": [{"value": 46.0, "source": "TEST"}],
+                    "level_energy_kev": [{"value": 300.0, "source": "TEST"}]}},
+        {"name": "Sn-120", "z": 50, "a": 120, "stable": True}])
+    write_file(r / "decay_modes.json", "decay_modes", [
+        {"parent": "In-120m", "mode": "B-", "daughter": "Sn-120", "branching": 1.0, "source": "TEST"}])
+    write_file(r / "levels.json", "levels", [{"nuclide": "Sn-120", "index": 0, "energy_kev": 0.0, "source": LV,
+                                              "stable": True}])
+    update_manifest(r)
+    sc = levelscheme.build(NucDB(r, overlay=False, sources="all"), "Sn-120", "In-120m")
+    assert sc.q_value_kev == pytest.approx(5670.0)

@@ -216,3 +216,10 @@ def test_dialog_scan_cancel_and_assign(qt, tmp_path):
     assert store.for_mass(3) == []
     dlg.close()
 
+
+def test_cancel_before_first_file_is_reported(tmp_path):
+    d = tmp_path / "pdfs"
+    _pdf(d / "NDS_A60.pdf")
+    s = DatasheetStore(tmp_path / "cfg.json")
+    s.add_folder(d)
+    assert s.scan_all(lambda _p: "", cancelled=lambda: True).cancelled

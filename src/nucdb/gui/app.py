@@ -38,12 +38,26 @@ def main(argv: list[str] | None = None) -> int:
     db = NucDB(location, overlay=not args.no_overlay)
     cur_dir = Path(args.curation) if args.curation else default_curation_dir()
     curation = Curation(cur_dir, db.location) if cur_dir and os.access(db.location, os.W_OK) else None
+    if args.curation and curation is None:
+        QMessageBox.warning(None, "NucDB", f"Die Datenbank {db.location} ist schreibgeschützt; der Kurationsordner "
+                                           f"{args.curation} wird nicht benutzt (keine Änderungen an der zentralen "
+                                           "Datenbank möglich).")
     w = MainWindow(db, curation)
     raw = _without_lang(sys.argv[1:] if argv is None else argv)      # nach dem Sprachwechsel gilt die neue Wahl
-    w.restart_command = ([sys.executable, *raw] if getattr(sys, "frozen", False)
-                         else [sys.executable, "-m", "nucdb.gui.app", *raw])
+    w.restart_command = _restart_command(args, raw)
     w.show()
     return app.exec()
+
+
+def _restart_command(args, raw: list[str]) -> list[str]:
+    """Befehl für den Neustart. Im Programmpaket gehen Argumente an die Kommandozeile, also dort
+    die Form „NucDB [--db X] [--no-overlay] editor [--curation K]“."""
+    if not getattr(sys, "frozen", False):
+        return [sys.executable, "-m", "nucdb.gui.app", *raw]
+    if not raw:
+        return [sys.executable]
+    return ([sys.executable] + (["--db", str(args.db)] if args.db else []) + (["--no-overlay"] if args.no_overlay else [])
+            + ["editor"] + (["--curation", str(args.curation)] if args.curation else []))
 
 
 def _without_lang(argv: list[str]) -> list[str]:

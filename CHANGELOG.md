@@ -44,6 +44,14 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   Schreiben (CSV der Peak-Suche, Vorlagen, eigene Größen, Kalibrierung der Nuklidkarte, `nucdb plot -o`) erscheinen
   als Meldung; die CSV startet im Home- bzw. zuletzt benutzten Ordner statt im Arbeitsordner. Tabwechsel ohne
   Kurationsordner lud jedes Mal die zentrale Datenbank neu (mehrere Sekunden).
+- Behoben (Bedienung): Niveauschema – frühere Auswahl blieb orange, Export ohne Endung bzw. mit Fehler ließ die
+  Exportfarben stehen, unlesbare Filterzahlen werden markiert; Q-Wert bei Isomer-Müttern (Q des Grundzustands +
+  Anregung). Plots – eine ungültige Bedingung fällt nicht mehr still weg (auch nicht in Vorlagen), der Bildexport
+  übernimmt den gezoomten Ausschnitt, Fokuswechsel in Z/N/A wechselt nicht mehr die Vorlage, Raster mit allen Zuständen
+  zeigt den Grundzustand (wie der Klick). Peak-Suche lehnt FWHM ≤ 0 ab. Suche „n“ findet wieder etwas; ein
+  ausgefiltertes Nuklid bleibt nicht gewählt. Keine DDEP-PDF-Links für Nuklide ohne eigene DDEP-Datei. Neustart des
+  Programmpakets mit Argumenten startet wieder den Editor; `--curation` auf schreibgeschützter Datenbank meldet sich.
+  Ein sofortiger Abbruch des Datenblatt-Scans wird als Abbruch gemeldet.
 
 ## 1.6.0 – 2026-12-18
 

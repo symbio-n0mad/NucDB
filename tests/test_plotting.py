@@ -609,3 +609,16 @@ def test_no_fit_on_category_axis():
     from nucdb import NucDB
     d = collect(NucDB(), PlotSpec("decay", "half_life_s", logx=True, logy=True, fit="all"))
     assert d.fits == []
+
+
+def test_invalid_condition_is_not_dropped(tab, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "warning", staticmethod(lambda *a, **k: None))
+    tab.where.setText("z >> ")
+    tab._where_changed()
+    tab.logx.toggle()                                   # andere Einstellung ändern
+    tab.refresh()
+    assert tab.data is None and "Bedingung" in tab.info.text()
+    assert tab.save_preset("x") is None
+    tab.where.setText("")
+    tab._where_changed()

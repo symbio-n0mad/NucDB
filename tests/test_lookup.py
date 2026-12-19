@@ -296,3 +296,27 @@ def test_wrong_types_do_not_crash():
     s.path.parent.mkdir(parents=True, exist_ok=True)
     s.path.write_text(json.dumps({"last": [], "order": []}), encoding="utf-8")
     assert LookupStore().last == "nudat_decay"
+
+
+def test_no_ddep_pdf_for_nuclides_without_own_file(_user_config):
+    class _N:
+        def __init__(self, ref):
+            self.fields = {"ddep_reference": ref}
+
+    class _DB:
+        def __init__(self, ref):
+            self.ref = ref
+
+        def sources(self):
+            return ["DDEP"]
+
+        def has_nuclide(self, name):
+            return True
+
+        def nuclide(self, name):
+            return _N(self.ref)
+
+    s = LookupStore()
+    with_pdf = {t.key for t in s.available(_DB("DDEP 2019"), "Co-60")}
+    without = {t.key for t in s.available(_DB("Linien aus der DDEP-Datei von Te-129m (keine eigene Datei)"), "Te-129")}
+    assert with_pdf - without and all(t.when != "ddep" for t in s.targets if t.key in without)

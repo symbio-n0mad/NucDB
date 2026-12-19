@@ -677,7 +677,12 @@ class PeakTab(QWidget):
                 if tol_unit == "%":
                     pairs = [(e, abs(e) * v / 100.0) for e in energies]
                 elif tol_unit == "fwhm":
-                    fw = self._parse(self.fwhm, self._energy_value, errors, "FWHM") or 2.0
+                    fw = self._parse(self.fwhm, self._energy_value, errors, "FWHM")
+                    if fw is None and not self.fwhm.text().strip():
+                        fw = 2.0                    # leeres Feld: Vorgabe
+                    if fw is None or fw <= 0:
+                        self._mark(self.fwhm, False)
+                        raise ValueError("FWHM muss größer als 0 sein")
                     pairs = [(e, v * fw) for e in energies]
                 else:
                     pairs = [(e, v) for e in energies]

@@ -338,8 +338,14 @@ def build(db: NucDB, nucleus: str, parent: str | None = None, flt: SchemeFilter 
             sc.parent_level = next((x for x in plv if x.state == pn.name), None) or (
                 db.level(parent, e0, tol_kev=_tol(e0)) if plv else None)
             q = {(1, 0): "q_beta_minus_kev", (-1, 0): "q_ec_kev", (-2, -4): "q_alpha_kev"}.get((nz.z - pn.z, nz.a - pn.a))
-            if q and pn.value(q) is not None:
-                sc.q_value_kev = pn.value(q) + (e0 if pn.isomer else 0.0)   # Q der Grundzustände + Anregung
+            qv = pn.value(q) if q else None
+            if q and qv is None and pn.isomer:                  # Q steht beim Grundzustand
+                try:
+                    qv = db.nuclide(nucleus_of(parent)).value(q)
+                except KeyError:
+                    qv = None
+            if q and qv is not None:
+                sc.q_value_kev = qv + (e0 if pn.isomer else 0.0)    # Q der Grundzustände + Anregung
             elif sc.same_nucleus:
                 sc.q_value_kev = e0
         dz = None if pn is None else (nz.z - pn.z, nz.a - pn.a)

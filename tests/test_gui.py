@@ -215,3 +215,23 @@ def test_decay_lines_with_digit_modes_and_edit_prefill(tmp_path):
     assert edit_text(db, "half_life_s", v) == ("609.8 s", "0.6 s")
     v = Value(value=166339713.06, source="X", unc=25245.5, text="5.2711(0.0008) a")
     assert edit_text(db, "half_life_s", v)[0] == "5.2711(0.0008) a"
+
+
+def test_search_falls_back_and_hides_stale_selection(win, qapp):
+    win.show_nuclide("Co-60")
+    win.search.setText("Na")
+    win._apply_filter()
+    assert win.current != "Co-60"
+    win.search.setText("n")                             # n-1 fehlt in den Testdaten: Teilwortsuche
+    win._apply_filter()
+    assert win.nuc_proxy.rowCount() > 0
+
+
+def test_restart_command_in_package(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from nucdb.gui.app import _restart_command
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    a = SimpleNamespace(db="X", no_overlay=False, curation=None)
+    assert _restart_command(a, ["X"])[1:] == ["--db", "X", "editor"]
+    assert _restart_command(a, []) == [sys.executable]

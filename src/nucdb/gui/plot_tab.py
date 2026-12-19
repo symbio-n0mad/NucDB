@@ -133,7 +133,7 @@ class PlotTab(QWidget):
             e.setPlaceholderText("von-bis")
             e.setToolTip(f"Bereich für {key.upper()}, z. B. 82-92, 82- (ab 82), -20 (bis 20) oder 50")
             e.setMaximumWidth(80)
-            e.editingFinished.connect(self._control_changed)
+            e.editingFinished.connect(lambda e=e: self._range_finished(e))
             self.ranges[key] = e
             row_f.addWidget(e)
         row_f.addSpacing(12)
@@ -305,11 +305,7 @@ class PlotTab(QWidget):
         text = self.where.text().strip()
         if not text:
             return None
-        try:
-            formula_field(text, self._fields)
-        except FormulaError:
-            return None
-        return text
+        return text                     # auch ungültig: collect meldet den Fehler, statt still ohne Filter zu zeichnen
 
     def _apply_spec(self, spec: PlotSpec) -> None:
         self._updating = True
@@ -331,6 +327,7 @@ class PlotTab(QWidget):
                     combo.setCurrentIndex(i)
             for key, r in (("z", spec.z_range), ("n", spec.n_range), ("a", spec.a_range)):
                 self.ranges[key].setText(format_range(r))
+                self.ranges[key].setProperty("nucdb_applied", self.ranges[key].text())
                 self.ranges[key].setStyleSheet("")
             self.bins.setValue(spec.bins or 0)
             self.logx.setChecked(spec.logx)
@@ -393,6 +390,12 @@ class PlotTab(QWidget):
         """Aktuelle Auswahl als eigene Vorlage speichern; gibt den Schlüssel zurück. Ohne ``label`` fragt
         ein Dialog nach dem Namen; eine gleichnamige eigene Vorlage wird dann erst nach Rückfrage ersetzt."""
         ask = label is None
+        if self.where.text().strip():
+            try:
+                formula_field(self.where.text().strip(), self._fields)
+            except FormulaError as e:
+                QMessageBox.warning(self, "Vorlage speichern", f"Die Bedingung ist ungültig:\n{e}")
+                return None
         if ask:
             current = self.preset.currentData() or ""
             default = self.store.presets[current[len(USER):]].label if current.startswith(USER) else ""
@@ -465,6 +468,11 @@ class PlotTab(QWidget):
             log.blockSignals(True)
             log.setChecked(f.log)
             log.blockSignals(False)
+
+    def _range_finished(self, e: QLineEdit) -> None:
+        if e.text() != e.property("nucdb_applied"):     # Fokusverlust ohne Änderung wechselt nicht die Vorlage
+            e.setProperty("nucdb_applied", e.text())
+            self._control_changed()
 
     def _control_changed(self, *_a) -> None:
         if self._updating:
@@ -791,7 +799,10 @@ class PlotTab(QWidget):
             p = p.with_suffix(".png")
         try:
             fig = Figure(figsize=tuple(self.figure.get_size_inches()))     # hell, außer „Grafiken immer dunkel“
-            draw(fig, self.data, highlight=self.current, marked=self.marked, theme=theme.export_theme())
+            out = draw(fig, self.data, highlight=self.current, marked=self.marked, theme=theme.export_theme())
+            if self.drawn is not None and out is not None:          # gezoomten Ausschnitt übernehmen
+                out.ax.set_xlim(self.drawn.ax.get_xlim())
+                out.ax.set_ylim(self.drawn.ax.get_ylim())
             fig.savefig(p, dpi=150)
         except OSError as e:
             QMessageBox.warning(self, "Export", str(e))

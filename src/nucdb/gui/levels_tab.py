@@ -302,15 +302,20 @@ class LevelSchemeTab(QWidget):
     # ------------------------------------------------------------------------------------
     # Filter
     # ------------------------------------------------------------------------------------
-    @staticmethod
-    def _num(e: QLineEdit) -> float | None:
+    def _num(self, e: QLineEdit) -> float | None:
         t = e.text().strip().replace(",", ".")
         if not t:
+            e.setStyleSheet("")
             return None
         try:
-            return float(t)
+            v = float(t)
         except ValueError:
+            from .peak_tab import invalid_style
+            e.setStyleSheet(invalid_style())
+            self.message.emit(f"Zahl nicht lesbar: {e.text()} (Filter nicht angewandt)", 5000)
             return None
+        e.setStyleSheet("")
+        return v
 
     def read_filters(self) -> SchemeFilter:
         hl = None
@@ -642,6 +647,7 @@ class LevelSchemeTab(QWidget):
             item = _Arrow(path)
             bold = x.state is not None and x.energy_kev > 0 or x.index == parent_state
             item.setPen(QPen(col["highlight"] if x.index == parent_state else col["line"], 2.2 if bold else 1.2))
+            item.setData(2, QPen(item.pen()))           # Grundzustand der Linie (für das Abwählen)
             item.setData(0, "level")
             item.setData(1, x.index)
             item.setToolTip(self._level_tip(x))
@@ -850,7 +856,8 @@ class LevelSchemeTab(QWidget):
             item.setZValue(2 if i in hl else 1)
         sel_level = self.selected[1] if self.selected and self.selected[0] == "level" else None
         for idx, item in self.level_items.items():
-            pen = item.pen()
+            base = item.data(2)
+            pen = QPen(base) if isinstance(base, QPen) else item.pen()
             if idx == sel_level:
                 pen.setColor(self._col["highlight"])
             item.setPen(pen)
@@ -1010,10 +1017,14 @@ class LevelSchemeTab(QWidget):
                     w.writerow([f"# {self._title()}; Quelle ENSDF-LEVELS (nicht weitergeben)"])
                     w.writerows(self.data.rows())
             else:
-                with theme.exporting():              # Export hell, außer „Grafiken immer dunkel“
-                    self.render()
-                    export_scene(self.scene, path, scheme(self)["background"], title=self._title())
-                self.render()
+                if not path.suffix:
+                    path = path.with_suffix(".svg")
+                try:
+                    with theme.exporting():          # Export hell, außer „Grafiken immer dunkel“
+                        self.render()
+                        export_scene(self.scene, path, scheme(self)["background"], title=self._title())
+                finally:
+                    self.render()                    # auch nach einem Fehler wieder in Anzeigefarben
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "Export", str(e))
             return None
