@@ -48,8 +48,15 @@ DEFAULT_STATE: dict[str, Any] = {
     "hl_lo": "", "hl_hi": "", "a_lo": "", "a_hi": "", "z_lo": "", "z_hi": "", "n_lo": "", "n_hi": "",
     "state": "all", "decay": [], "user_only": False,
     "group": GROUP_NONE, "group_exclude": False, "group_root": "", "group_list": "",
-    "extra": [], "view": 0, "others": 5,
+    "extra": [], "view": 0, "others": 5, "hl_parents": False,
 }
+
+#: Mitgelieferte Voreinstellungen (nur die Filter; Energie, Toleranz und Ansicht bleiben)
+BUILTIN_PRESETS: dict[str, dict[str, Any]] = {
+    "Langlebige und Kettenglieder (T½ ≥ 1 h)": {"hl_lo": "1 h", "hl_parents": True},
+}
+#: Felder, die eine mitgelieferte Voreinstellung nicht verändert
+_PRESET_KEEP = ("energy", "mode", "tol", "tol_unit", "fwhm", "view", "others", "filters_visible", "live")
 
 
 def _g(x: float | None, digits: int = 8) -> str:
@@ -263,6 +270,12 @@ class PeakTab(QWidget):
             gl.addWidget(lab, i, 0)
             gl.addWidget(lo, i, 1)
             gl.addWidget(hi, i, 2)
+        self.hl_parents = QCheckBox("mit Mutternukliden")
+        self.hl_parents.setToolTip(
+            "T½-Filter mit der längsten Halbwertszeit der Mutternuklide (Zweige ab 0,01 %): kurzlebige "
+            "Kettenglieder wie Tl-208 (3 min) oder Pa-234m (1,2 min) zählen mit Th-232 bzw. U-238 und bleiben "
+            "stehen, kurzlebige Nuklide ohne langlebige Mutter wie Cl-40 fallen weg.")
+        gl.addWidget(self.hl_parents, 0, 3)
         self.state = QComboBox()
         for k, t in STATES.items():
             self.state.addItem(t, k)
@@ -499,7 +512,8 @@ class PeakTab(QWidget):
             e.textChanged.connect(self._changed)
         for c in (self.mode, self.tol_unit, self.beta_energy, self.state, self.group, self.group_exclude):
             c.currentIndexChanged.connect(self._changed)
-        for cb in (*self.list_checks.values(), *self.decay_checks.values(), self.hide_unknown, self.user_only):
+        for cb in (*self.list_checks.values(), *self.decay_checks.values(), self.hide_unknown, self.user_only,
+                   self.hl_parents):
             cb.toggled.connect(self._changed)
         self.group_list.textChanged.connect(self._changed)
 
@@ -723,6 +737,7 @@ class PeakTab(QWidget):
             max_energy_unc_kev=self._parse(self.max_unc, self._energy_value, errors, "ΔE"),
             half_life_s=(self._parse(self.hl_lo, self._half_life, errors, "T½"),
                          self._parse(self.hl_hi, self._half_life, errors, "T½")),
+            half_life_parents=self.hl_parents.isChecked(),
             a=(self._parse(self.a_lo, self._int, errors, "A"), self._parse(self.a_hi, self._int, errors, "A")),
             z=(self._parse(self.z_lo, self._z, errors, "Z"), self._parse(self.z_hi, self._z, errors, "Z")),
             n=(self._parse(self.n_lo, self._int, errors, "N"), self._parse(self.n_hi, self._int, errors, "N")),
@@ -951,7 +966,8 @@ class PeakTab(QWidget):
             "beta_energy": self.beta_energy.currentData(),
             "int_lo": self.int_lo.text(), "int_hi": self.int_hi.text(), "hide_unknown": self.hide_unknown.isChecked(),
             "max_unc": self.max_unc.text(),
-            "hl_lo": self.hl_lo.text(), "hl_hi": self.hl_hi.text(), "a_lo": self.a_lo.text(), "a_hi": self.a_hi.text(),
+            "hl_lo": self.hl_lo.text(), "hl_hi": self.hl_hi.text(), "hl_parents": self.hl_parents.isChecked(),
+            "a_lo": self.a_lo.text(), "a_hi": self.a_hi.text(),
             "z_lo": self.z_lo.text(), "z_hi": self.z_hi.text(), "n_lo": self.n_lo.text(), "n_hi": self.n_hi.text(),
             "state": self.state.currentData(),
             "decay": [k for k, cb in self.decay_checks.items() if cb.isChecked()],
@@ -980,6 +996,7 @@ class PeakTab(QWidget):
             for k, cb in self.decay_checks.items():
                 cb.setChecked(k in (st.get("decay") or []))
             self.hide_unknown.setChecked(bool(st.get("hide_unknown")))
+            self.hl_parents.setChecked(bool(st.get("hl_parents")))
             self.user_only.setChecked(bool(st.get("user_only")) and self.user_only.isEnabled())
             self.group_list.setPlainText(str(st.get("group_list") or ""))
             self._clear_extra()
@@ -1034,21 +1051,35 @@ class PeakTab(QWidget):
         self.preset.blockSignals(True)
         self.preset.clear()
         self.preset.addItem("(keine)", None)
-        for name in sorted(self.presets(), key=str.casefold):
+        own = self.presets()
+        for name in BUILTIN_PRESETS:
             self.preset.addItem(name, name)
+        for name in sorted(own, key=str.casefold):
+            if name not in BUILTIN_PRESETS:
+                self.preset.addItem(name, name)
         i = self.preset.findData(select) if select else 0
         self.preset.setCurrentIndex(max(i, 0))
         self.preset.blockSignals(False)
-        self.btn_del_preset.setEnabled(self.preset.currentData() is not None)
+        self._update_delete_button()
+
+    def _update_delete_button(self) -> None:
+        """Löschen nur für eigene Voreinstellungen (mitgelieferte bleiben)."""
+        name = self.preset.currentData()
+        self.btn_del_preset.setEnabled(name is not None and name in self.presets())
 
     def _preset_chosen(self, _i: int = 0) -> None:
         name = self.preset.currentData()
-        self.btn_del_preset.setEnabled(name is not None)
+        self._update_delete_button()
         if name is not None:
             self.apply_preset(name)
 
     def apply_preset(self, name: str) -> None:
-        st = dict(self.presets().get(name) or {})
+        own = self.presets()
+        if name not in own and name in BUILTIN_PRESETS:
+            cur = self.get_state()
+            st = {**DEFAULT_STATE, **{k: cur[k] for k in _PRESET_KEEP if k in cur}, **BUILTIN_PRESETS[name]}
+        else:
+            st = dict(own.get(name) or {})
         if not st.get("energy"):                 # Voreinstellung ohne Energie: aktuelle Energie behalten
             st["energy"] = self.energy.text()
         self.set_state(st)
@@ -1096,6 +1127,7 @@ class PeakTab(QWidget):
         st, d = self.get_state(), DEFAULT_STATE
         keys = ("beta_energy", "int_lo", "int_hi", "hide_unknown", "max_unc", "hl_lo", "hl_hi", "a_lo", "a_hi",
                 "z_lo", "z_hi", "n_lo", "n_hi", "state", "user_only", "group")
+        # „mit Mutternukliden“ verändert nur einen gesetzten T½-Filter, zählt also nicht extra
         n = sum(1 for k in keys if st[k] != d[k])
         return n + bool(st["decay"]) + len(st["extra"]) + (set(st["lists"]) != set(d["lists"]))
 

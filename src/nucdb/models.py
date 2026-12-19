@@ -258,6 +258,10 @@ class DecayMode(_Extra):
     #: Teilzweig mit derselben Tochter wie sein Hauptzweig (z. B. EC innerhalb von B+): nur Information,
     #: zählt in Ketten nicht zusätzlich.
     informational: bool = False
+    #: ``effective_branching`` wurde gekürzt, weil die effektiven Anteile dieser Quelle zusammen mehr als
+    #: 1 ergaben (seit Spezifikation 1.6); ``branching_sum`` ist dann die Summe vor dem Kürzen.
+    normalized: bool = False
+    branching_sum: float | None = None
 
     @property
     def parent_mode(self) -> str | None:

@@ -23,7 +23,9 @@ erscheinen auch die nicht bevorzugten Werte.</p>
 <h3>Linie zuordnen</h3>
 <p>Im Tab <b>Peak-Suche</b> eine oder mehrere Energien in keV eingeben, getrennt durch Semikolon. Nuklide, die
 mehrere Peaks erklären, stehen oben. Ein Doppelklick öffnet das Nuklid. Mit einer lokalen Datenbank blenden die Häkchen
-<i>Übergang</i> und <i>Kaskade</i> Start- und Endniveau der Linie sowie Kaskadenpartner mit Summenpeak ein.</p>
+<i>Übergang</i> und <i>Kaskade</i> Start- und Endniveau der Linie sowie Kaskadenpartner mit Summenpeak ein. Die
+mitgelieferte Voreinstellung <i>Langlebige und Kettenglieder (T½ ≥ 1 h)</i> blendet kurzlebige Kandidaten ohne
+langlebige Mutter aus (Cl-40 bei 1460,8 keV), Kettenglieder wie Tl-208 bleiben (<i>T½ mit Mutternukliden</i>).</p>
 <h3>Zerfallsreihen</h3>
 <p>Der Tab <b>Zerfallsreihen</b> zeigt die vier natürlichen Reihen und über <i>Kette ab …</i> jede andere Kette. Ein
 Klick auf ein Nuklid hebt seine Wege hervor und zeigt rechts Anteil, Zerfallswege und Linien; Doppelklick öffnet es,
@@ -87,7 +89,9 @@ are not preferred.</p>
 <h3>Identify a line</h3>
 <p>In the <b>Peak search</b> tab, enter one or more energies in keV, separated by semicolons. Nuclides that explain
 several peaks are listed first. Double-clicking opens the nuclide. With a local database, the check boxes
-<i>Transition</i> and <i>Cascade</i> show the start and end level of the line and cascade partners with sum peak.</p>
+<i>Transition</i> and <i>Cascade</i> show the start and end level of the line and cascade partners with sum peak. The
+built-in preset <i>Long-lived and chain members (T½ ≥ 1 h)</i> hides short-lived candidates without a long-lived parent
+(Cl-40 at 1460.8 keV), while chain members such as Tl-208 stay (<i>T½ with parent nuclides</i>).</p>
 <h3>Decay series</h3>
 <p>The <b>Decay series</b> tab shows the four natural series and, via <i>Chain from …</i>, any other chain. Clicking a
 nuclide highlights its paths and shows fraction, decay modes and lines on the right; double-clicking opens it, the arrow

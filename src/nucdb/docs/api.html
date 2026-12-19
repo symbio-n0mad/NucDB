@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="d4b803f494c2c40be17ae4f4563fd44fb602bb8fb2282f3ad0451f1fe2df1d5b">
+<meta name="nucdb-source" content="ed05f625391cf976967c9366e752bf3048e838f1fee45efb0d3ded3c45d5cf9d">
 <title>NucDB – API-Referenz</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -76,7 +76,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="api-referenz">API-Referenz</h1>
-<p>Lese-API des Pakets <code>nucdb</code> 1.6.0 (Spezifikation 1.5.0), erzeugt aus den Docstrings. Einstieg: <code>from nucdb import NucDB; db = NucDB()</code>; Überblick in der Spezifikation, Abschnitt 9. Gebraucht wird nur die Standardbibliothek.</p>
+<p>Lese-API des Pakets <code>nucdb</code> 1.6.0 (Spezifikation 1.6.0), erzeugt aus den Docstrings. Einstieg: <code>from nucdb import NucDB; db = NucDB()</code>; Überblick in der Spezifikation, Abschnitt 9. Gebraucht wird nur die Standardbibliothek.</p>
 <h2 id="klasse-nucdb">Klasse <code>NucDB</code></h2>
 <p class="sig">NucDB(path: str | os.PathLike | None = None, *, overlay: bool | str | os.PathLike = True, sources: str = selected)</p>
 
@@ -345,9 +345,9 @@ für sie gilt die Molmasse des jeweiligen Nuklids (<code>Nuclide.molar_mass</cod
 
 <p>Molmasse des Elements in natürlicher Isotopenzusammensetzung, M = A_r · M_u.</p>
 <h2 id="klasse-decaymode">Klasse <code>DecayMode</code></h2>
-<p class="sig">DecayMode(parent: str, mode: str | None, daughter: str | None, branching: float | None, source: str, branching_unc: float | None = None, q_value_kev: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False, effective_branching: float | None = None, informational: bool = False) -&gt; None</p>
+<p class="sig">DecayMode(parent: str, mode: str | None, daughter: str | None, branching: float | None, source: str, branching_unc: float | None = None, q_value_kev: float | None = None, fields: dict = &lt;factory&gt;, user: bool = False, effective_branching: float | None = None, informational: bool = False, normalized: bool = False, branching_sum: float | None = None) -&gt; None</p>
 
-<p>DecayMode(parent: 'str', mode: 'str | None', daughter: 'str | None', branching: 'float | None', source: 'str', branching_unc: 'float | None' = None, q_value_kev: 'float | None' = None, fields: 'dict' = <factory>, user: 'bool' = False, effective_branching: 'float | None' = None, informational: 'bool' = False)</p>
+<p>DecayMode(parent: 'str', mode: 'str | None', daughter: 'str | None', branching: 'float | None', source: 'str', branching_unc: 'float | None' = None, q_value_kev: 'float | None' = None, fields: 'dict' = <factory>, user: 'bool' = False, effective_branching: 'float | None' = None, informational: 'bool' = False, normalized: 'bool' = False, branching_sum: 'float | None' = None)</p>
 <h3 id="decaymodeparent_mode"><code>DecayMode.parent_mode</code></h3>
 <p><em>Eigenschaft</em></p>
 <h2 id="klasse-emission">Klasse <code>Emission</code></h2>
@@ -419,7 +419,7 @@ Niveau unbekannter Lage. <code>state</code>: Name des Zustands in nuclides.json,
 <h2 id="fehler-nuclidenameerror">Fehler <code>NuclideNameError</code></h2>
 <p>Der Text lässt sich keinem Nuklid zuordnen.</p>
 <h2 id="konstante-schema_version">Konstante <code>SCHEMA_VERSION</code></h2>
-<p><code>SCHEMA_VERSION = '1.5.0'</code></p>
+<p><code>SCHEMA_VERSION = '1.6.0'</code></p>
 <h2 id="konstante-practically_stable_s">Konstante <code>PRACTICALLY_STABLE_S</code></h2>
 <p><code>PRACTICALLY_STABLE_S = 3.155692608e+22</code></p>
 <h2 id="modul-nucdbnames">Modul <code>nucdb.names</code></h2>

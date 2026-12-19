@@ -161,6 +161,13 @@ Prompt-Gammas aus EGAF (lokal) tragen `fields["primary"]`, `start_level_kev`, `e
 wer beide vergleichen will, gibt `all_sources=True` an. Lokale Datenbanken haben keine Importgrenzen (auch Linien
 unter 0,1 % und Nuklide mit T½ < 1 s, `manifest.json` → `import`); wer Kandidaten zählt, filtert selbst nach Intensität.
 
+### 1.6c Gekürzte Zerfallsanteile (ab Spezifikation 1.6)
+
+Nichts zu tun, wer schon `effective_branching` verwendet: Die Anteile einer Mutter ergeben jetzt zusammen
+höchstens 1 (Spezifikation 4.6). Betroffen sind rund 150 Mütter, meist um weniger als 1 % (Co-60m: IT 0,9975
+statt 1). Wer die Kürzung zeigen will, liest `DecayMode.normalized` und `DecayMode.branching_sum`. Eigene
+Kürzungen wie `min(1, 1/Σb)` können bleiben, sie bewirken dann nichts mehr.
+
 ### 1.7 Was nicht geht
 
 - Die zentrale Datenbank nicht verändern. Eigene Nuklide und Werte gehen über `db.user`

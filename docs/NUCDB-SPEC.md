@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.5** · Stand 2026-12-18 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0
+**Version der Spezifikation: 1.6** · Stand 2026-12-19 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 im nächsten Paket
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -269,6 +269,15 @@ angegebenen Tochter führt. Beim Hauptzweig werden die Teilzweige mit anderer To
 (Li-11: `B-` → Be-11 effektiv 6 %). Teilzweige mit derselben Tochter wie ihr Hauptzweig sind nur
 Information (`informational`) und zählen in Ketten nicht doppelt. Konsumenten, die Ketten oder
 Aktivitäten rechnen, verwenden **immer** `effective_branching`.
+
+**Gekürzte Anteile** (seit 1.6): Ergeben die effektiven Anteile einer Mutter aus einer Quelle zusammen mehr
+als 1 (mehr als 10⁻⁶ darüber), kürzt die Lese-API sie auf 1. NUBASE schreibt einen beherrschenden Zweig oft als
+100 % („≈ 100“, also der Rest) und nennt kleine Zweige dazu (Co-60m: IT 100 %, β⁻ 0,25 %). Gibt es genau
+einen Zweig mit 100 %, verliert nur er den Überschuss (Co-60m: IT effektiv 0,9975); sonst werden alle Zweige
+der Quelle im gleichen Verhältnis verkleinert. Gekürzte Zweige tragen `normalized = True` und
+`branching_sum` (die Summe vor dem Kürzen, Co-60m: 1,0025); `branching` bleibt der Wert der Quelle.
+In der verteilten Datenbank betrifft das rund 150 Mütter, davon nur 25 um mehr als 1 %. Die Datei selbst
+ändert sich nicht.
 
 ### 4.6a `isomer_feeding.json`
 
@@ -688,6 +697,8 @@ db.element("U").atomic_weight, db.element("U").molar_mass()  # 238.02891, Standa
 db.element("C").atomic_weight_interval                        # (12.0096, 12.0116); None ohne Intervall
 units.convert(1, "g", "u"); units.convert(1, "Ci/mmol", "GBq/µmol")   # neue Einheiten (6a)
 [m.effective_branching for m in db.decay_modes("Bi-212")]
+[(m.mode, m.effective_branching, m.normalized, m.branching_sum) for m in db.decay_modes("Co-60m")]
+                                               # IT 0.9975 gekürzt (Summe 1.0025), B- 0.0025 (seit 1.6, 4.6)
 db.decay_modes("Mo-99")                        # B- → Tc-99m 0.878 und B- → Tc-99 0.122 (Isomer-Fütterung)
 db.isomer_feedings("Mo-99")                    # Rohdaten der Fütterung
 db.source("NUBASE2020").citation
@@ -770,3 +781,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.3 (Text) | 2026-12-16 | Nur Text und Daten, Format und `schema_version` unverändert: DDEP ist nicht mehr in der verteilten Datenbank, sondern nur noch in lokalen (4.12), weil keine Erlaubnis zur Weitergabe belegt ist; Ausnahmen von den ENSDF-Importgrenzen (4.1); Lizenz der Daten je Quelle statt pauschal CC BY 4.0 (4.1, 4.2); Hinweis zu sehr seltenen Zweigen in Ketten (9) |
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
 | 1.5 | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
+| 1.6 | 2026-12-19 | Effektive Anteile einer Mutter je Quelle zusammen höchstens 1 (4.6): Überschuss geht vom einzigen 100-%-Zweig ab, sonst anteilig; neue Attribute `DecayMode.normalized` und `DecayMode.branching_sum`. `nucdb chain --csv` hat die Spalte `normalized` am Ende. Format der Datenbank unverändert, voll kompatibel zu 1.5; nur Zahlenwerte von `effective_branching` ändern sich bei den betroffenen Müttern |

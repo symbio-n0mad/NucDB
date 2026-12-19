@@ -109,6 +109,23 @@ def test_peak_search_modes_lists_presets(win):
     assert len(t._extra_rows) == 1
 
 
+def test_builtin_preset_long_lived(win):
+    from nucdb.gui.peak_tab import BUILTIN_PRESETS
+    t = win.peak_tab
+    name = next(iter(BUILTIN_PRESETS))
+    assert t.preset.findData(name) > 0
+    t.energy.setText("609.3")
+    t.a_lo.setText("200")
+    t.preset.setCurrentIndex(t.preset.findData(name))
+    t._preset_chosen()
+    assert t.hl_lo.text() == "1 h" and t.hl_parents.isChecked() and t.a_lo.text() == ""
+    assert t.energy.text() == "609.3"
+    assert not t.btn_del_preset.isEnabled()             # mitgeliefert: nicht löschbar
+    assert t.get_state()["hl_parents"] is True
+    q = t.build_query()[1]
+    assert q.half_life_parents and q.half_life_s[0] == pytest.approx(3600.0)
+
+
 def test_peak_search_restores_last_state(qapp, db, dbdir, tmp_path):
     w = MainWindow(db, Curation(tmp_path / "curation", dbdir))
     w.peak_tab.energy.setText("609.3")

@@ -90,6 +90,12 @@ Nuklids.
 
 ## 5. Zerfallsketten
 
+**Effektiver Anteil** (`db.decay_modes`, Spezifikation 4.6): Vom Hauptzweig $b_H$ werden die Teilzweige $b_k$ mit
+anderer Tochter abgezogen, $b_\mathrm{eff} = \max(b_H - \sum_k b_k,\ 0)$. Ist danach die Summe $S$ der effektiven Anteile
+einer Quelle größer als $1 + 10^{-6}$, wird gekürzt: Gibt es genau einen Zweig mit $b_\mathrm{eff} = 1$ (NUBASE „≈ 100 %“),
+wird er zu $1 - (S - 1)$, sonst wird jeder Anteil zu $b_\mathrm{eff}/S$. Beispiel Co-60m: IT 100 % und β⁻ 0,25 % ergeben
+IT 99,75 %.
+
 **Anteil über ein Nuklid** (Tab „Zerfallsreihen“, `series._fractions`): Die Nuklide werden so sortiert, dass jede Mutter
 vor ihren Töchtern steht. Dann gilt, beginnend mit $f(\mathrm{Mutter}) = 1$, für jeden Hauptweg $n \to d$ mit Anteil $b$:
 
@@ -152,7 +158,15 @@ Sonderlinien ohne Nuklid ($b \cdot g$ = 0,5).
 
 $$\mathrm{erklärte\ Peaks} = \#\{\,i : \mathrm{Nuklid\ hat\ Treffer\ bei}\ E_i\,\}, \qquad \mathrm{Nuklidbewertung} = \sum_i \max_{h\ \mathrm{bei}\ E_i} \mathrm{score}(h)$$
 
-Sortiert wird nach erklärten Peaks, dann nach Bewertung, dann nach $|d|$. Die **Gegenprobe** zeigt die stärksten
+Sortiert wird nach erklärten Peaks, dann nach Bewertung, dann nach $|d|$.
+
+**T½-Filter mit Mutternukliden.** Mit dem Häkchen „mit Mutternukliden“ prüft der T½-Filter statt der eigenen
+Halbwertszeit
+
+$$T_{1/2}^\mathrm{nach}(X) = \max\left(T_{1/2}(X),\ \max_{M \in \mathrm{Vorfahren}(X)} T_{1/2}(M)\right)$$
+
+über alle Nuklide, die über Zweige mit $b_\mathrm{eff} \geq 10^{-4}$ zu $X$ zerfallen. So bleibt Tl-208 (3 min) mit
+Th-232 im Ergebnis, Cl-40 (1,4 min) fällt bei einer Untergrenze von 1 h weg. Die **Gegenprobe** zeigt die stärksten
 weiteren Linien eines Nuklids, die nicht unter den gesuchten Peaks sind: Fehlen starke Linien im Spektrum, spricht
 das gegen das Nuklid.
 

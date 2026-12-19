@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="85f731dc5cbd07f1f115e20a870b17ef8cee38d18647b6971d62873b3a795602">
+<meta name="nucdb-source" content="f8bcb2bc2c2f819e96da88d533e74bfdf67b7b17678f2f41df94f31dd8fc51e2">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -65,7 +65,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-handbuch">NucDB – Handbuch</h1>
-<p><strong>Paket 1.6.0 · Spezifikation 1.5</strong> · Stand 2026-12-18</p>
+<p><strong>Paket 1.6.0 · Spezifikation 1.6</strong> · Stand 2026-12-19</p>
 <p>NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
 Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
@@ -212,7 +212,8 @@ Zeile der sichtbaren Tabelle und fragt immer nach.</p>
   ≥ 1 h, ≥ 1 a …) oder eintippen (<code>10 min</code>, <code>2,5 h</code>, <code>1e6 a</code>); stabile Nuklide bleiben immer
   sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
   mit Quelle; <em>Ansicht → Werte aller Quellen zeigen</em> blendet auch nicht bevorzugte Werte ein. Werte
-  lassen sich mit Doppelklick ändern (siehe unten).</li>
+  lassen sich mit Doppelklick ändern (siehe unten). Ergeben die Zerfallsanteile einer Quelle zusammen mehr als
+  100 %, steht beim effektiven Anteil „gekürzt“ (Spezifikation 4.6; Co-60m: IT 99,75 % statt 100 %).</li>
 <li><strong>Peak-Suche:</strong> Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
   siehe unten.</li>
 <li><strong>Zerfallsreihen:</strong> die vier natürlichen Reihen und jede andere Kette als Schema, siehe unten.</li>
@@ -342,7 +343,9 @@ verteilten Datenbank fehlen die Niveaus, dann sind die Häkchen grau.</p>
   aus und stehen immer als eigene Liste in der Tabelle; sie werden nie als Zerfallslinie ausgegeben.
   Dazu Intensität von–bis (%), „Linien ohne Intensität ausblenden“ und eine Höchstgrenze für die
   Energieunsicherheit.</li>
-<li><em>Kern:</em> T½ von–bis (mit Einheit, auch <code>∞</code>), A, Z (Zahl oder Elementsymbol), N, nur Grundzustände
+<li><em>Kern:</em> T½ von–bis (mit Einheit, auch <code>∞</code>), wahlweise <em>mit Mutternukliden</em> (dann zählt die längste
+  Halbwertszeit der Nuklide, die es nachliefern: Tl-208 mit 3 min bleibt über Th-232 stehen, Cl-40 mit 1,4 min
+  fällt bei „von 1 h“ weg), A, Z (Zahl oder Elementsymbol), N, nur Grundzustände
   oder nur Isomere, Zerfallsart (α, β⁻, β⁺/EC, IT, SF), nur eigene Einträge. Bei Prompt-Gammas zählt
   das Target, bei Aktivierungslinien das Produkt. Sonderlinien gehören zu keinem Kern und entfallen,
   sobald ein Kern- oder Gruppenfilter gesetzt ist.</li>
@@ -353,7 +356,10 @@ verteilten Datenbank fehlen die Niveaus, dann sind die Häkchen grau.</p>
   (z. B. <code>q_alpha_kev</code> von 4000, <code>b_a_mev</code> bis 8).</li>
 </ul>
 <p>Ungültige Eingaben werden rot markiert und bei der Suche übergangen.</p>
-<p><strong>Voreinstellungen:</strong> „Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
+<p><strong>Voreinstellungen:</strong> Mitgeliefert ist <em>Langlebige und Kettenglieder (T½ ≥ 1 h)</em>: T½ ab 1 h mit Mutternukliden,
+sonst Standardfilter. Das blendet kurzlebige Kandidaten ohne Nachlieferung aus, die sonst wegen starker Linien
+oben stehen (bei 1460,8 keV Cl-40 vor K-40). Für Aktivierungsanalysen mit kurzlebigen Produkten passt sie nicht.
+„Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
 „Filter zurücksetzen“ stellt den Standard her. Der letzte Zustand wird beim nächsten Start
 wiederhergestellt.</p>
 <p><strong>Ergebnis:</strong> Doppelklick öffnet das Nuklid. Ist die Nuklidkarte offen und <em>Ansicht → Nuklidkarte folgt der Auswahl</em> an,

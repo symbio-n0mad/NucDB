@@ -1,6 +1,6 @@
 # NucDB – Handbuch
 
-**Paket 1.6.0 · Spezifikation 1.5** · Stand 2026-12-18
+**Paket 1.6.0 · Spezifikation 1.6** · Stand 2026-12-19
 
 NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
@@ -119,7 +119,8 @@ Zeile der sichtbaren Tabelle und fragt immer nach.
   ≥ 1 h, ≥ 1 a …) oder eintippen (`10 min`, `2,5 h`, `1e6 a`); stabile Nuklide bleiben immer
   sichtbar, eine ungültige Eingabe wird rot. Rechts Werte, Zerfallswege und alle Strahlungsarten
   mit Quelle; *Ansicht → Werte aller Quellen zeigen* blendet auch nicht bevorzugte Werte ein. Werte
-  lassen sich mit Doppelklick ändern (siehe unten).
+  lassen sich mit Doppelklick ändern (siehe unten). Ergeben die Zerfallsanteile einer Quelle zusammen mehr als
+  100 %, steht beim effektiven Anteil „gekürzt“ (Spezifikation 4.6; Co-60m: IT 99,75 % statt 100 %).
 - **Peak-Suche:** Linien bei einer oder mehreren Energien mit Bewertung und vielen Filtern,
   siehe unten.
 - **Zerfallsreihen:** die vier natürlichen Reihen und jede andere Kette als Schema, siehe unten.
@@ -244,7 +245,9 @@ verteilten Datenbank fehlen die Niveaus, dann sind die Häkchen grau.
   aus und stehen immer als eigene Liste in der Tabelle; sie werden nie als Zerfallslinie ausgegeben.
   Dazu Intensität von–bis (%), „Linien ohne Intensität ausblenden“ und eine Höchstgrenze für die
   Energieunsicherheit.
-- *Kern:* T½ von–bis (mit Einheit, auch `∞`), A, Z (Zahl oder Elementsymbol), N, nur Grundzustände
+- *Kern:* T½ von–bis (mit Einheit, auch `∞`), wahlweise *mit Mutternukliden* (dann zählt die längste
+  Halbwertszeit der Nuklide, die es nachliefern: Tl-208 mit 3 min bleibt über Th-232 stehen, Cl-40 mit 1,4 min
+  fällt bei „von 1 h“ weg), A, Z (Zahl oder Elementsymbol), N, nur Grundzustände
   oder nur Isomere, Zerfallsart (α, β⁻, β⁺/EC, IT, SF), nur eigene Einträge. Bei Prompt-Gammas zählt
   das Target, bei Aktivierungslinien das Produkt. Sonderlinien gehören zu keinem Kern und entfallen,
   sobald ein Kern- oder Gruppenfilter gesetzt ist.
@@ -256,7 +259,10 @@ verteilten Datenbank fehlen die Niveaus, dann sind die Häkchen grau.
 
 Ungültige Eingaben werden rot markiert und bei der Suche übergangen.
 
-**Voreinstellungen:** „Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
+**Voreinstellungen:** Mitgeliefert ist *Langlebige und Kettenglieder (T½ ≥ 1 h)*: T½ ab 1 h mit Mutternukliden,
+sonst Standardfilter. Das blendet kurzlebige Kandidaten ohne Nachlieferung aus, die sonst wegen starker Linien
+oben stehen (bei 1460,8 keV Cl-40 vor K-40). Für Aktivierungsanalysen mit kurzlebigen Produkten passt sie nicht.
+„Speichern …“ legt die Filter unter einem Namen ab (wahlweise mit Energien),
 „Filter zurücksetzen“ stellt den Standard her. Der letzte Zustand wird beim nächsten Start
 wiederhergestellt.
 

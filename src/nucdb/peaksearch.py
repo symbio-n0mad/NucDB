@@ -71,6 +71,8 @@ NATURAL = "Natürliche Radionuklide (U/Th-Reihen, primordial, kosmogen)"
 GROUPS = [*CHAIN_GROUPS, NATURAL, *STATIC_GROUPS]
 
 DECAY_CATEGORIES = ("α", "β⁻", "β⁺/EC", "IT", "SF")
+#: Kleinster effektiver Zweig, über den ein Mutternuklid als Nachlieferung zählt (0,01 %)
+SUPPORT_MIN_BRANCHING = 1e-4
 STATES = {"all": "alle Zustände", "ground": "nur Grundzustände", "isomer": "nur Isomere"}
 
 
@@ -123,6 +125,8 @@ class Query:
     max_energy_unc_kev: float | None = None
     # Kernfilter
     half_life_s: tuple[float | None, float | None] = (None, None)
+    #: T½-Filter mit der längsten Halbwertszeit der Mutternuklide (:meth:`PeakSearcher.supported_half_life`)
+    half_life_parents: bool = False
     a: tuple[int | None, int | None] = (None, None)
     z: tuple[int | None, int | None] = (None, None)
     n: tuple[int | None, int | None] = (None, None)
@@ -259,11 +263,57 @@ class PeakSearcher:
         self._index: dict[tuple, tuple[list[float], list[tuple[Any, str | None]]]] = {}
         self._groups: dict[str, frozenset[str]] = {}
         self._cascades: dict[tuple, list[CascadePartner]] = {}
+        self._parents: dict[str, list[str]] | None = None
+        self._supported: dict[str, float | None] = {}
 
     def reset(self) -> None:
         self._index.clear()
         self._groups.clear()
         self._cascades.clear()
+        self._parents = None
+        self._supported.clear()
+
+    # --- Nachlieferung durch Mutternuklide -----------------------------------------------------
+    def parents_of(self, name: str) -> list[str]:
+        """Nuklide, die mit einem effektiven Anteil ab :data:`SUPPORT_MIN_BRANCHING` zu ``name`` zerfallen."""
+        if self._parents is None:
+            out: dict[str, list[str]] = {}
+            for n in self.db.nuclides():
+                for m in self.db.decay_modes(n.name):
+                    if (m.daughter and not m.informational and m.effective_branching is not None
+                            and m.effective_branching >= SUPPORT_MIN_BRANCHING):
+                        out.setdefault(m.daughter, []).append(n.name)
+            self._parents = out
+        return list(self._parents.get(name, []))
+
+    def supported_half_life(self, name: str) -> float | None:
+        """Längste Halbwertszeit von ``name`` und allen seinen Vorfahren in den Zerfallswegen.
+
+        So zählt ein kurzlebiges Kettenglied wie Tl-208 (3 min) mit der Halbwertszeit, mit der es
+        nachgeliefert wird (Th-232 über Th-228); Cl-40 (1,4 min) hat keine langlebige Mutter.
+        ``None``, wenn keine Halbwertszeit bekannt ist.
+        """
+        if name in self._supported:
+            return self._supported[name]
+        nucs = self.db._nuclide_map()
+        best: float | None = None
+        seen: set[str] = set()
+        todo = [name]
+        while todo:
+            cur = todo.pop()
+            if cur in seen:
+                continue
+            seen.add(cur)
+            if cur != name and cur in self._supported:          # schon bekannt: ganze Vorfahrenkette
+                hl = self._supported[cur]
+            else:
+                n = nucs.get(cur)
+                hl = None if n is None else n.half_life_s
+                todo.extend(self.parents_of(cur))
+            if hl is not None and (best is None or hl > best):
+                best = hl
+        self._supported[name] = best
+        return best
 
     # --- Niveaus und Kaskaden (nur mit decay_placement.json, also lokalen Datenbanken) -------
     def placement(self, line: Any) -> Any:
@@ -412,7 +462,8 @@ class PeakSearcher:
             n = None if name is None else nucs.get(name)
             if n is None:
                 return not needs
-            if not (in_range(n.half_life_s, q.half_life_s) and in_range(n.a, q.a) and in_range(n.z, q.z)
+            hl = self.supported_half_life(n.name) if q.half_life_parents else n.half_life_s
+            if not (in_range(hl, q.half_life_s) and in_range(n.a, q.a) and in_range(n.z, q.z)
                     and in_range(n.n, q.n)):
                 return False
             if q.state == "ground" and n.isomer:

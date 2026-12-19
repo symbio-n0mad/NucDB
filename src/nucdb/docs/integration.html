@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="a4f479454bbbc3ed0cd07b6878c30de200964e31dabd7a8be2506cebf741059a">
+<meta name="nucdb-source" content="a987954bd0287f30929166204d899b112c854e6b2d5bffb2d2f8b59f15722529">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -53,6 +53,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 <li><a href="#16-erganzungsdatenbank-overlay-richtig-nutzen">1.6 Ergänzungsdatenbank (Overlay) richtig nutzen</a></li>
 <li><a href="#16a-abgeschaltete-quellen-beachten-ab-spezifikation-14-paket-160">1.6a Abgeschaltete Quellen beachten (ab Spezifikation 1.4, Paket 1.6.0)</a></li>
 <li><a href="#16b-niveaus-der-gammalinien-ab-spezifikation-15-nur-lokale-datenbanken">1.6b Niveaus der Gammalinien (ab Spezifikation 1.5, nur lokale Datenbanken)</a></li>
+<li><a href="#16c-gekurzte-zerfallsanteile-ab-spezifikation-16">1.6c Gekürzte Zerfallsanteile (ab Spezifikation 1.6)</a></li>
 <li><a href="#17-was-nicht-geht">1.7 Was nicht geht</a></li>
 <li><a href="#18-lizenz">1.8 Lizenz</a></li>
 </ul>
@@ -235,6 +236,11 @@ Prompt-Gammas aus EGAF (lokal) tragen <code>fields["primary"]</code>, <code>star
 (Spezifikation 4.9). <code>db.prompt_gammas()</code> liefert je Target nur noch die bevorzugte Quelle (EGAF vor PGAA-XLS);
 wer beide vergleichen will, gibt <code>all_sources=True</code> an. Lokale Datenbanken haben keine Importgrenzen (auch Linien
 unter 0,1 % und Nuklide mit T½ &lt; 1 s, <code>manifest.json</code> → <code>import</code>); wer Kandidaten zählt, filtert selbst nach Intensität.</p>
+<h3 id="16c-gekurzte-zerfallsanteile-ab-spezifikation-16">1.6c Gekürzte Zerfallsanteile (ab Spezifikation 1.6)</h3>
+<p>Nichts zu tun, wer schon <code>effective_branching</code> verwendet: Die Anteile einer Mutter ergeben jetzt zusammen
+höchstens 1 (Spezifikation 4.6). Betroffen sind rund 150 Mütter, meist um weniger als 1 % (Co-60m: IT 0,9975
+statt 1). Wer die Kürzung zeigen will, liest <code>DecayMode.normalized</code> und <code>DecayMode.branching_sum</code>. Eigene
+Kürzungen wie <code>min(1, 1/Σb)</code> können bleiben, sie bewirken dann nichts mehr.</p>
 <h3 id="17-was-nicht-geht">1.7 Was nicht geht</h3>
 <ul>
 <li>Die zentrale Datenbank nicht verändern. Eigene Nuklide und Werte gehen über <code>db.user</code>

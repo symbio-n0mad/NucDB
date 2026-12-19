@@ -155,8 +155,13 @@ class NuclidePanel(QWidget):
         if modes:
             parts.append("<b>Zerfall:</b> " + ", ".join(
                 f"{m.mode or '?'} → {m.daughter or '?'}"
-                + ("" if m.effective_branching is None else f" ({m.effective_branching * 100:.4g} %)")
+                + ("" if m.effective_branching is None else f" ({m.effective_branching * 100:.4g} %"
+                   + (f", {i18n.tr('gekürzt')})" if m.normalized else ")"))
                 for m in modes))
+            cut = next((m for m in modes if m.normalized and m.branching_sum), None)
+            if cut is not None:
+                parts.append(i18n.decimal(f"Anteile laut {cut.source} zusammen {cut.branching_sum * 100:.4g} %, "
+                                          "auf 100 % gekürzt"))
         counts = []
         for kind, title in (("gamma", "γ/X"), ("alpha", "α"), ("beta", "β"), ("electron", "e⁻")):
             k = len(self.db.emissions(kind, name))

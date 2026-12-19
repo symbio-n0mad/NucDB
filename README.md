@@ -3,7 +3,7 @@
 Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab, ActivityPartitioner, LSC-Tool).
 
 - **Daten** als lesbarer Ordner mit JSON-Dateien, jede Angabe mit Quelle
-  (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.5; Einbindung in die Tools:
+  (Format: [`docs/NUCDB-SPEC.md`](docs/NUCDB-SPEC.md), Spezifikation 1.6; Einbindung in die Tools:
   [`docs/NUCDB-INTEGRATION.md`](docs/NUCDB-INTEGRATION.md); Bedienung: [`docs/HANDBUCH.md`](docs/HANDBUCH.md);
   Formeln und Rechenwege: [`docs/PHYSIK.md`](docs/PHYSIK.md); HTML-Fassung mit Suche und API-Referenz im Paket unter
   `src/nucdb/docs/`, im Editor *Hilfe → Dokumentation*; Änderungen: [`CHANGELOG.md`](CHANGELOG.md)).

@@ -435,6 +435,7 @@ class NucDB:
             out[idx] = replace(main, effective_branching=round(max(main.effective_branching - frac, 0.0), 12))
             out.append(DecayMode(parent=parent, mode=main.mode, daughter=iso, branching=None,
                                  source=str(fd.get("source", "")), effective_branching=round(frac, 12),
+                                 normalized=main.normalized, branching_sum=main.branching_sum,
                                  fields={"isomer_feeding": True, "method": fd.get("method")}))
         return out
 
@@ -923,6 +924,40 @@ def _with_effective_branching(modes: list[DecayMode]) -> list[DecayMode]:
         if eff is not None and subs:
             eff = round(max(eff - sum(x.branching or 0.0 for x in subs), 0.0), 12)
         out.append(replace(m, effective_branching=eff))
+    return _normalize_sums(out)
+
+
+#: Überschuss der Summe über 1, bis zu dem nicht gekürzt wird (Rundung der Quellen)
+BRANCHING_SUM_TOLERANCE = 1e-6
+
+
+def _normalize_sums(modes: list[DecayMode]) -> list[DecayMode]:
+    """Effektive Anteile je Quelle auf höchstens 1 kürzen (Spezifikation 4.6, seit 1.6).
+
+    NUBASE schreibt einen beherrschenden Zweig oft als 100 % („≈ 100“, der Rest) und nennt kleine
+    Zweige dazu (Co-60m: IT 100 %, β⁻ 0,25 %). Gibt es genau einen Zweig mit 100 %, verliert er den
+    Überschuss; sonst werden alle Zweige der Quelle anteilig verkleinert. Gekürzte Zweige tragen
+    ``normalized`` und ``branching_sum``.
+    """
+    from dataclasses import replace
+    groups: dict[str, list[int]] = defaultdict(list)
+    for i, m in enumerate(modes):
+        if not m.informational and m.effective_branching is not None:
+            groups[m.source].append(i)
+    out = list(modes)
+    for idx in groups.values():
+        total = sum(out[i].effective_branching for i in idx)
+        if total <= 1.0 + BRANCHING_SUM_TOLERANCE:
+            continue
+        excess = total - 1.0
+        full = [i for i in idx if out[i].effective_branching >= 1.0 - 1e-12]
+        if len(full) == 1 and out[full[0]].effective_branching - excess >= 0.0:
+            new = {full[0]: out[full[0]].effective_branching - excess}
+        else:
+            new = {i: out[i].effective_branching / total for i in idx}
+        s = round(total, 12)
+        for i, v in new.items():
+            out[i] = replace(out[i], effective_branching=round(v, 12), normalized=True, branching_sum=s)
     return out
 
 

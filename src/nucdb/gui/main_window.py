@@ -326,7 +326,8 @@ class MainWindow(QMainWindow):
                  Column("Anteil %", lambda m: _pct(m.branching), lambda m: m.branching, align_right=True),
                  Column("± %", lambda m: _pct(m.branching_unc), align_right=True),
                  Column("effektiv %", lambda m: _pct(m.effective_branching)
-                        + (" (Info)" if m.informational else ""), lambda m: m.effective_branching or 0.0,
+                        + (" (Info)" if m.informational else f" ({i18n.tr('gekürzt')})" if m.normalized else ""),
+                        lambda m: m.effective_branching or 0.0,
                         align_right=True),
                  Column("Quelle", lambda m: m.source), Column("Herkunft", _origin)]
         self.dec_view, self.dec_model, _ = make_table(dcols, self)

@@ -5,6 +5,16 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Spezifikation 1.6 – gekürzte Zerfallsanteile:** Ergeben die effektiven Anteile einer Mutter aus einer Quelle
+  zusammen mehr als 1, kürzt `db.decay_modes()` sie auf 1 (rund 150 Mütter, 25 davon um mehr als 1 %). Der einzige
+  100-%-Zweig verliert den Überschuss (Co-60m: IT 99,75 %), sonst werden alle Zweige anteilig verkleinert. Neue
+  Attribute `DecayMode.normalized` und `branching_sum`; Editor (Nuklid, Zerfallstabelle) und `nucdb show` zeigen
+  „gekürzt“, `nucdb chain --csv` hat die Spalte `normalized`.
+- **Peak-Suche – T½ mit Mutternukliden:** Häkchen *mit Mutternukliden* am T½-Filter (zählt die längste
+  Halbwertszeit der nachliefernden Nuklide) und die mitgelieferte Voreinstellung *Langlebige und Kettenglieder
+  (T½ ≥ 1 h)*: Cl-40 steht bei 1460,8 keV nicht mehr vor K-40, Tl-208, Pa-234m und Bi-214 bleiben.
+  `PeakSearcher.supported_half_life()`, `Query.half_life_parents`.
+
 - **Dunkelmodus**: *Ansicht → Farbschema* mit System, Hell und Dunkel; gilt sofort und wird gemerkt. Zerfallsreihen,
   Niveauschema und Plots (matplotlib) folgen dem Schema, exportierte Plot-Bilder bleiben hell. Hervorhebungsfarben
   (Fehler, eigene Einträge, Links) kommen aus einer gemeinsamen Tabelle (`gui/theme.py`). `render.draw(theme=…)`.

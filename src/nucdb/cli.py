@@ -172,6 +172,8 @@ def cmd_show(args) -> int:
     for m in db.decay_modes(n.name):
         b = "?" if m.branching is None else f"{m.branching:.6g}"
         print(f"  Zerfall {m.mode or '?':6s} → {m.daughter or '—':10s} Anteil {b}  [{m.source}]")
+        if m.normalized and m.effective_branching is not None:
+            print(f"    effektiv {m.effective_branching:.6g} (gekürzt, Summe {m.branching_sum:.6g})")
     for kind in ("gamma", "alpha", "beta", "electron"):
         lines = db.emissions(kind, n.name, min_intensity=args.min_intensity)
         if lines:
@@ -324,10 +326,12 @@ def cmd_chain(args) -> int:
     if args.csv:
         import csv
         w = csv.writer(sys.stdout, lineterminator="\n")
-        w.writerow(["parent", "mode", "daughter", "branching", "effective_branching", "q_value_kev", "source"])
+        w.writerow(["parent", "mode", "daughter", "branching", "effective_branching", "q_value_kev", "source",
+                    "normalized"])
         for e in ch.edges:
             w.writerow([e.parent, e.mode or "", e.daughter or "", _csv_num(e.branching),
-                        _csv_num(e.effective_branching), _csv_num(e.q_value_kev), e.source])
+                        _csv_num(e.effective_branching), _csv_num(e.q_value_kev), e.source,
+                        "1" if e.normalized else ""])
         return 0
     for name in ch.nuclides:
         n = db.nuclide(name)
