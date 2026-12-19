@@ -551,9 +551,16 @@ class MainWindow(QMainWindow):
     def _overlay_entries(self) -> list[OverlayEntry]:
         if self.db.user is None:
             return []
-        central = self.curation.central if self.curation else NucDB(self.db.location, overlay=False,
-                                                                                        sources="all")
-        return overlay_entries(self.db.user, central)
+        return overlay_entries(self.db.user, self._central_db())
+
+    def _central_db(self) -> NucDB:
+        """Zentrale Datenbank ohne Overlay; einmal geladen (sonst dauert jeder Tabwechsel Sekunden)."""
+        if self.curation is not None:
+            return self.curation.central
+        cached = getattr(self, "_central_cache", None)
+        if cached is None or cached[0] != self.db.location:
+            cached = self._central_cache = (self.db.location, NucDB(self.db.location, overlay=False, sources="all"))
+        return cached[1]
 
     def _user_nuclides(self) -> set[str]:
         if self._central_nuclides is None:
@@ -943,6 +950,7 @@ class MainWindow(QMainWindow):
         self.db.reload()
         if self.curation is not None:
             self.curation.central.reload()
+        self._central_cache = None
         self.peak_tab.reset()
         self.refresh_all()
         self.statusBar().showMessage("Neu geladen", 4000)

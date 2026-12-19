@@ -1121,9 +1121,7 @@ class ChartWindow(QMainWindow):
 
     def add_calibration_point(self, nuclide: str, pt: QPointF, segment: int | None = None) -> None:
         self.calibration.add(nuclide, pt.x(), pt.y(), self.segment.value() if segment is None else segment)
-        if self.folder is not None:
-            self.calibration.save(self.folder)
-        self._update_points()
+        self._save_calibration()
 
     def reset_calibration(self, confirm: bool = True) -> bool:
         """Alle Kalibrierpunkte löschen (mit Rückfrage)."""
@@ -1135,9 +1133,7 @@ class ChartWindow(QMainWindow):
             return False
         self.calibration = Calibration([])
         self._marked = None
-        if self.folder is not None:
-            self.calibration.save(self.folder)
-        self._update_points()
+        self._save_calibration()
         if self.viewer:
             self.viewer.set_marker(None)
         return True
@@ -1151,7 +1147,11 @@ class ChartWindow(QMainWindow):
 
     def _save_calibration(self) -> None:
         if self.folder is not None:
-            self.calibration.save(self.folder)
+            try:
+                self.calibration.save(self.folder)
+            except OSError as e:
+                QMessageBox.warning(self, "Kalibrierung nicht gespeichert",
+                                    f"{self.folder}:\n{e.strerror or e}\n\nDie Punkte gelten nur bis zum Schließen.")
         self._update_points()
 
     def remove_point(self, index: int) -> None:

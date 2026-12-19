@@ -78,8 +78,12 @@ class ZoomView(QGraphicsView):
             return super().wheelEvent(event)
         factor = ZOOM_STEP if step > 0 else 1 / ZOOM_STEP
         lo, hi = ZOOM_RANGE
-        if lo <= self.zoom() * factor <= hi:
-            self.scale(factor, factor)
+        z = self.zoom()
+        new = min(max(z * factor, lo), hi)
+        if (z < lo and factor > 1) or (z > hi and factor < 1):
+            new = z * factor                # zurück in den Bereich, auch nach „Einpassen“ außerhalb
+        if new != z and z > 0:
+            self.scale(new / z, new / z)
         event.accept()
 
     def fit(self) -> None:

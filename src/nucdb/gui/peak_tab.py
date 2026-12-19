@@ -12,6 +12,7 @@ import io
 import json
 import math
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
@@ -95,6 +96,8 @@ class PeakTab(QWidget):
     @staticmethod
     def settings() -> QSettings:
         return QSettings("NucOffice", "NucDB")
+
+    _last_dir: str | None = None                # Ordner der letzten gespeicherten CSV
 
     def __init__(self, db: NucDB, parent=None):
         super().__init__(parent)
@@ -906,11 +909,17 @@ class PeakTab(QWidget):
 
     def export_csv(self, path: str | None = None) -> None:
         if path is None:
-            path, _f = QFileDialog.getSaveFileName(self, "Ergebnis speichern", "peaksuche.csv", "CSV (*.csv)")
+            start = str(Path(self._last_dir or Path.home()) / "peaksuche.csv")
+            path, _f = QFileDialog.getSaveFileName(self, "Ergebnis speichern", start, "CSV (*.csv)")
             if not path:
                 return
-        with open(path, "w", newline="", encoding="utf-8-sig") as fh:
-            csv.writer(fh, delimiter=";").writerows(self.current_rows())
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as fh:
+                csv.writer(fh, delimiter=";").writerows(self.current_rows())
+        except OSError as e:
+            QMessageBox.warning(self, "Speichern fehlgeschlagen", f"{path}:\n{e.strerror or e}")
+            return
+        self._last_dir = str(Path(path).parent)
         self.message.emit(f"Gespeichert: {path}", 6000)
 
     def load_nuclide_list(self) -> None:

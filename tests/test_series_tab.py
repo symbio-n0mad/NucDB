@@ -202,3 +202,27 @@ def test_series_follow_reload(win, qapp):
     win.show()
     qapp.processEvents()
     assert not win.series_tab._dirty and win.series_tab.data is not old and win.series_tab.root == "Rn-222"
+
+
+def test_hidden_selected_tile_is_dropped(tab):
+    tab.show_chain("U-238")
+    tab.show_suspected.setChecked(True)
+    tab.select("Ra-230")
+    tab.show_suspected.setChecked(False)
+    assert tab.current_nuclide() is None
+    tab.reload(tab.db)                                  # vorher KeyError
+    tab.show_suspected.setChecked(False)
+
+
+def test_wheel_zoom_is_clamped(tab, qapp):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from nucdb.gui.graphics import ZOOM_RANGE
+    v = tab.view
+    v.resetTransform()
+    v.scale(ZOOM_RANGE[0] / 2, ZOOM_RANGE[0] / 2)       # „Einpassen“ unter die Grenze
+    before = v.zoom()
+    ev = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(0, 0), QPoint(0, 120), Qt.MouseButton.NoButton,
+                     Qt.KeyboardModifier.NoModifier, Qt.ScrollPhase.NoScrollPhase, False)
+    v.wheelEvent(ev)
+    assert v.zoom() > before

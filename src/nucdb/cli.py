@@ -781,7 +781,7 @@ def main(argv: list[str] | None = None) -> int:
     except BrokenPipeError:                     # Ausgabe in „| head“ o. Ä. abgebrochen
         sys.stdout = open(os.devnull, "w")      # noqa: SIM115 - nur damit das Beenden nicht noch einmal scheitert
         return 0
-    except (UnknownNuclideError, NuclideNameError, units.UnitError, FileNotFoundError, ValueError) as e:
+    except (UnknownNuclideError, NuclideNameError, units.UnitError, OSError, ValueError) as e:
         print("Fehler: " + i18n.tr(str(e)), file=sys.stderr)
         return 2
     except KeyError as e:                       # z. B. unbekanntes Element

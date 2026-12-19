@@ -270,3 +270,10 @@ def test_formula_dialogs(tab, db):
     assert m.delete(confirm=False) and [f.key for f in tab.store.formulas] == ["doppelt"]
     tab.formulas_changed()
     assert tab.x.findData("gn") < 0
+
+
+def test_store_with_wrong_types(tmp_path):
+    path = tmp_path / "plots.json"
+    path.write_text('{"formulas": 5, "presets": "x"}', encoding="utf-8")
+    st = PlotStore(path)
+    assert st.formulas == [] and st.presets == {}

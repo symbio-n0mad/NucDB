@@ -225,9 +225,15 @@ class FormulaManager(QDialog):
         if d.exec() and d.result_formula is not None:
             self.apply(d.result_formula, old.key if old else None)
 
+    def _save(self) -> None:
+        try:
+            self.store.save()
+        except OSError as e:
+            QMessageBox.warning(self, "NucDB", f"Die eigenen Größen ließen sich nicht speichern:\n{e}")
+
     def apply(self, formula: Formula, old_key: str | None = None) -> None:
         self.store.set_formula(formula, old_key)
-        self.store.save()
+        self._save()
         self.changed = True
         self.refresh()
 
@@ -243,7 +249,7 @@ class FormulaManager(QDialog):
             if QMessageBox.question(self, "Löschen", msg) != QMessageBox.StandardButton.Yes:
                 return False
         self.store.remove_formula(key)
-        self.store.save()
+        self._save()
         self.changed = True
         self.refresh()
         return True

@@ -148,6 +148,8 @@ class Nuclide:
         t = self.value("half_life_s")
         if t is None and self.stable:
             return float("inf")
+        if t is not None and (isinstance(t, bool) or not isinstance(t, (int, float))):
+            return None                     # unlesbarer Wert (z. B. Text in einer von Hand bearbeiteten Datei)
         return t
 
     @property

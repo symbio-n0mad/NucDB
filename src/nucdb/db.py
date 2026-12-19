@@ -94,8 +94,17 @@ class NucDB:
         if self.overlay_location is not None:
             om = self.overlay_location / MANIFEST
             if om.is_file():
-                ov = str(read_json(om).get("schema_version", schema.SCHEMA_VERSION))
-                if not schema.is_compatible(ov):
+                try:
+                    head = read_json(om)
+                    if not isinstance(head, dict):
+                        raise FormatError(f"{om}: kein JSON-Objekt")
+                except FormatError:
+                    warnings.warn(f"Ergänzungsdatenbank {self.overlay_location}: manifest.json ist beschädigt; "
+                                  "sie wird ignoriert", RuntimeWarning, stacklevel=2)
+                    head = None
+                    self.overlay_location = None
+                ov = str((head or {}).get("schema_version", schema.SCHEMA_VERSION))
+                if head is not None and not schema.is_compatible(ov):
                     warnings.warn(f"Ergänzungsdatenbank {self.overlay_location} hat inkompatibles "
                                   f"Schema {ov} und wird ignoriert", RuntimeWarning, stacklevel=2)
                     self.overlay_location = None
@@ -274,10 +283,17 @@ class NucDB:
                 if "decay_source" in rec:
                     entry["decay_source"] = rec["decay_source"]
             entry["fields"].update({k: v for k, v in rec.items() if k not in _NUCLIDE_CORE})
-            for q, vals in (rec.get("values") or {}).items():
+            values = rec.get("values") or {}
+            if not isinstance(values, dict):
+                warnings.warn(f"{name}: unlesbare Werte ({type(values).__name__}) werden übersprungen",
+                              RuntimeWarning, stacklevel=3)
+                values = {}
+            for q, vals in values.items():
                 if isinstance(vals, dict):
                     vals = [vals]
-                for v in vals or []:
+                if not isinstance(vals, list):
+                    continue
+                for v in vals:
                     if not isinstance(v, dict):
                         continue
                     entry["values"][q].append(Value(

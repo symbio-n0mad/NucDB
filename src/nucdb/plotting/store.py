@@ -28,6 +28,11 @@ VERSION = 1
 FILENAME = "plots.json"
 
 
+def _seq(x) -> list:
+    """Liste aus der Einstellungsdatei; anderes (von Hand verändert) gilt als leer."""
+    return x if isinstance(x, list) else []
+
+
 @dataclass(frozen=True)
 class Formula:
     """Eigene Größe: ``key`` (Bezeichner, in anderen Formeln und im CLI benutzbar), Ausdruck, Beschriftung,
@@ -69,11 +74,11 @@ class PlotStore:
         except (OSError, ValueError) as e:
             self.error = f"{self.path}: nicht lesbar ({e})"
             return
-        for f in raw.get("formulas") or []:
+        for f in _seq(raw.get("formulas")):
             if isinstance(f, dict) and f.get("key") and f.get("expr"):
                 self.formulas.append(Formula(str(f["key"]), str(f["expr"]), str(f.get("label") or ""),
                                              str(f.get("unit") or ""), bool(f.get("log"))))
-        for p in raw.get("presets") or []:
+        for p in _seq(raw.get("presets")):
             if isinstance(p, dict) and p.get("key") and isinstance(p.get("spec"), dict):
                 try:
                     spec = PlotSpec.from_dict(p["spec"])

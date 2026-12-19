@@ -299,7 +299,7 @@ class SeriesTab(QWidget):
         self.render()
         if fit:
             self.view.fit()
-        if self.current_nuclide():
+        if self.current_nuclide() in self.tiles:
             self.view.centerOn(self.tiles[self.current_nuclide()])
 
     def visible_tiers(self) -> tuple[str, ...]:
@@ -337,6 +337,9 @@ class SeriesTab(QWidget):
             for i, b in enumerate(marks):
                 self._add_marker(b, i, col)
         self._update_note()
+        if self.selected and self.selected[0] == "tile" and self.selected[1] not in self.tiles:
+            self.selected = None                    # Kachel ausgeblendet (Stufe abgewählt)
+            self.current_changed.emit()
         self._apply_selection()
 
     def _main_category(self, name: str) -> str:

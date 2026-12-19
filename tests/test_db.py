@@ -188,3 +188,13 @@ def test_chain_np237_ends_at_bi209_in_package_db():
     ch = db.chain("Np-237", stable_above_s=PRACTICALLY_STABLE_S)
     assert ch.practically_stable == ("Bi-209",) and not ch.daughters("Bi-209")
     assert db.nuclide("Bi-209").half_life_s < float("inf")             # Daten bleiben unverändert
+
+
+def test_damaged_overlay_manifest_is_ignored(dbdir, tmp_path):
+    ov = tmp_path / "ov"
+    ov.mkdir()
+    for text in ("{kaputt", "[]"):
+        (ov / "manifest.json").write_text(text, encoding="utf-8")
+        with pytest.warns(RuntimeWarning, match="beschädigt"):
+            db = NucDB(dbdir, overlay=ov)
+        assert db.overlay_location is None and db.nuclide("Co-60")

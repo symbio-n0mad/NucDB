@@ -127,7 +127,7 @@ class LookupStore:
         order = {str(k): i for i, k in enumerate(_list(raw.get("order")))}
         self.targets = sorted(found.values(), key=lambda t: order.get(t.key, len(order)))      # Neues ans Ende
         self.hidden = {str(k) for k in _list(raw.get("hidden"))} & set(found)
-        if raw.get("last") in found:
+        if isinstance(raw.get("last"), str) and raw["last"] in found:
             self.last = raw["last"]
 
     def save(self) -> None:

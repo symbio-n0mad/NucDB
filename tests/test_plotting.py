@@ -603,3 +603,9 @@ def test_plot_tab_selection_list(tab):
     assert "nicht im Plot" in tab.sel_label.text()
     tab.change_selection("")
     assert tab.marked == [] and tab.current is None
+
+
+def test_no_fit_on_category_axis():
+    from nucdb import NucDB
+    d = collect(NucDB(), PlotSpec("decay", "half_life_s", logx=True, logy=True, fit="all"))
+    assert d.fits == []

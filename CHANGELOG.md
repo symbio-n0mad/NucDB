@@ -37,6 +37,13 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   NUBASE-T½), und übernimmt „bevorzugt“ vom vorhandenen Wert. Zerfallsarten mit Ziffer (`2B-`, `14C`, `2p`) im
   Dialog „Eigene Zerfallswege“. Nuklidnamen mit typografischen Strichen (`Co–60`) und hochgestellten Ziffern (`⁶⁰Co`);
   `m0` wird abgelehnt. `12.3(1.2) keV` wird gelesen; ∞ und NaN werden angezeigt statt eine Ausnahme auszulösen.
+- Behoben (Abstürze): Zerfallsreihen nach Ausblenden einer gewählten Kachel (KeyError); Mausrad-Zoom blieb nach
+  „Einpassen“ großer Schemata hängen; Ausgleichsgerade auf Kategorie-Achsen bzw. mit Werten ≤ 0 bei log. Achse;
+  Einfangansicht ohne Primärlinie. Eine beschädigte `manifest.json` oder falsche Typen in Overlay,
+  `lookup_targets.json` und `plots.json` werden gewarnt bzw. übersprungen, statt den Start zu verhindern. Fehler beim
+  Schreiben (CSV der Peak-Suche, Vorlagen, eigene Größen, Kalibrierung der Nuklidkarte, `nucdb plot -o`) erscheinen
+  als Meldung; die CSV startet im Home- bzw. zuletzt benutzten Ordner statt im Arbeitsordner. Tabwechsel ohne
+  Kurationsordner lud jedes Mal die zentrale Datenbank neu (mehrere Sekunden).
 
 ## 1.6.0 – 2026-12-18
 

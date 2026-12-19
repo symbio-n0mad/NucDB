@@ -408,13 +408,22 @@ class PlotTab(QWidget):
                 != QMessageBox.StandardButton.Yes:
             return None
         self.store.set_preset(label, self.spec(), key)
-        self.store.save()
+        if not self._save_store():
+            return None
         self._fill_presets()
         self.preset.blockSignals(True)
         self.preset.setCurrentIndex(self.preset.findData(USER + key))
         self.preset.blockSignals(False)
         self._update_preset_buttons()
         return key
+
+    def _save_store(self) -> bool:
+        try:
+            self.store.save()
+        except OSError as e:
+            QMessageBox.warning(self, "Vorlagen nicht gespeichert", f"{self.store.path}:\n{e.strerror or e}")
+            return False
+        return True
 
     def delete_preset(self, confirm: bool = True) -> bool:
         key = self.preset.currentData() or ""
@@ -427,7 +436,8 @@ class PlotTab(QWidget):
                 != QMessageBox.StandardButton.Yes:
             return False
         self.store.remove_preset(p.key)
-        self.store.save()
+        if not self._save_store():
+            return False
         self.preset.blockSignals(True)
         self._fill_presets()
         self.preset.setCurrentIndex(self.preset.findData(CUSTOM))

@@ -289,3 +289,10 @@ def test_cancel_changes_nothing(win):
     d.move(1)
     d.reject()
     assert store.targets == list(BUILTIN) and not store.path.exists()
+
+
+def test_wrong_types_do_not_crash():
+    s = LookupStore()
+    s.path.parent.mkdir(parents=True, exist_ok=True)
+    s.path.write_text(json.dumps({"last": [], "order": []}), encoding="utf-8")
+    assert LookupStore().last == "nudat_decay"

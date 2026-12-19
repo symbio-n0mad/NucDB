@@ -743,8 +743,8 @@ def collect(db: NucDB, spec: PlotSpec, formulas: Iterable[Any] = ()) -> PlotData
         _to_positions(data, "x", fx, jitter=not hist)
     if fy.categorical and not hist:
         _to_positions(data, "y", fy, jitter=True)
-    if spec.fit and spec.kind == "scatter":
-        data.fits = fit_lines(data)
+    if spec.fit and spec.kind == "scatter" and not (fx.categorical or fy.categorical):
+        data.fits = fit_lines(data)             # auf Kategorie-Achsen gäbe es keine sinnvolle Gerade
     return data
 
 
@@ -842,6 +842,8 @@ def fit_lines(data: PlotData) -> list[Fit]:
         sets = [("", list(range(len(data))))]
     res = []
     for label, idx in sets:
+        if spec.logx or spec.logy:              # nicht positive Werte haben keinen Logarithmus
+            idx = [i for i in idx if (not spec.logx or data.x[i] > 0) and (not spec.logy or data.y[i] > 0)]
         xs = [math.log10(data.x[i]) if spec.logx else data.x[i] for i in idx]
         ys = [math.log10(data.y[i]) if spec.logy else data.y[i] for i in idx]
         f = linear_fit(xs, ys)

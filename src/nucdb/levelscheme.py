@@ -451,7 +451,10 @@ def _build_capture(db: NucDB, nucleus: str, target: str, flt: SchemeFilter) -> S
     if not placed:
         return sc
     sn = next((x.fields.get("capture_state_kev") for x in placed if x.fields.get("capture_state_kev")), None)
-    sn = sn or max(x.fields["start_level_kev"] for x in placed if x.fields.get("primary"))
+    sn = sn or max((x.fields["start_level_kev"] for x in placed if x.fields.get("primary")), default=None)
+    if sn is None:                      # weder Einfangzustand noch Primärlinie: ohne Einfangniveau zeigen
+        sc.unplaced = list(lines)
+        return sc
     sc.q_value_kev = sn
     capture = Level(nuclide=nucleus, index=CAPTURE_INDEX, energy_kev=float(sn), source=placed[0].source,
                     jp=_capture_jp(db, target), fields={"capture": True, "target": target})
