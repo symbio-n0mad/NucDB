@@ -121,8 +121,11 @@ def create_base(root: str | Path, *, data_version: str | None = None) -> Path:
         rec.setdefault("source", BUILTIN_SOURCE)
         els.append(rec)
     write_file(p, "elements", els)
-    # Sonderlinien gehören komplett dem Grundgerüst
-    write_file(root / "special_lines.json", "special_lines", BASE_SPECIAL_LINES)
+    # Sonderlinien des Grundgerüsts erneuern; kuratierte (andere Quellen) bleiben
+    sp_path = root / "special_lines.json"
+    base_sources = {r.get("source") for r in BASE_SPECIAL_LINES}
+    kept = [r for r in (read_file(sp_path)[1] if sp_path.is_file() else []) if r.get("source") not in base_sources]
+    write_file(sp_path, "special_lines", list(BASE_SPECIAL_LINES) + kept)
     for name in ("nuclides", "decay_modes", "decay_gamma", "decay_alpha", "decay_beta", "decay_electron",
                  "prompt_gamma", "activation_gamma", "isomer_feeding", "changelog"):
         if not (root / f"{name}.json").is_file():

@@ -217,3 +217,19 @@ def test_atomic_write_is_readable_for_others(tmp_path):
     p = tmp_path / "a.json"
     atomic_write_text(p, "{}")
     assert os.stat(p).st_mode & stat.S_IROTH or os.umask(0o22) & 0o004
+
+
+def test_validate_isomer_feeding_and_bools(dbdir):
+    write_file(dbdir / "isomer_feeding.json", "isomer_feeding", [
+        {"parent": "Og-999", "isomer": "Tc-99m", "fraction": 2.0, "source": "TEST-A"}])
+    msgs = [i.message for i in _errors(dbdir)]
+    assert any("Mutter fehlt" in m for m in msgs) and any("fraction" in m for m in msgs)
+
+
+def test_create_base_keeps_curated_special_lines(dbdir):
+    from nucdb.maintenance import BASE_SPECIAL_LINES, create_base
+    own = dict(BASE_SPECIAL_LINES[0], source="TEST-A", energy_kev=123.4)
+    write_file(dbdir / "special_lines.json", "special_lines", list(BASE_SPECIAL_LINES) + [own])
+    create_base(dbdir)
+    recs = read_file(dbdir / "special_lines.json")[1]
+    assert sum(r.get("source") == "TEST-A" for r in recs) == 1 and len(recs) == len(BASE_SPECIAL_LINES) + 1

@@ -5,12 +5,22 @@
     return s.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
   }
   function mark(s, words) {
-    s = esc(s);
+    // Treffer im Rohtext bestimmen und erst dann stückweise escapen (sonst zerfallen &amp; und <mark>)
+    var low = s.toLowerCase(), on = [];
+    for (var n = 0; n < s.length; n++) on.push(false);
     words.forEach(function (w) {
-      var rx = new RegExp('(' + esc(w).replace(/[^\w\s]/g, function (c) { return '\\' + c; }) + ')', 'ig');
-      s = s.replace(rx, '<mark>$1</mark>');
+      for (var i = w ? low.indexOf(w) : -1; i >= 0; i = low.indexOf(w, i + 1))
+        for (var k = i; k < i + w.length; k++) on[k] = true;
     });
-    return s;
+    var res = '', i = 0;
+    while (i < s.length) {
+      var j = i;
+      while (j < s.length && on[j] === on[i]) j++;
+      var part = esc(s.slice(i, j));
+      res += on[i] ? '<mark>' + part + '</mark>' : part;
+      i = j;
+    }
+    return res;
   }
   function run() {
     var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);

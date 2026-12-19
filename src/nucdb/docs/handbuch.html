@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="827f7fe3b7c1b6730c8fbd6250a1445c61e87e4f3dd883fac73da2eb0b13d4dc">
+<meta name="nucdb-source" content="85f731dc5cbd07f1f115e20a870b17ef8cee38d18647b6971d62873b3a795602">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -155,10 +155,11 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 </code></pre>
 <p>Sind Quellen abgeschaltet, weist jeder Befehl darauf hin (Fehlerausgabe); <code>nucdb --all-sources …</code> rechnet einmalig
 mit allen.</p>
-<p><strong>Sprache:</strong> Die Ausgaben erscheinen in der Sprache des Systems (Deutsch auf deutschem System, sonst Englisch).
-<code>NUCDB_LANG=de</code> bzw. <code>NUCDB_LANG=en</code> legt sie fest, <code>nucdb --lang en …</code> gilt für einen Aufruf (auch für die Hilfe
+<p><strong>Sprache:</strong> Die Ausgaben erscheinen in der im Editor gewählten Sprache (<em>Ansicht → Sprache</em>), ohne Wahl in der des
+Systems (Deutsch auf deutschem System, sonst Englisch). <code>NUCDB_LANG=de</code> bzw. <code>NUCDB_LANG=en</code> legt sie fest, <code>nucdb --lang en …</code> gilt für einen Aufruf (auch für die Hilfe
 <code>nucdb --lang en plot --help</code>). Zahlen und CSV-Spalten sind in beiden Sprachen gleich (Dezimalpunkt), damit Skripte sie
-lesen können. <code>--lang</code> und <code>NUCDB_LANG</code> gelten auch für den Editor (<code>nucdb editor --lang en</code>).</p>
+lesen können. <code>--lang</code> und <code>NUCDB_LANG</code> gelten auch für den Editor (<code>nucdb editor --lang en</code>). <code>--lang</code>, <code>--db</code>,
+<code>--no-overlay</code> und <code>--all-sources</code> dürfen vor oder hinter dem Unterbefehl stehen (<code>nucdb show Co-60 --lang en</code>).</p>
 <p><strong>Dateien:</strong> <code>nucdb plot … -o DATEI</code> überschreibt eine vorhandene Datei nur mit <code>--force</code>; <code>--dark</code> speichert das Bild
 mit dunklem Hintergrund (Standard hell, druckfreundlich). Rückgabewert 0 bei Erfolg, sonst ≠ 0, Fehlermeldungen auf
 stderr. Die Kommandozeile lädt kein Qt und läuft auch ohne Bildschirm (SSH, Server).</p>

@@ -142,6 +142,11 @@ def cmd_sources(args) -> int:
 
 
 def cmd_show(args) -> int:
+    # Einheiten vorher prüfen, damit bei einem Fehler keine halbe Ausgabe entsteht
+    if args.unit != "auto":
+        units.lookup(args.unit, "time")
+    units.lookup(args.lambda_unit, "decay_constant")
+    units.lookup(args.activity_unit, "specific_activity")
     db = _open(args)
     n = db.nuclide(args.nuclide)
     print(f"{n.name}  Z={n.z} N={n.n} A={n.a}" + (f" Isomer {n.isomer}" if n.isomer else "")
@@ -207,7 +212,14 @@ def cmd_element(args) -> int:
 
 
 def cmd_find(args) -> int:
+    if not args.energy > 0:
+        raise ValueError(f"Energie muss größer als 0 keV sein, nicht {args.energy:g}")
+    if args.tol < 0:
+        raise ValueError(f"Toleranz muss ≥ 0 sein, nicht {args.tol:g}")
     db = _open(args)
+    if args.prompt and args.min_intensity is not None:
+        print("Hinweis: --min-intensity gilt nicht für --prompt (Prompt-Linien haben Querschnitte, keine Intensität)",
+              file=sys.stderr)
     if args.prompt:
         matches = db.find_prompt_gammas(args.energy, args.tol)
     else:
@@ -264,9 +276,12 @@ def cmd_levels(args) -> int:
     by_start: dict[int, list] = {}
     for g in gammas:
         by_start.setdefault(g.start_index, []).append(g)
-    nuc = levels[0].nuclide if levels else args.nuclide
-    print(f"{nuc}: {len(db.levels(args.nuclide))} Niveaus, {len(gammas)} Gammaübergänge (Quelle "
-          f"{levels[0].source if levels else '–'})")
+    every = db.levels(args.nuclide)
+    nuc = every[0].nuclide if every else args.nuclide
+    print(f"{nuc}: {len(every)} Niveaus, {len(gammas)} Gammaübergänge (Quelle "
+          f"{every[0].source if every else '–'})")
+    if every and not levels:
+        print("Kein Niveau im gewählten Bereich (--max-energy).")
     for x in levels:
         hl = ("stabil" if x.stable else units.format_time(x.half_life_s, "auto", x.half_life_s_unc)
               if x.half_life_s is not None else x.fields.get("half_life_text", ""))
@@ -595,6 +610,26 @@ def cmd_manifest(args) -> int:
     return 0
 
 
+def _positive(text: str) -> float:
+    try:
+        v = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"keine Zahl: {text}") from None
+    if not v > 0:
+        raise argparse.ArgumentTypeError(f"muss größer als 0 sein: {text}")
+    return v
+
+
+def _non_negative_int(text: str) -> int:
+    try:
+        v = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"keine ganze Zahl: {text}") from None
+    if v < 0:
+        raise argparse.ArgumentTypeError(f"darf nicht negativ sein: {text}")
+    return v
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nucdb", description="NucDB – Nukliddatenbank")
     p.add_argument("--version", action="version", version=f"nucdb {__version__} (Schema {SCHEMA_VERSION})")
@@ -655,7 +690,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--color", help="Größe für die Farbe ('none' = keine)")
     s.add_argument("--kind", choices=("scatter", "grid", "hist"),
                    help="Punkte, Raster (Nuklidkarte) oder Histogramm (nur --x, gestapelt nach --color)")
-    s.add_argument("--bins", type=int, help="Histogramm: Zahl der Klassen (0 = automatisch)")
+    s.add_argument("--bins", type=_non_negative_int, help="Histogramm: Zahl der Klassen (0 = automatisch)")
     s.add_argument("--states", choices=("ground", "all", "isomers"), help="Standard: ground (nur Grundzustände)")
     s.add_argument("--stable", choices=("ja", "nein", "yes", "no"), help="nur stabile bzw. nur radioaktive")
     s.add_argument("--logx", action="store_true")
@@ -673,8 +708,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fit", choices=("all", "groups", "none"), help="Ausgleichsgerade über alle Punkte oder je Gruppe")
     s.add_argument("--where", metavar="EXPR", help="Bedingung, z. B. 'q_alpha_kev > 0 and a %% 4 == 0'")
     s.add_argument("--title")
-    s.add_argument("--width", type=float, default=11, help="Bildbreite in Zoll")
-    s.add_argument("--height", type=float, default=7, help="Bildhöhe in Zoll")
+    s.add_argument("--width", type=_positive, default=11, help="Bildbreite in Zoll")
+    s.add_argument("--height", type=_positive, default=7, help="Bildhöhe in Zoll")
     s.add_argument("--dpi", type=int, default=150)
     s.add_argument("--dark", action="store_true", help="dunkles Farbschema (Standard: hell, druckfreundlich)")
     s.add_argument("--force", action="store_true", help="vorhandene Zieldatei überschreiben")

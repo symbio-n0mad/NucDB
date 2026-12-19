@@ -116,3 +116,13 @@ def test_series_texts_follow_language():
     assert series.format_fraction(0.3594) == "35.94 %" and series.format_fraction(1.9e-8) == "1.9·10⁻⁸"
     i18n.activate("de")
     assert series.format_fraction(9.96e-5) == "1·10⁻⁴" and series.format_fraction(0.3594) == "35,94 %"
+
+
+def test_cli_input_checks(dbdir, capsys):
+    assert run(capsys, "--db", str(dbdir), "find", "-5")[0] == 2
+    assert run(capsys, "--db", str(dbdir), "find", "609.3", "--tol", "-1")[0] == 2
+    rc, out, err = run(capsys, "--db", str(dbdir), "show", "Co-60", "--unit", "xyz")
+    assert rc == 2 and out == "" and "Fehler" in err
+    with pytest.raises(SystemExit):
+        cli.main(["plot", "ba", "--width", "0", "-o", "x.png"])
+    capsys.readouterr()

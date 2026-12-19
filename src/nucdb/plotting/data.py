@@ -390,6 +390,9 @@ def resolve_field(fs: dict[str, Field], key: str) -> Field:
         return formula_field(key, fs)
     except FormulaError as e:
         if key.isidentifier():
+            msg = str(e)
+            if msg.lower().startswith("unbekannte größe"):           # Meldung nicht doppelt
+                raise KeyError(msg[:1].upper() + msg[1:]) from None
             raise KeyError(f"Unbekannte Größe: {key} ({e})") from None
         raise KeyError(f"Ausdruck {key!r}: {e}") from None
 

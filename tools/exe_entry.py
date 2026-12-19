@@ -52,9 +52,13 @@ def selftest() -> int:
 
     def cli():
         from nucdb.cli import main
+        from nucdb.gui import i18n
         buf = io.StringIO()
-        with redirect_stdout(buf):
-            rc = main(["--lang", "en", "show", "Co-60"])
+        try:
+            with redirect_stdout(buf):
+                rc = main(["--lang", "en", "show", "Co-60"])
+        finally:
+            i18n.activate("de")                     # die Fensterprüfung danach wieder auf Deutsch
         if rc != 0 or "Half-life" not in buf.getvalue():
             raise RuntimeError(f"Rückgabe {rc}")
         return "ok"

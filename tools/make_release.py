@@ -14,7 +14,6 @@ import argparse
 import hashlib
 import json
 import re
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -90,17 +89,27 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_tests:
         run(py, "-m", "pytest", "-q")
     run(py, "-m", "nucdb", "--no-overlay", "validate", str(DATA), "--distributable")
-    if DIST.exists():
-        shutil.rmtree(DIST)
+    for f in _own_files():               # nur eigene Dateien; das Programmpaket (make_exe.py) bleibt liegen
+        f.unlink()
     run(py, "-m", "build", "--outdir", str(DIST))
     data_zip(v)
     sums = []
-    for f in sorted(DIST.iterdir()):
+    for f in _own_files():
         sums.append(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}")
     (DIST / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
-    for f in sorted(DIST.iterdir()):
+    for f in _own_files() + [DIST / "SHA256SUMS"]:
         print(f"dist/{f.name:40s} {f.stat().st_size / 1e6:7.2f} MB")
     return 0
+
+
+RELEASE_FILES = ("*.whl", "*.tar.gz", "nucdb-data-*.zip")
+
+
+def _own_files() -> list[Path]:
+    """Dateien des Releases in dist/ (ohne SHA256SUMS)."""
+    if not DIST.is_dir():
+        return []
+    return sorted({f for pat in RELEASE_FILES for f in DIST.glob(pat) if f.is_file()})
 
 
 if __name__ == "__main__":

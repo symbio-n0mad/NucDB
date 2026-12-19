@@ -52,6 +52,19 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   ausgefiltertes Nuklid bleibt nicht gewählt. Keine DDEP-PDF-Links für Nuklide ohne eigene DDEP-Datei. Neustart des
   Programmpakets mit Argumenten startet wieder den Editor; `--curation` auf schreibgeschützter Datenbank meldet sich.
   Ein sofortiger Abbruch des Datenblatt-Scans wird als Abbruch gemeldet.
+- Behoben (Sprache): Dezimalkomma nur noch in der deutschen Oberfläche (Molmasse, Reihen, Q-Werte, Linien), T½ in
+  Peak-Suche, Niveauschema und Nuklidliste mit Komma. Englische Kommandozeile: Tabellenzeilen (`plot --list`,
+  `sources`) vollständig übersetzt, Reihentexte („fission products“, „very rare“) und Zahlen mit Punkt, Fehler von
+  `convert` mit „Error:“; leere Felder in Meldungen verhindern die Übersetzung nicht mehr. `--lang`, `--db`,
+  `--no-overlay`, `--all-sources` auch hinter dem Unterbefehl. Die im Editor gewählte Sprache gilt auch für die
+  Kommandozeile (TOOL-SPEC 9.1; Datei `~/.config/nucdb/language`). Dunkles Schema: Kasten der Ausgleichsgerade und
+  Histogrammränder nicht mehr weiß.
+- Behoben (Kleinkram): `find` lehnt Energie ≤ 0 und negative Toleranz ab und weist auf `--min-intensity` bei
+  `--prompt` hin; `show` prüft Einheiten vor der Ausgabe; `levels` nennt die Quelle auch bei leerem Filter;
+  `plot --width/--height ≤ 0` und `--bins < 0` werden abgelehnt; „Unbekannte Größe“ nicht mehr doppelt.
+  `validate` prüft `isomer_feeding.json` (Quelle, Mutter, Isomer, Anteil) und wertet Wahrheitswerte nicht als
+  Zahlen. `build-base` behält kuratierte Sonderlinien. `tools/make_release.py` löscht in `dist/` nur die eigenen
+  Dateien (das Programmpaket bleibt). Die Hervorhebung der Doku-Suche zerlegt kein HTML mehr.
 
 ## 1.6.0 – 2026-12-18
 

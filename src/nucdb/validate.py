@@ -151,7 +151,8 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
                 check_source("nuclides.json", name, v.get("source"))
                 dtype = (quantities.get(q) or {}).get("dtype")
                 val = v.get("value")
-                if dtype in ("real", "int") and not (isinstance(val, (int, float)) and math.isfinite(val)):
+                if dtype in ("real", "int") and not (isinstance(val, (int, float)) and not isinstance(val, bool)
+                                                     and math.isfinite(val)):
                     err("nuclides.json", name, f"{q}: kein gültiger Zahlenwert {val!r}")
                 if q == "half_life_s" and isinstance(val, (int, float)) and val <= 0:
                     err("nuclides.json", name, f"{q}: muss positiv sein")
@@ -182,7 +183,7 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
                                           "die Tochter gilt nicht als stabil)")
         b = r.get("branching")
         if b is not None:
-            if not isinstance(b, (int, float)) or not 0 <= b <= 1.000001:
+            if isinstance(b, bool) or not isinstance(b, (int, float)) or not 0 <= b <= 1.000001:
                 err("decay_modes.json", rid, f"branching {b!r} nicht in 0…1")
             elif not r.get("parent_mode"):
                 sums[(parent, str(r.get("source")))] += b
@@ -225,6 +226,17 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
         check_source("special_lines.json", rid, r.get("source"))
         if r.get("kind") not in schema.SPECIAL_KINDS:
             warn("special_lines.json", rid, f"unbekannte Art {r.get('kind')!r}")
+
+    for i, r in enumerate(data.get("isomer_feeding", [])):
+        rid = f"{r.get('parent')} → {r.get('isomer')} #{i}"
+        check_source("isomer_feeding.json", rid, r.get("source"))
+        if not known(r.get("parent")):
+            err("isomer_feeding.json", rid, "Mutter fehlt in nuclides.json")
+        if not known(r.get("isomer")):
+            err("isomer_feeding.json", rid, "Isomer fehlt in nuclides.json")
+        f = r.get("fraction")
+        if f is not None and (isinstance(f, bool) or not isinstance(f, (int, float)) or not 0 <= f <= 1.000001):
+            err("isomer_feeding.json", rid, f"fraction {f!r} nicht in 0…1")
 
     for i, r in enumerate(data.get("decay_placement", [])):
         rid = f"{_canon(r.get('nuclide'))} {r.get('energy_kev')} ({r.get('line_source')})"

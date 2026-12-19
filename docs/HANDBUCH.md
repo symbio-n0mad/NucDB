@@ -77,10 +77,11 @@ nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 Sind Quellen abgeschaltet, weist jeder Befehl darauf hin (Fehlerausgabe); `nucdb --all-sources …` rechnet einmalig
 mit allen.
 
-**Sprache:** Die Ausgaben erscheinen in der Sprache des Systems (Deutsch auf deutschem System, sonst Englisch).
-`NUCDB_LANG=de` bzw. `NUCDB_LANG=en` legt sie fest, `nucdb --lang en …` gilt für einen Aufruf (auch für die Hilfe
+**Sprache:** Die Ausgaben erscheinen in der im Editor gewählten Sprache (*Ansicht → Sprache*), ohne Wahl in der des
+Systems (Deutsch auf deutschem System, sonst Englisch). `NUCDB_LANG=de` bzw. `NUCDB_LANG=en` legt sie fest, `nucdb --lang en …` gilt für einen Aufruf (auch für die Hilfe
 `nucdb --lang en plot --help`). Zahlen und CSV-Spalten sind in beiden Sprachen gleich (Dezimalpunkt), damit Skripte sie
-lesen können. `--lang` und `NUCDB_LANG` gelten auch für den Editor (`nucdb editor --lang en`).
+lesen können. `--lang` und `NUCDB_LANG` gelten auch für den Editor (`nucdb editor --lang en`). `--lang`, `--db`,
+`--no-overlay` und `--all-sources` dürfen vor oder hinter dem Unterbefehl stehen (`nucdb show Co-60 --lang en`).
 
 **Dateien:** `nucdb plot … -o DATEI` überschreibt eine vorhandene Datei nur mit `--force`; `--dark` speichert das Bild
 mit dunklem Hintergrund (Standard hell, druckfreundlich). Rückgabewert 0 bei Erfolg, sonst ≠ 0, Fehlermeldungen auf
