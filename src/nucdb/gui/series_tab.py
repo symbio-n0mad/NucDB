@@ -574,7 +574,7 @@ class SeriesTab(QWidget):
         lines = [f"{b.parent} → {to}: {series.mode_text(b.mode)}, Anteil {b.branching_text()}",
                  f"{series.TIER_TEXT[b.tier]}, Quelle {b.source}"]
         if b.q_value_kev is not None:
-            lines.append(f"Q = {b.q_value_kev:.6g} keV".replace(".", ","))
+            lines.append(i18n.decimal(f"Q = {b.q_value_kev:.6g} keV"))
         if b.marker:
             lines.append(series.MARKER_TEXT[b.marker] + " – die Kette wird hier nicht weiterverfolgt")
         return "\n".join(lines)
@@ -749,8 +749,8 @@ class SeriesTab(QWidget):
             em = self.db.gammas(name, radiation="G") if kind == "gamma" else self.db.alphas(name)
             em = sorted((x for x in em if x.intensity), key=lambda x: -x.intensity)[:5]
             for x in em:
-                lines.append(f"<tr><td>{label}</td><td align='right'>{x.energy_kev:.2f} keV</td>"
-                             f"<td align='right'>{100 * x.intensity:.3g} %</td></tr>".replace(".", ","))
+                lines.append(i18n.decimal(f"<tr><td>{label}</td><td align='right'>{x.energy_kev:.2f} keV</td>"
+                                          f"<td align='right'>{100 * x.intensity:.3g} %</td></tr>"))
         if lines:
             h.append(f"<p><b>Stärkste Linien</b></p><table cellpadding='2'>{''.join(lines)}</table>")
         return "".join(h)
@@ -758,7 +758,7 @@ class SeriesTab(QWidget):
     def _branch_html(self, b: Branch) -> str:
         h = [f"<h3>{escape(b.parent)} → {escape(b.target_text)}</h3><table cellpadding='2'>"]
         rows = [("Zerfallsart", series.mode_text(b.mode)), ("Anteil", b.branching_text()),
-                ("Q-Wert", "—" if b.q_value_kev is None else f"{b.q_value_kev:.6g} keV".replace(".", ",")),
+                ("Q-Wert", "—" if b.q_value_kev is None else i18n.decimal(f"{b.q_value_kev:.6g} keV")),
                 ("Quelle", b.source), ("Stufe", series.TIER_TEXT[b.tier])]
         h += [f"<tr><td>{k}:</td><td>{escape(str(v))}</td></tr>" for k, v in rows]
         h.append("</table>")

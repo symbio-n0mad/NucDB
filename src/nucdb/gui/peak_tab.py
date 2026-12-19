@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, Q
                                QVBoxLayout, QWidget)
 
 from .. import elements, units
-from . import theme
+from . import i18n, theme
 from ..db import NucDB
 from ..peaksearch import (DECAY_CATEGORIES, GROUPS, LISTS, SEPARATE_LISTS, STATES, WINDOW_MODES, Hit,
                           PeakSearcher, Query, energy_of, parse_energies, parse_nuclide_list, rank, strength,
@@ -411,7 +411,7 @@ class PeakTab(QWidget):
             Column("Intensität %", lambda h: _pct(h.intensity), lambda h: h.intensity or -1.0, align_right=True),
             Column("σ b", lambda h: _g(getattr(h.line, "sigma_partial_b", None), 4),
                    lambda h: getattr(h.line, "sigma_partial_b", None) or -1.0, align_right=True),
-            Column("T½", lambda h: (nuc(h).format_half_life() if nuc(h) else ""),
+            Column("T½", lambda h: (nuc(h).format_half_life(decimal_comma=i18n.comma()) if nuc(h) else ""),
                    lambda h: (nuc(h).half_life_s if nuc(h) and nuc(h).half_life_s is not None else -1.0)),
             Column("Peaks erklärt", lambda h: str(h.peaks_explained), lambda h: h.peaks_explained, align_right=True),
             Column("Bewertung", lambda h: f"{h.score:.3g}", lambda h: h.score, align_right=True),
@@ -793,7 +793,7 @@ class PeakTab(QWidget):
             name = s.nuclide if n else None
             top = QTreeWidgetItem([s.nuclide if s.nuclide != "—" else "— (Sonderlinien)", "", "",
                                    f"{s.peaks_explained}/{npeaks} Peaks", "", f"{s.score:.3g}",
-                                   n.format_half_life() if n else ""])
+                                   n.format_half_life(decimal_comma=i18n.comma()) if n else ""])
             f = top.font(0)
             f.setBold(True)
             top.setFont(0, f)

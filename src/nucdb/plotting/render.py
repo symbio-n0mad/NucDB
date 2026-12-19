@@ -207,7 +207,7 @@ def _draw_fits(ax, data: PlotData, colors: dict | None) -> None:
             ax.plot(xs, ys, "--", color=_T["fit"], lw=1.6, zorder=3)
             ax.text(0.99, 0.02, "Ausgleichsgerade: " + f.formula(), transform=ax.transAxes, ha="right",
                     va="bottom", fontsize=8, color=_T["fit"],
-                    bbox={"boxstyle": "round,pad=0.3", "fc": "white", "ec": "none", "alpha": 0.85}, zorder=4)
+                    bbox={"boxstyle": "round,pad=0.3", "fc": _T["label_bg"], "ec": "none", "alpha": 0.85}, zorder=4)
 
 
 def _draw_scatter(fig: Figure, ax, data: PlotData) -> None:
@@ -324,7 +324,7 @@ def _draw_hist(ax, data: PlotData) -> None:
             continue
         col = palette.get(k, _T["missing"]) if k else _T["point"]
         label = f"{k} ({sum(heights)})" if k else None
-        ax.bar(lefts, heights, width=widths, bottom=bottom, align="edge", color=col, edgecolor="white",
+        ax.bar(lefts, heights, width=widths, bottom=bottom, align="edge", color=col, edgecolor=_T["bg"],
                linewidth=0.3 if len(lefts) < 150 else 0, label=label)
         bottom = [b + v for b, v in zip(bottom, heights)]
     if keys != [""]:

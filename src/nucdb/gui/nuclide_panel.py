@@ -25,7 +25,7 @@ TOP_LINES = 6
 def format_value(db: NucDB, quantity: str, v: Value) -> str:
     """Wert mit Einheit (Halbwertszeit in passender Zeiteinheit)."""
     if quantity == "half_life_s" and isinstance(v.value, (int, float)):
-        return "stabil" if v.value == math.inf else units.format_time(v.value, "auto", v.unc)
+        return "stabil" if v.value == math.inf else units.format_time(v.value, "auto", v.unc, decimal_comma=i18n.comma())
     unit = (db.quantities().get(quantity) or {}).get("unit") or ""
     val = f"{v.value:.10g}" if isinstance(v.value, float) else str(v.value)
     return f"{val} {unit}".strip()
@@ -44,12 +44,12 @@ def mass_text(n, el=None) -> str:
     parts = []
     mm = n.molar_mass()
     if mm is not None:
-        parts.append(f"M = {mm:.9g} g/mol".replace(".", ","))
+        parts.append(i18n.decimal(f"M = {mm:.9g} g/mol"))
         sa = n.specific_activity()
         if sa:
             parts.append(f"spez. Aktivität {units.format_quantity(sa, 'Bq/g', decimal_comma=i18n.comma())}")
     if el is not None and el.atomic_weight is not None:
-        parts.append(f"A<sub>r</sub>({el.symbol}) = {el.atomic_weight}".replace(".", ","))
+        parts.append(i18n.decimal(f"A<sub>r</sub>({el.symbol}) = {el.atomic_weight}"))
     return " · ".join(parts)
 
 

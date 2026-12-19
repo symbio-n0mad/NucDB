@@ -114,13 +114,13 @@ class Branch:
     @property
     def target_text(self) -> str:
         """Tochter für die Anzeige; ohne Tochter „Spaltprodukte“ bzw. „—“ (Cluster ohne genannte Tochter)."""
-        return self.daughter or ("Spaltprodukte" if self.marker == FISSION else "—")
+        return self.daughter or (_tr("Spaltprodukte") if self.marker == FISSION else "—")
 
     def branching_text(self) -> str:
         """Anteil für die Anzeige: 35,94 %, 1,9·10⁻⁸, „sehr selten“, „?“."""
         if self.very_rare:
-            return "sehr selten" + (f" ({format_fraction(self.other_value[0])}, {self.other_value[1]})"
-                                    if self.other_value else "")
+            return _tr("sehr selten") + (f" ({format_fraction(self.other_value[0])}, {self.other_value[1]})"
+                                         if self.other_value else "")
         return "?" if self.branching is None else format_fraction(self.branching)
 
 
@@ -193,9 +193,21 @@ _SUP = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
 def format_fraction(x: float) -> str:
     """Anteil als Prozent (ab 0,01 %) oder als Zehnerpotenz: 35,94 %, 1,4·10⁻⁴."""
     if x >= 1e-4:
-        return f"{100 * x:.4g} %".replace(".", ",")
-    mant, exp = f"{x:.2g}".split("e") if "e" in f"{x:.2g}" else (f"{x:.2g}", "0")
-    return f"{mant.replace('.', ',')}·10{str(int(exp)).translate(_SUP)}"
+        return _dec(f"{100 * x:.4g} %")
+    mant, exp = f"{x:.1e}".split("e")              # immer mit Exponent (9,96·10⁻⁵ nicht als 0,0001)
+    mant = mant.rstrip("0").rstrip(".")
+    return f"{_dec(mant)}·10{str(int(exp)).translate(_SUP)}"
+
+
+def _dec(s: str) -> str:
+    """Dezimalkomma nur in der deutschen Oberfläche bzw. Ausgabe."""
+    from .gui import i18n
+    return s.replace(".", ",") if i18n.comma() else s
+
+
+def _tr(s: str) -> str:
+    from .gui import i18n
+    return i18n.tr(s)
 
 
 def mode_text(mode: str | None) -> str:

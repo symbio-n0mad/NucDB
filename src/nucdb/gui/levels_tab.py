@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGraphicsItem,
                                QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import levelscheme, names, units
-from . import theme
+from . import i18n, theme
 from ..db import NucDB
 from ..levelscheme import FEED_TEXT, Scheme, SchemeFilter, Transition
 from .graphics import ZoomView, export_scene, is_dark, scheme
@@ -82,7 +82,7 @@ def short_hl(level) -> str:
     if level.stable:
         return "stabil"
     if level.half_life_s is not None:
-        text = units.format_time(level.half_life_s, "auto", digits=3)
+        text = units.format_time(level.half_life_s, "auto", digits=3, decimal_comma=i18n.comma())
         return f"{_flag(level.half_life_flag)}{text}"
     return level.fields.get("half_life_text", "")
 

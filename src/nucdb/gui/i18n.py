@@ -40,6 +40,23 @@ def comma() -> bool:
     return _lang == "de"
 
 
+def exact(s: str) -> str | None:
+    """Übersetzung nur aus dem Katalog (ohne Muster und Rückfälle); ``None``, wenn es keine gibt."""
+    if _lang == "de":
+        return s
+    t = _text.get(s)
+    if t is None and s.strip() != s and s.strip() in _text:
+        lead = s[:len(s) - len(s.lstrip())]
+        trail = s[len(s.rstrip()):]
+        t = lead + _text[s.strip()] + trail
+    return t
+
+
+def decimal(s: str) -> str:
+    """Dezimalpunkte in einem fertigen Zahlentext durch Kommas ersetzen, wenn die Sprache es verlangt."""
+    return s.replace(".", ",") if comma() else s
+
+
 def language() -> str:
     return _lang
 
@@ -73,8 +90,21 @@ def locale_language() -> str:
 
 
 def cli_language(explicit: str | None = None) -> str:
-    """Sprache der Kommandozeile: ``--lang``, sonst ``NUCDB_LANG``, sonst die Systemsprache."""
-    return explicit if explicit in LANGUAGES else env_language() or locale_language()
+    """Sprache der Kommandozeile: ``--lang``, sonst ``NUCDB_LANG``, sonst die im Editor gewählte, sonst die Systemsprache."""
+    return explicit if explicit in LANGUAGES else env_language() or file_language() or locale_language()
+
+
+LANG_FILE = "language"
+
+
+def file_language() -> str | None:
+    """Im Editor gewählte Sprache aus ``~/.config/nucdb/language`` (ohne Qt lesbar, für die Kommandozeile)."""
+    from ..locate import user_config_dir
+    try:
+        v = (user_config_dir() / LANG_FILE).read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return None
+    return v if v in LANGUAGES else None
 
 
 def saved_language() -> str:
@@ -87,6 +117,12 @@ def saved_language() -> str:
 
 def save_language(lang: str) -> None:
     _settings().setValue(SETTINGS_KEY, lang)
+    from ..fileformat import atomic_write_text
+    from ..locate import user_config_dir
+    try:                                        # auch für die Kommandozeile (TOOL-SPEC 9.1)
+        atomic_write_text(user_config_dir() / LANG_FILE, lang + "\n")
+    except OSError:
+        pass
 
 
 def load_catalog(path: Path = CATALOG) -> None:
@@ -98,7 +134,7 @@ def load_catalog(path: Path = CATALOG) -> None:
         if not v or v == "=" or v == k:          # reines Markup: nichts zu übersetzen, Teile übernimmt der Rückfall
             continue
         parts = re.split(r"(\{\})", k)
-        rx = "".join("(.+?)" if p == "{}" else re.escape(p.replace("{{", "{").replace("}}", "}")) for p in parts)
+        rx = "".join("(.*?)" if p == "{}" else re.escape(p.replace("{{", "{").replace("}}", "}")) for p in parts)
         pats.append((re.compile(rx + r"\Z", re.DOTALL), k if v == "=" else v, k))
     pats.sort(key=lambda x: -len(x[2].replace("{}", "")))       # genaueste Muster zuerst
     _patterns = pats
@@ -133,7 +169,7 @@ def _add_fragments() -> None:
     for a, b in extra:
         if a not in have:
             parts = re.split(r"(\{\})", a)
-            rx = "".join("(.+?)" if p == "{}" else re.escape(p) for p in parts)
+            rx = "".join("(.*?)" if p == "{}" else re.escape(p) for p in parts)
             _patterns.append((re.compile(rx + r"\Z", re.DOTALL), b, a))
             have.add(a)
     _patterns.sort(key=lambda x: -len(x[2].replace("{}", "")))

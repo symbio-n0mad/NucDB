@@ -55,9 +55,17 @@ def _translate(text: str) -> str:
 
 
 def _translate_line(line: str) -> str:
-    t = i18n.tr(line)
-    if t != line or not _COLUMNS.search(line.strip()):
+    """Tabellenzeilen zuerst Spalte für Spalte: allgemeine Muster („{} aus {}“) träfen sonst die ganze Zeile
+    und übersetzten nur ein Wort."""
+    if not _COLUMNS.search(line.strip()):
+        return i18n.tr(line)
+    if (t := i18n.exact(line)) is not None:
         return t
+    cols = _translate_columns(line)
+    return cols if cols != line else i18n.tr(line)
+
+
+def _translate_columns(line: str) -> str:
     out = []
     for part in _COLUMNS.split(line):
         if not part.strip() or _COLUMNS.fullmatch(part):
@@ -117,11 +125,11 @@ def cmd_sources(args) -> int:
     index = selection.SourceIndex(db.location)
     for key, src in db.sources().items():
         if key in selection.ALWAYS_ON:
-            print(f"immer an  {key:16s}  {src.get('title') or ''}")
+            print(f"{i18n.tr('immer an').strip() + ' ':10s}{key:16s}  {i18n.tr(src.get('title') or '')}")
             continue
         effects = index.effects(key, disabled)
         off = key in disabled
-        print(f"{'aus' if off else 'an':8s}  {key:16s}  {src.get('title') or ''}")
+        print(f"{i18n.tr('aus' if off else 'an').strip() + ' ':10s}{key:16s}  {i18n.tr(src.get('title') or '')}")
         print(f"{'':10s}" + i18n.tr("liefert") + ": "
               + (", ".join(i18n.tr(f"{e.label} ({e.total})") for e in effects) or i18n.tr("derzeit nichts")))
         if off:
@@ -508,7 +516,7 @@ def cmd_convert(args) -> int:
     try:
         kind, _ = units.lookup(args.to)
     except units.UnitError as e:
-        print(e, file=sys.stderr)
+        print("Fehler: " + i18n.tr(str(e)), file=sys.stderr)
         return 2
     q = units.parse_quantity(args.value, "half_life" if kind == "time" else kind)
     print(units.format_quantity(q.value, args.to, q.unc, kind=kind, digits=args.digits))
@@ -734,7 +742,21 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path")
     s.add_argument("--data-version")
     s.set_defaults(func=cmd_manifest)
+    _global_options_everywhere(sub)
     return p
+
+
+def _global_options_everywhere(sub) -> None:
+    """--db, --no-overlay, --all-sources und --lang auch hinter dem Unterbefehl („nucdb show Co-60 --lang en“).
+    Ohne Angabe dort bleibt der Wert von vor dem Unterbefehl (SUPPRESS)."""
+    for s in sub.choices.values():
+        have = {o for a in s._actions for o in a.option_strings}
+        for opts, kw in ((("--db",), {"help": argparse.SUPPRESS}),
+                         (("--no-overlay",), {"action": "store_true", "help": argparse.SUPPRESS}),
+                         (("--all-sources",), {"action": "store_true", "help": argparse.SUPPRESS}),
+                         (("--lang",), {"choices": tuple(i18n.LANGUAGES), "help": argparse.SUPPRESS})):
+            if not have.intersection(opts):
+                s.add_argument(*opts, default=argparse.SUPPRESS, **kw)
 
 
 def _lang_arg(argv: list[str]) -> str | None:

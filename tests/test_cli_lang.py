@@ -87,3 +87,32 @@ def test_exe_entry_dispatches_to_cli(dbdir, capsys):
     spec.loader.exec_module(mod)
     assert mod.run(["--lang", "en", "--db", str(dbdir), "info"]) == 0
     assert "Nuclides:" in capsys.readouterr().out
+
+
+def test_global_options_after_subcommand(dbdir, capsys):
+    rc, out, _ = run(capsys, "show", "Co-60", "--lang", "en", "--db", str(dbdir))
+    assert rc == 0 and "Half-life:" in out
+
+
+def test_convert_error_translated_and_table_lines(dbdir, capsys):
+    rc, _out, err = run(capsys, "--lang", "en", "convert", "1 Ci", "Bq")
+    assert rc == 2 and err.startswith("Error:") and "Unknown unit" in err
+    rc, out, _ = run(capsys, "--lang", "en", "--db", str(dbdir), "plot", "--list")
+    assert "Binding energy per nucleon" in out and "Bindungsenergie" not in out
+
+
+def test_editor_language_applies_to_cli(monkeypatch, _user_config):
+    from nucdb.locate import user_config_dir
+    monkeypatch.delenv("NUCDB_LANG", raising=False)
+    user_config_dir().mkdir(parents=True, exist_ok=True)
+    (user_config_dir() / i18n.LANG_FILE).write_text("en\n", encoding="utf-8")
+    assert i18n.cli_language() == "en"
+    assert i18n.cli_language("de") == "de"
+
+
+def test_series_texts_follow_language():
+    from nucdb import series
+    i18n.activate("en")
+    assert series.format_fraction(0.3594) == "35.94 %" and series.format_fraction(1.9e-8) == "1.9·10⁻⁸"
+    i18n.activate("de")
+    assert series.format_fraction(9.96e-5) == "1·10⁻⁴" and series.format_fraction(0.3594) == "35,94 %"

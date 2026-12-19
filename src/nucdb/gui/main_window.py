@@ -288,7 +288,7 @@ class MainWindow(QMainWindow):
         cols = [Column("Nuklid", lambda n: n.name, lambda n: (n.z, n.a, n.isomer)),
                 Column("Z", lambda n: n.z, align_right=True), Column("N", lambda n: n.n, align_right=True),
                 Column("A", lambda n: n.a, align_right=True),
-                Column("T½", lambda n: n.format_half_life(),
+                Column("T½", lambda n: n.format_half_life(decimal_comma=i18n.comma()),
                        lambda n: n.half_life_s if n.half_life_s is not None else -1.0),
                 Column("Zerfallsdaten", lambda n: n.decay_source or "")]
         self.nuc_view, self.nuc_model, self.nuc_proxy = make_table(cols, self)
