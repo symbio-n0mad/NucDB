@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.6** · Stand 2026-12-19 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 im nächsten Paket
+**Version der Spezifikation: 1.6** · Stand 2026-12-19 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 ab 1.7.0
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,

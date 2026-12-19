@@ -349,6 +349,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 11. **Etappe 9 – Bedienung, Quellenwahl, Nachschlagen, Zerfallsreihen** (geplant 2026-12-16; Schritte 1 bis 5
     erledigt 2026-12-18; Schritt 6 erledigt 2026-12-18; Release 1.6.0 am 2026-12-18): siehe Abschnitt 15.
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
+13. **Gesamtprüfung des Programms** (2026-12-19): rund 70 Funde in sechs Paketen behoben, dazu Spezifikation 1.6
+    (gekürzte Zerfallsanteile) und T½-Filter mit Mutternukliden in der Peak-Suche; Release 1.7.0 am 2026-12-19.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 

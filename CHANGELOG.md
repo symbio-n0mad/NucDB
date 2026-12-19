@@ -3,7 +3,10 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## 1.7.0 – 2026-12-19
+
+Spezifikation 1.6 (gekürzte Zerfallsanteile), Dunkelmodus, Peak-Suche mit T½ über Mutternuklide und die
+Fehler aus der Gesamtprüfung des Programms. Format der Datenbank unverändert, voll kompatibel zu 1.6.0.
 
 - **Spezifikation 1.6 – gekürzte Zerfallsanteile:** Ergeben die effektiven Anteile einer Mutter aus einer Quelle
   zusammen mehr als 1, kürzt `db.decay_modes()` sie auf 1 (rund 150 Mütter, 25 davon um mehr als 1 %). Der einzige
