@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="d70f5aedd2835bc6f91423bc16e00ed2cdf44ef5895ec16d34704b30996ab747">
+<meta name="nucdb-source" content="b7004045b098ff7e2b2e55822bf4aa59ea96910af0b27a4907d2493b28dc4337">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -448,7 +448,15 @@ aus dem Niveau = 100). Die Mutter steht links oben, violette Pfeile zeigen β⁻
 Ist der Q-Wert viel größer als das höchste Niveau (α-Zerfall), steht die Mutter nicht maßstäblich darüber.
 <em>Farbe</em> wählt zwischen Intensität als Strichstärke, Intensität als Farbe und Multipolarität (E1, M1, E2, M1+E2, E0,
 höhere, unbekannt). Gestrichelt: adoptierter Übergang, der im Zerfall nicht als Linie zugeordnet ist.
-Beschriftungen naher Niveaus werden auseinandergezogen; Zoom mit dem Mausrad, Einzelheiten im Tooltip.</p>
+Beschriftungen naher Niveaus werden auseinandergezogen; Zoom mit dem Mausrad, Einzelheiten im Tooltip.
+Die Anteile an den Fütterungspfeilen stehen über ihrem Pfeil; liegt ein anderer Pfeil im Weg, mitten auf dem eigenen
+Pfeil, bei Bedarf zwei nebeneinander. Reicht der Platz auch dafür nicht, werden sie auseinandergezogen (ihre Reihenfolge
+entspricht dann den Niveaus, die Zeile unter dem Schema weist darauf hin). Das Häkchen <em>Anteile an der Fütterung</em>
+(auch per Rechtsklick) blendet sie ganz aus; die Werte stehen weiter im Tooltip der Pfeile.</p>
+<p><strong>Laden:</strong> Die Niveaudateien sind groß (zusammen über 100 MB). Der Editor liest daher nur die Niveaus und Übergänge
+des gezeigten Kerns. Dafür merkt er sich, wo in den Dateien welcher Kern steht: kurz nach dem Start im Hintergrund,
+gespeichert im Benutzer-Cache (<code>~/.cache/nucdb/index/</code>, darf gelöscht werden). Er wird neu angelegt, wenn sich die
+Datenbank ändert. Das erste Schema erscheint so nach Sekundenbruchteilen statt nach einer halben Minute.</p>
 <p><strong>Filter</strong> (kombinierbar, als <em>Voreinstellung</em> speicherbar): Energie von–bis, Mindestintensität, Spin/Parität
 (<code>2+, 4+</code>), Multipolarität (<code>E2</code> trifft auch M1+E2), Mindest-T½ (<code>1 ns</code>), <em>nur im Zerfall</em> (mit Mutter, an),
 <em>nur beobachtete Linien</em>, höchstens N Niveaus (ohne Mutter, Standard 60). Per Rechtsklick: nur Übergänge von oder

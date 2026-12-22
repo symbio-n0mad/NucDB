@@ -31,6 +31,17 @@ def user_config_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "nucdb"
 
 
+def user_cache_dir() -> Path:
+    """Cache-Ordner von NucDB (Kacheln der Nuklidkarte, Zeilenindex großer Dateien); darf jederzeit gelöscht werden."""
+    if sys.platform.startswith("win"):
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Caches"
+    else:
+        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    return base / "nucdb"
+
+
 def nucoffice_candidates() -> list[Path]:
     """Mögliche NucOffice-Datenordner: zuerst Benutzer-, dann systemweite Installation."""
     if sys.platform.startswith("win"):

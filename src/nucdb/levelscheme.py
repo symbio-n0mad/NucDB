@@ -184,12 +184,7 @@ def _parents_index(db: NucDB) -> dict[str, list[str]]:
     key = "levelscheme_parents"
     cache = db._cache
     if key not in cache:
-        idx: dict[str, set[str]] = {}
-        for (_nuc, _src), ps in db._placements().items():
-            for p in ps:
-                if p.daughter and p.placed:
-                    idx.setdefault(p.daughter, set()).add(p.nuclide)
-        cache[key] = {k: sorted(v, key=names.sort_key) for k, v in idx.items()}
+        cache[key] = {k: sorted(v, key=names.sort_key) for k, v in db._placement_daughters().items()}
     return cache[key]
 
 
@@ -210,11 +205,7 @@ def daughters(db: NucDB, parent: str) -> list[str]:
 def _capture_index(db: NucDB) -> dict[str, list[str]]:
     key = "levelscheme_captures"
     if key not in db._cache:
-        idx: dict[str, set[str]] = {}
-        for x in db.prompt_gammas():
-            if x.product and x.fields.get("start_level_kev") is not None:
-                idx.setdefault(x.product, set()).add(x.target)
-        db._cache[key] = {k: sorted(v, key=names.sort_key) for k, v in idx.items()}
+        db._cache[key] = {k: sorted(v, key=names.sort_key) for k, v in db._capture_products().items()}
     return db._cache[key]
 
 
@@ -539,6 +530,23 @@ def cascade_through(ts: list[Transition], energy_kev: float, tol_kev: float = 1.
                     seen_down.add(t.end.index)
                     down.append(t.end.index)
     return [t for t in ts if id(t) in keep]
+
+
+def side_by_side(tops: list[float], height: float, columns: int = 2) -> list[int] | None:
+    """Spalte je Beschriftung, damit sich keine überlagert: Oberkanten aufsteigend sortiert, alle gleich hoch.
+    Jede kommt in die erste Spalte, in der über ihr Platz ist (für Intervalle in dieser Reihenfolge so wenige
+    Spalten wie möglich); ``None``, wenn ``columns`` Spalten dafür nicht reichen."""
+    bottoms = [-math.inf] * columns
+    out: list[int] = []
+    for t in tops:
+        for c in range(columns):
+            if t >= bottoms[c] - 1e-9:
+                bottoms[c] = t + height
+                out.append(c)
+                break
+        else:
+            return None
+    return out
 
 
 def spread(wanted: list[float], gap: float, lo: float | None = None) -> list[float]:

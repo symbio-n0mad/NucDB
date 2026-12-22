@@ -3,6 +3,19 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+- **Niveauschema lädt schnell:** Der erste Klick dauerte mit lokaler Datenbank eine halbe Minute, weil die ganzen
+  Niveau-, Übergangs- und Zuordnungsdateien (über 100 MB) gelesen wurden. Jetzt liest NucDB nur die Datensätze des
+  gezeigten Kerns. Neuer Zeilenindex `nucdb.lineindex` (Byte-Bereiche je Nuklid, gespeichert im Benutzer-Cache
+  `~/.cache/nucdb/index/`); der Editor baut ihn nach dem Start im Hintergrund. `db.levels()`, `level_gammas()`,
+  `placements()`, `placement_of()` und `prompt_gammas(target=…)` liefern dasselbe wie zuvor; Dateien in anderer
+  Textform werden wie bisher ganz gelesen. Nuklidnamen werden beim Laden nur einmal je Schreibweise normalisiert.
+- **Niveauschema – Anteile an der Fütterung:** überlagerten sich bei nahen Niveaus (O-19), obwohl Platz war. Sie
+  stehen jetzt über ihrem Pfeil, bei engen Niveaus mitten auf dem eigenen Pfeil und bei Bedarf zwei nebeneinander;
+  erst wenn das nicht reicht, werden sie auseinandergezogen (mit Hinweis). Neues Häkchen *Anteile an der Fütterung*
+  (wird gemerkt, auch im Rechtsklickmenü) blendet sie aus.
+
 ## 1.7.0 – 2026-12-19
 
 Spezifikation 1.6 (gekürzte Zerfallsanteile), Dunkelmodus, Peak-Suche mit T½ über Mutternuklide und die

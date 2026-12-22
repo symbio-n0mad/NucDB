@@ -341,6 +341,15 @@ Ist der Q-Wert viel größer als das höchste Niveau (α-Zerfall), steht die Mut
 *Farbe* wählt zwischen Intensität als Strichstärke, Intensität als Farbe und Multipolarität (E1, M1, E2, M1+E2, E0,
 höhere, unbekannt). Gestrichelt: adoptierter Übergang, der im Zerfall nicht als Linie zugeordnet ist.
 Beschriftungen naher Niveaus werden auseinandergezogen; Zoom mit dem Mausrad, Einzelheiten im Tooltip.
+Die Anteile an den Fütterungspfeilen stehen über ihrem Pfeil; liegt ein anderer Pfeil im Weg, mitten auf dem eigenen
+Pfeil, bei Bedarf zwei nebeneinander. Reicht der Platz auch dafür nicht, werden sie auseinandergezogen (ihre Reihenfolge
+entspricht dann den Niveaus, die Zeile unter dem Schema weist darauf hin). Das Häkchen *Anteile an der Fütterung*
+(auch per Rechtsklick) blendet sie ganz aus; die Werte stehen weiter im Tooltip der Pfeile.
+
+**Laden:** Die Niveaudateien sind groß (zusammen über 100 MB). Der Editor liest daher nur die Niveaus und Übergänge
+des gezeigten Kerns. Dafür merkt er sich, wo in den Dateien welcher Kern steht: kurz nach dem Start im Hintergrund,
+gespeichert im Benutzer-Cache (`~/.cache/nucdb/index/`, darf gelöscht werden). Er wird neu angelegt, wenn sich die
+Datenbank ändert. Das erste Schema erscheint so nach Sekundenbruchteilen statt nach einer halben Minute.
 
 **Filter** (kombinierbar, als *Voreinstellung* speicherbar): Energie von–bis, Mindestintensität, Spin/Parität
 (`2+, 4+`), Multipolarität (`E2` trifft auch M1+E2), Mindest-T½ (`1 ns`), *nur im Zerfall* (mit Mutter, an),

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import bisect
 import os
+import threading
 import warnings
 from collections import defaultdict
 from dataclasses import replace
@@ -20,7 +21,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from . import elements as _elements
-from . import names, schema, selection
+from . import lineindex, names, schema, selection
 from .fileformat import FormatError, read_file, read_json
 from .locate import MANIFEST, default_overlay_dir, find_database
 from .models import (ActivationGamma, Chain, DecayMode, Element, Emission, Level, LevelGamma, LineMatch, Nuclide,
@@ -52,8 +53,22 @@ def _f(x: Any) -> float | None:
         return None
 
 
+_CANON: dict[str, str] = {}
+
+
 def _canon(name: Any) -> str:
-    """Nuklidname normalisieren; Unlesbares bleibt unverändert (der Validator meldet es)."""
+    """Nuklidname normalisieren; Unlesbares bleibt unverändert (der Validator meldet es). Gemerkt je Text:
+    beim Laden großer Dateien kommt derselbe Name hunderttausendfach vor."""
+    if isinstance(name, str):
+        c = _CANON.get(name)
+        if c is None:
+            try:
+                c = names.normalize(name)
+            except names.NuclideNameError:
+                c = name
+            if len(_CANON) < 200_000:
+                _CANON[name] = c
+        return c
     try:
         return names.normalize(str(name))
     except names.NuclideNameError:
@@ -109,6 +124,7 @@ class NucDB:
                                   f"Schema {ov} und wird ignoriert", RuntimeWarning, stacklevel=2)
                     self.overlay_location = None
         self._cache: dict[Any, Any] = {}
+        self._index_lock = threading.RLock()
         self._overlay_sig = self._overlay_signature()
         self._selection = self._load_selection()
 
@@ -171,25 +187,106 @@ class NucDB:
         key = ("raw", name)
         if key not in self._cache:
             out: list[tuple[dict, bool]] = []
-            for base, is_user in ((self.location, False), (self.overlay_location, True)):
-                if base is None:
-                    continue
-                p = base / f"{name}.json"
+            if self.location is not None:
+                p = self.location / f"{name}.json"
                 if p.is_file():
-                    try:
-                        _head, recs = read_file(p)
-                    except FormatError:
-                        if is_user:
-                            warnings.warn(f"Ergänzungsdatei {p} ist beschädigt und wird ignoriert",
-                                          RuntimeWarning, stacklevel=3)
-                            continue
-                        raise
-                    if not is_user and name != "sources":         # sources legt fest, was abschaltbar ist
-                        recs = selection.filter_records(name, recs, frozenset(self.disabled_sources),
-                                                        self._source_priority())
-                    out.extend((r, is_user) for r in recs)
+                    _head, recs = read_file(p)
+                    out.extend((r, False) for r in self._selected(name, recs))
+            out.extend((r, True) for r in self._overlay_raw(name))
             self._cache[key] = out
         return self._cache[key]
+
+    def _selected(self, name: str, recs: list[dict]) -> list[dict]:
+        """Zentrale Datensätze ohne abgeschaltete Quellen (``sources`` legt fest, was abschaltbar ist)."""
+        if name == "sources":
+            return recs
+        return selection.filter_records(name, recs, frozenset(self.disabled_sources), self._source_priority())
+
+    def _overlay_raw(self, name: str) -> list[dict]:
+        """Datensätze einer Datei der Ergänzungsdatenbank (beschädigt: Warnung, leer)."""
+        key = ("overlay_raw", name)
+        if key not in self._cache:
+            recs: list[dict] = []
+            p = self.overlay_location / f"{name}.json" if self.overlay_location is not None else None
+            if p is not None and p.is_file():
+                try:
+                    _head, recs = read_file(p)
+                except FormatError:
+                    warnings.warn(f"Ergänzungsdatei {p} ist beschädigt und wird ignoriert", RuntimeWarning, stacklevel=4)
+                    recs = []
+            self._cache[key] = recs
+        return self._cache[key]
+
+    # --- große, optionale Dateien stückweise (Zeilenindex, siehe nucdb.lineindex) ---------------
+    #: Datei → Schlüsselfeld des Zeilenindex
+    _INDEXED = {"levels": "nuclide", "level_gammas": "nuclide", "decay_placement": "nuclide", "prompt_gamma": "target"}
+
+    def _index(self, name: str) -> lineindex.LineIndex | None:
+        """Zeilenindex einer großen zentralen Datei, Schlüssel kanonisch; ``None``: Datei fehlt oder hat nicht
+        die Zeilenform. Darf aus einem Hintergrund-Thread aufgerufen werden (:meth:`_prefetch_levels`)."""
+        ck = ("index", name)
+        with self._index_lock:
+            idx = self._cache.get(ck)
+            if ck not in self._cache or (idx is not None and not idx.fresh()):
+                from .locate import user_cache_dir
+                p = self.location / f"{name}.json" if self.location is not None else None
+                idx = lineindex.open_index(p, self._INDEXED[name], user_cache_dir() / "index") \
+                    if p is not None and p.is_file() else None
+                if idx is not None:
+                    merged: dict[Any, list[list[int]]] = {}
+                    for k, ranges in idx.groups.items():
+                        merged.setdefault(_canon(k), []).extend(ranges)
+                    idx.groups = merged
+                self._cache[ck] = idx
+            return idx
+
+    def _overview(self, name: str, what: str, compute) -> Any:
+        """Übersicht über eine ganze zentrale Datei (alle Quellen), einmal berechnet und beim Index gespeichert."""
+        with self._index_lock:
+            idx = self._index(name)
+            if idx is not None and what in idx.extra:
+                return idx.extra[what]
+            _head, recs = read_file(self.location / f"{name}.json")
+            value = compute(recs)
+            if idx is not None:
+                idx.remember(what, value)
+            return value
+
+    def _raw_for(self, name: str, value: str) -> list[tuple[dict, bool]]:
+        """Wie :meth:`_raw`, aber nur die Datensätze eines Nuklids (Schlüsselfeld aus :attr:`_INDEXED`, kanonisch).
+        Ist die Datei noch nicht ganz geladen, liest der Zeilenindex nur diese Datensätze."""
+        key = self._INDEXED[name]
+        if ("raw", name) not in self._cache:
+            idx = self._index(name)
+            recs = idx.records(value) if idx is not None else None
+            if recs is not None and all(_canon(r.get(key)) == value for r in recs):
+                return [(r, False) for r in self._selected(name, recs)] + \
+                    [(r, True) for r in self._overlay_raw(name) if _canon(r.get(key)) == value]
+        return [(r, u) for r, u in self._raw(name) if _canon(r.get(key)) == value]
+
+    def _has_records(self, name: str) -> bool:
+        """Gibt es Daten in einer optionalen Datei (nach der Quellenwahl)? Lädt sie nicht ohne Not."""
+        if ("raw", name) in self._cache:
+            return bool(self._cache[("raw", name)])
+        central = self.location is not None and (self.location / f"{name}.json").is_file()
+        if not central and not (self.overlay_location and (self.overlay_location / f"{name}.json").is_file()):
+            return False
+        if not self.disabled_sources or self._overlay_raw(name):
+            return True
+        if not central:
+            return False
+        sources = self._overview(name, "sources", lambda recs: sorted({str(r.get("source", "")) for r in recs}))
+        return any(s not in self.disabled_sources for s in sources)
+
+    def _prefetch_levels(self) -> None:
+        """Zeilenindizes und Übersichten für Niveauschemata vorab bauen (der Editor tut das im Hintergrund)."""
+        for name in self._INDEXED:
+            if self.location is not None and (self.location / f"{name}.json").is_file():
+                self._index(name)
+        if self.location is not None and (self.location / "decay_placement.json").is_file():
+            self._placement_daughters()
+        if self.location is not None and (self.location / "prompt_gamma.json").is_file():
+            self._capture_products()
 
     def _source_priority(self) -> list[str]:
         prio = self.manifest.get("source_priority")
@@ -590,50 +687,68 @@ class NucDB:
     # ------------------------------------------------------------------------------------
     # Niveauzuordnung der Gammalinien (seit Spezifikation 1.5, nur lokale Datenbanken)
     # ------------------------------------------------------------------------------------
-    def _placements(self) -> dict[tuple[str, str], list[Placement]]:
-        if "placement" not in self._cache:
-            by: dict[tuple[str, str], list[Placement]] = defaultdict(list)
-            for rec, _user in self._raw("decay_placement"):
-                e = _f(rec.get("energy_kev"))
-                if e is None:
-                    continue
-                nuc = _canon(rec.get("nuclide"))
-                extra = {k: v for k, v in rec.items() if k not in (
-                    "nuclide", "energy_kev", "line_source", "match", "source", "start_level_kev", "end_level_kev",
-                    "daughter", "candidates")}
-                cands = tuple((float(c[0]), float(c[1])) for c in rec.get("candidates") or []
-                              if isinstance(c, (list, tuple)) and len(c) == 2)
-                d = rec.get("daughter")
-                by[(nuc, str(rec.get("line_source", "")))].append(Placement(
-                    nuclide=nuc, energy_kev=e, line_source=str(rec.get("line_source", "")),
-                    match=str(rec.get("match", "")), source=str(rec.get("source", "")),
-                    start_level_kev=_f(rec.get("start_level_kev")), end_level_kev=_f(rec.get("end_level_kev")),
-                    daughter=None if d is None else _canon(d), candidates=cands, fields=extra))
-            self._cache["placement"] = dict(by)
-        return self._cache["placement"]
+    @staticmethod
+    def _placement_from(rec: dict) -> Placement | None:
+        e = _f(rec.get("energy_kev"))
+        if e is None:
+            return None
+        extra = {k: v for k, v in rec.items() if k not in (
+            "nuclide", "energy_kev", "line_source", "match", "source", "start_level_kev", "end_level_kev",
+            "daughter", "candidates")}
+        cands = tuple((float(c[0]), float(c[1])) for c in rec.get("candidates") or []
+                      if isinstance(c, (list, tuple)) and len(c) == 2)
+        d = rec.get("daughter")
+        return Placement(
+            nuclide=_canon(rec.get("nuclide")), energy_kev=e, line_source=str(rec.get("line_source", "")),
+            match=str(rec.get("match", "")), source=str(rec.get("source", "")),
+            start_level_kev=_f(rec.get("start_level_kev")), end_level_kev=_f(rec.get("end_level_kev")),
+            daughter=None if d is None else _canon(d), candidates=cands, fields=extra)
 
-    def _has_file(self, name: str, loaded: str, load) -> bool:
-        """Gibt es Daten in einer optionalen Datei? Ohne abgeschaltete Quellen genügt ein Blick auf die Datei."""
-        if loaded in self._cache:
-            return bool(self._cache[loaded])
-        if not any((base / f"{name}.json").is_file() for base in (self.location, self.overlay_location) if base):
-            return False
-        return True if not self.disabled_sources else bool(load())
+    def _placements_of(self, nuclide: str) -> dict[str, list[Placement]]:
+        """Zuordnungen der Linien eines Nuklids, nach Quelle der Linien (je Nuklid gelesen und gemerkt)."""
+        cache = self._cache.setdefault("placements_of", {})
+        if nuclide not in cache:
+            by: dict[str, list[Placement]] = defaultdict(list)
+            for rec, _user in self._raw_for("decay_placement", nuclide):
+                p = self._placement_from(rec)
+                if p is not None:
+                    by[p.line_source].append(p)
+            cache[nuclide] = dict(by)
+        return cache[nuclide]
+
+    def _placement_daughters(self) -> dict[str, set[str]]:
+        """Tochterkern → Nuklide mit zugeordneten Zerfallslinien dort (ohne die Zuordnungen ganz zu laden)."""
+        if "placement_daughters" not in self._cache:
+            def placed(recs: Iterable[dict]) -> list[list]:
+                return sorted({(str(r.get("nuclide")), str(r.get("daughter")), str(r.get("source", ""))) for r in recs
+                               if r.get("daughter") is not None and _f(r.get("start_level_kev")) is not None
+                               and _f(r.get("end_level_kev")) is not None}, key=str)
+            if ("raw", "decay_placement") in self._cache or self.location is None \
+                    or not (self.location / "decay_placement.json").is_file():
+                rows = placed(r for r, _u in self._raw("decay_placement"))
+            else:
+                off = set(self.disabled_sources)
+                rows = [t for t in self._overview("decay_placement", "placed", lambda recs: [list(t) for t in placed(recs)])
+                        if t[2] not in off] + placed(self._overlay_raw("decay_placement"))
+            out: dict[str, set[str]] = defaultdict(set)
+            for n, d, _src in rows:
+                out[_canon(d)].add(_canon(n))
+            self._cache["placement_daughters"] = dict(out)
+        return self._cache["placement_daughters"]
 
     def has_placements(self) -> bool:
         """Gibt es Niveauzuordnungen (``decay_placement.json``, nur in lokalen Datenbanken)?"""
-        return self._has_file("decay_placement", "placement", self._placements)
+        return self._has_records("decay_placement")
 
     def placements(self, name: str) -> list[Placement]:
         """Niveauzuordnungen aller Gammalinien eines Nuklids (alle Quellen der Linien)."""
-        canon = names.normalize(name)
-        return [p for (nuc, _src), ps in self._placements().items() if nuc == canon for p in ps]
+        return [p for ps in self._placements_of(names.normalize(name)).values() for p in ps]
 
     def placement_of(self, line: Emission) -> Placement | None:
         """Start- und Endniveau einer Gammalinie aus ``gammas()``; ``None``, wenn nicht zugeordnet."""
         if getattr(line, "kind", "gamma") != "gamma" or getattr(line, "user", False):
             return None
-        cands = [p for p in self._placements().get((line.nuclide, line.source), ())
+        cands = [p for p in self._placements_of(line.nuclide).get(line.source, ())
                  if abs(p.energy_kev - line.energy_kev) < 1e-6]
         if len(cands) > 1:
             mode = line.fields.get("decay_mode")
@@ -652,79 +767,85 @@ class NucDB:
         nid = names.parse(name)
         return names.canonical_name(nid.z, nid.a, 0)
 
-    def _levels(self) -> dict[str, list[Level]]:
-        if "levels" not in self._cache:
-            by: dict[str, list[Level]] = defaultdict(list)
-            for rec, _user in self._raw("levels"):
+    def _isomers(self) -> dict[str, list[Nuclide]]:
+        if "isomers" not in self._cache:
+            out: dict[str, list[Nuclide]] = defaultdict(list)
+            for n in self._nuclide_map().values():
+                if n.isomer:
+                    out[names.canonical_name(n.z, n.a, 0)].append(n)
+            self._cache["isomers"] = dict(out)
+        return self._cache["isomers"]
+
+    def _levels_of(self, nucleus: str) -> list[Level]:
+        """Niveaus eines Kerns (je Kern gelesen und gemerkt), mit Zustandsnamen aus nuclides.json."""
+        cache = self._cache.setdefault("levels_of", {})
+        if nucleus not in cache:
+            lv: list[Level] = []
+            for rec, _user in self._raw_for("levels", nucleus):
                 e, idx = _f(rec.get("energy_kev")), rec.get("index")
                 if e is None or not isinstance(idx, int):
                     continue
-                nuc = _canon(rec.get("nuclide"))
                 decays = tuple((str(d.get("mode")), _f(d.get("percent"))) for d in rec.get("decays") or []
                                if isinstance(d, dict) and d.get("mode"))
                 extra = {k: v for k, v in rec.items() if k not in (
                     "nuclide", "index", "energy_kev", "source", "energy_kev_unc", "energy_shift", "jp", "half_life_s",
                     "half_life_s_unc", "half_life_flag", "stable", "decays")}
-                by[nuc].append(Level(
-                    nuclide=nuc, index=idx, energy_kev=e, source=str(rec.get("source", "")),
+                lv.append(Level(
+                    nuclide=nucleus, index=idx, energy_kev=e, source=str(rec.get("source", "")),
                     energy_kev_unc=_f(rec.get("energy_kev_unc")), energy_shift=rec.get("energy_shift"),
                     jp=rec.get("jp"), half_life_s=_f(rec.get("half_life_s")),
                     half_life_s_unc=_f(rec.get("half_life_s_unc")), half_life_flag=rec.get("half_life_flag"),
                     stable=bool(rec.get("stable")), decays=decays, fields=extra))
-            isomers: dict[str, list[Nuclide]] = defaultdict(list)
-            for n in self._nuclide_map().values():
-                if n.isomer:
-                    isomers[names.canonical_name(n.z, n.a, 0)].append(n)
-            known = self._nuclide_map()
-            for nuc, lv in by.items():
-                lv.sort(key=lambda x: (x.energy_kev, x.index))
-                states = _match_states(lv, nuc if nuc in known else None, isomers.get(nuc, ()), self.STATE_TOL_KEV)
-                by[nuc] = [replace(x, state=states[x.index]) if x.index in states else x for x in lv]
-            self._cache["levels"] = dict(by)
-        return self._cache["levels"]
+            lv.sort(key=lambda x: (x.energy_kev, x.index))
+            if lv:
+                known = self._nuclide_map()
+                states = _match_states(lv, nucleus if nucleus in known else None, self._isomers().get(nucleus, ()),
+                                       self.STATE_TOL_KEV)
+                lv = [replace(x, state=states[x.index]) if x.index in states else x for x in lv]
+            cache[nucleus] = lv
+        return cache[nucleus]
 
     def has_levels(self) -> bool:
         """Gibt es Kernniveaus (``levels.json``, nur in lokalen Datenbanken)? Lädt die Datei nicht ohne Not."""
-        return self._has_file("levels", "levels", self._levels)
+        return self._has_records("levels")
 
     def levels(self, name: str) -> list[Level]:
         """Niveaus des Kerns eines Nuklids, nach Energie (``"Ba-137m"`` und ``"Ba-137"`` liefern dieselben)."""
-        return list(self._levels().get(self._nucleus(name), ()))
+        return list(self._levels_of(self._nucleus(name)))
 
     def level(self, name: str, energy_kev: float, tol_kev: float = 0.5) -> Level | None:
         """Niveau nahe einer Energie (ohne Niveaus mit unbekanntem Bezug), sonst ``None``."""
-        near = [(abs(x.energy_kev - energy_kev), x.index, x) for x in self.levels(name)
+        near = [(abs(x.energy_kev - energy_kev), x.index, x) for x in self._levels_of(self._nucleus(name))
                 if not x.energy_shift and abs(x.energy_kev - energy_kev) <= tol_kev]
         return min(near)[2] if near else None
 
-    def _level_gammas(self) -> dict[str, list[LevelGamma]]:
-        if "level_gammas" not in self._cache:
-            by: dict[str, list[LevelGamma]] = defaultdict(list)
-            for rec, _user in self._raw("level_gammas"):
+    def _level_gammas_of(self, nucleus: str) -> list[LevelGamma]:
+        cache = self._cache.setdefault("level_gammas_of", {})
+        if nucleus not in cache:
+            out: list[LevelGamma] = []
+            for rec, _user in self._raw_for("level_gammas", nucleus):
                 e = _f(rec.get("energy_kev"))
                 si, ei = rec.get("start_index"), rec.get("end_index")
                 if e is None or not isinstance(si, int) or not isinstance(ei, int):
                     continue
-                nuc = _canon(rec.get("nuclide"))
                 extra = {k: v for k, v in rec.items() if k not in (
                     "nuclide", "start_index", "end_index", "energy_kev", "source", "energy_kev_unc",
                     "start_level_kev", "end_level_kev", "relative_intensity", "relative_intensity_unc",
                     "multipolarity", "mixing_ratio", "conversion_coeff")}
-                by[nuc].append(LevelGamma(
-                    nuclide=nuc, start_index=si, end_index=ei, energy_kev=e, source=str(rec.get("source", "")),
+                out.append(LevelGamma(
+                    nuclide=nucleus, start_index=si, end_index=ei, energy_kev=e, source=str(rec.get("source", "")),
                     energy_kev_unc=_f(rec.get("energy_kev_unc")), start_level_kev=_f(rec.get("start_level_kev")),
                     end_level_kev=_f(rec.get("end_level_kev")), relative_intensity=_f(rec.get("relative_intensity")),
                     relative_intensity_unc=_f(rec.get("relative_intensity_unc")), multipolarity=rec.get("multipolarity"),
                     mixing_ratio=_f(rec.get("mixing_ratio")), conversion_coeff=_f(rec.get("conversion_coeff")),
                     fields=extra))
-            for lst in by.values():
-                lst.sort(key=lambda g: (g.start_index, -(g.relative_intensity or 0.0), g.energy_kev))
-            self._cache["level_gammas"] = dict(by)
-        return self._cache["level_gammas"]
+            out.sort(key=lambda g: (g.start_index, -(g.relative_intensity or 0.0), g.energy_kev))
+            cache[nucleus] = out
+        return cache[nucleus]
 
     def level_gammas(self, name: str, *, start: int | None = None, end: int | None = None) -> list[LevelGamma]:
         """Gammaübergänge im Kern eines Nuklids; ``start``/``end``: nur von bzw. zu einem Niveau (``Level.index``)."""
-        return [g for g in self._level_gammas().get(self._nucleus(name), ())
+        return [g for g in self._level_gammas_of(self._nucleus(name))
                 if (start is None or g.start_index == start) and (end is None or g.end_index == end)]
 
     def special_lines(self, kind: str | None = None) -> list[SpecialLine]:
@@ -847,44 +968,78 @@ class NucDB:
     def _prompt(self, all_sources: bool = False) -> tuple[list[float], list[PromptGamma]]:
         if not all_sources:
             if "prompt_preferred" not in self._cache:
-                _e, every = self._prompt(True)
-                rank = {s: i for i, s in enumerate(self.PROMPT_PRIORITY)}
-                best: dict[str, tuple] = {}
-                for x in every:
-                    if not x.user:
-                        r = (rank.get(x.source, len(rank)), x.source)
-                        if x.target not in best or r < best[x.target]:
-                            best[x.target] = r
-                keep = [x for x in every if x.user or (rank.get(x.source, len(rank)), x.source) == best[x.target]]
+                keep = self._preferred_prompt(self._prompt(True)[1])
                 self._cache["prompt_preferred"] = ([x.energy_kev for x in keep], keep)
             return self._cache["prompt_preferred"]
         if "prompt" not in self._cache:
-            lines = []
-            for rec, user in self._raw("prompt_gamma"):
-                e = _f(rec.get("energy_kev"))
-                if e is None:
-                    continue
-                lines.append(PromptGamma(
-                    target=_canon(rec.get("target")), energy_kev=e, source=str(rec.get("source", "")),
-                    product=None if rec.get("product") is None else _canon(rec.get("product")),
-                    element=rec.get("element"), energy_kev_unc=_f(rec.get("energy_kev_unc")),
-                    sigma_partial_b=_f(rec.get("sigma_partial_b")),
-                    sigma_partial_b_unc=_f(rec.get("sigma_partial_b_unc")),
-                    k0=_f(rec.get("k0")), k0_unc=_f(rec.get("k0_unc")),
-                    fields={k: v for k, v in rec.items() if k not in PromptGamma.__dataclass_fields__},
-                    user=user))
+            lines = [x for x in (_prompt_from(rec, user) for rec, user in self._raw("prompt_gamma")) if x is not None]
             lines.sort(key=lambda x: x.energy_kev)
             self._cache["prompt"] = ([x.energy_kev for x in lines], lines)
         return self._cache["prompt"]
+
+    def _preferred_prompt(self, lines: list[PromptGamma]) -> list[PromptGamma]:
+        """Je Target nur die bevorzugte Quelle (Overlay-Linien bleiben immer)."""
+        rank = {s: i for i, s in enumerate(self.PROMPT_PRIORITY)}
+        best: dict[str, tuple] = {}
+        for x in lines:
+            if not x.user:
+                r = (rank.get(x.source, len(rank)), x.source)
+                if x.target not in best or r < best[x.target]:
+                    best[x.target] = r
+        return [x for x in lines if x.user or (rank.get(x.source, len(rank)), x.source) == best[x.target]]
+
+    def _prompt_of(self, target: str, all_sources: bool) -> list[PromptGamma]:
+        """Prompt-Gammas eines Targets; ohne die ganze Datei, solange sie nicht ohnehin geladen ist."""
+        if ("prompt" if all_sources else "prompt_preferred") in self._cache:
+            return [x for x in self._prompt(all_sources)[1] if x.target == target]
+        cache = self._cache.setdefault("prompt_of", {})
+        if target not in cache:
+            lines = [x for x in (_prompt_from(rec, user) for rec, user in self._raw_for("prompt_gamma", target))
+                     if x is not None]
+            lines.sort(key=lambda x: x.energy_kev)
+            cache[target] = lines
+        return cache[target] if all_sources else self._preferred_prompt(cache[target])
+
+    def _capture_products(self) -> dict[str, set[str]]:
+        """Produktkern → Targets, deren Prompt-Gammas Startniveaus haben (Einfang-Niveauschema), bevorzugte Quelle;
+        ohne die Prompt-Gammas ganz zu laden."""
+        if "capture_products" not in self._cache:
+            def triples(recs: Iterable[tuple[dict, bool]]) -> list[list]:
+                # (Target, Produkt oder "", Quelle, mit Startniveau, aus Overlay) je Kombination einmal
+                return sorted({(str(r.get("target")), str(r.get("product") or ""), str(r.get("source", "")),
+                                bool(r.get("product")) and _f(r.get("start_level_kev")) is not None, u)
+                               for r, u in recs}, key=str)
+            if ("raw", "prompt_gamma") in self._cache or self.location is None \
+                    or not (self.location / "prompt_gamma.json").is_file():
+                rows = triples(self._raw("prompt_gamma"))
+            else:
+                off = set(self.disabled_sources)
+                rows = [t for t in self._overview("prompt_gamma", "capture",
+                                                  lambda recs: [list(t) for t in triples((r, False) for r in recs)])
+                        if t[2] not in off] + triples((r, True) for r in self._overlay_raw("prompt_gamma"))
+            rank = {s: i for i, s in enumerate(self.PROMPT_PRIORITY)}
+            best: dict[str, tuple] = {}
+            for t, _p, src, _lv, user in rows:
+                r = (rank.get(src, len(rank)), src)
+                if not user and (_canon(t) not in best or r < best[_canon(t)]):
+                    best[_canon(t)] = r
+            out: dict[str, set[str]] = defaultdict(set)
+            for t, p, src, with_level, user in rows:
+                if with_level and (user or (rank.get(src, len(rank)), src) == best[_canon(t)]):
+                    out[_canon(p)].add(_canon(t))
+            self._cache["capture_products"] = dict(out)
+        return self._cache["capture_products"]
 
     def prompt_gammas(self, *, element: str | None = None, target: str | None = None,
                       all_sources: bool = False) -> list[PromptGamma]:
         """Prompt-Gammas (n,γ), optional nach Element oder Target-Nuklid gefiltert.
 
         Je Target nur die bevorzugte Quelle (EGAF vor PGAA-XLS, :attr:`PROMPT_PRIORITY`); ``all_sources=True``: alle."""
-        _e, lines = self._prompt(all_sources)
         sym = None if element is None else _elements.symbol(_elements.z_of(element))
         tgt = None if target is None else names.normalize(target)
+        if tgt is not None:
+            return [x for x in self._prompt_of(tgt, all_sources) if sym is None or x.element == sym]
+        _e, lines = self._prompt(all_sources)
         return [x for x in lines if (sym is None or x.element == sym) and (tgt is None or x.target == tgt)]
 
     def find_prompt_gammas(self, energy_kev: float, tol_kev: float = 1.0, *,
@@ -895,6 +1050,19 @@ class NucDB:
         out = [LineMatch("prompt", x.energy_kev, energy_kev - x.energy_kev, x) for x in lines[lo:hi]]
         out.sort(key=lambda m: (abs(m.delta_kev), -(m.line.sigma_partial_b or 0.0)))
         return out
+
+
+def _prompt_from(rec: dict, user: bool) -> PromptGamma | None:
+    e = _f(rec.get("energy_kev"))
+    if e is None:
+        return None
+    return PromptGamma(
+        target=_canon(rec.get("target")), energy_kev=e, source=str(rec.get("source", "")),
+        product=None if rec.get("product") is None else _canon(rec.get("product")),
+        element=rec.get("element"), energy_kev_unc=_f(rec.get("energy_kev_unc")),
+        sigma_partial_b=_f(rec.get("sigma_partial_b")), sigma_partial_b_unc=_f(rec.get("sigma_partial_b_unc")),
+        k0=_f(rec.get("k0")), k0_unc=_f(rec.get("k0_unc")),
+        fields={k: v for k, v in rec.items() if k not in PromptGamma.__dataclass_fields__}, user=user)
 
 
 def _activation_from(rec: dict, user: bool) -> "ActivationGamma":

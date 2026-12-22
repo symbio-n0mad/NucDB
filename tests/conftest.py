@@ -18,6 +18,12 @@ def _german_cli(monkeypatch):
     monkeypatch.setenv("NUCDB_LANG", "de")
 
 
+@pytest.fixture(autouse=True)
+def _user_cache(monkeypatch, tmp_path):
+    """Zeilenindex und Kacheln nicht im echten Cache des Benutzers ablegen."""
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+
+
 def _hl(value, src="TEST-A", **kw):
     return {"value": value, "source": src, **kw}
 

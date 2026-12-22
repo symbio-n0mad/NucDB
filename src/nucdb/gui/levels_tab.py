@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import csv
 import math
+import threading
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QSettings, Qt, Signal
+from PySide6.QtCore import QPointF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGraphicsItem, QGraphicsPathItem,
                                QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QHBoxLayout,
@@ -29,10 +30,14 @@ LEVEL_MIN_W = 320
 COL_W = 16
 COL_MIN = 7
 LABEL_GAP = 14              # Mindestabstand der Beschriftungen
+FEED_LABEL_OVERLAP = 3      # so weit dürfen sich die Kästen der Anteile überlappen (Zeilenabstand der Schrift)
+FEED_COL_GAP = 10           # Abstand zweier Anteile nebeneinander
 PARENT_W = 150
 PARENT_X = -330             # linker Rand der Mutter
 FEED_X = PARENT_X + PARENT_W    # senkrechte Linie der Fütterung
 MAX_ARROW_LABELS = 160
+#: Zeilenindex der Niveaudateien so lange nach dem Start im Hintergrund bauen
+PREFETCH_DELAY_MS = 2000
 #: Mutter in Höhe des Q-Werts zeichnen, wenn Q höchstens so viel größer ist als das höchste Niveau
 Q_TO_SCALE = 1.6
 
@@ -91,6 +96,18 @@ def _flag(f: str | None) -> str:
     return {"GT": "> ", "LT": "< ", "GE": "≥ ", "LE": "≤ ", "AP": "≈ ", "?": "? "}.get(f or "", "")
 
 
+def _text_background(item: QGraphicsSimpleTextItem, col: dict) -> None:
+    """Halbdurchsichtiger Hintergrund hinter einer Beschriftung (Linien darunter stören das Lesen nicht)."""
+    r = item.boundingRect()
+    bg = QGraphicsRectItem(0, 0, r.width() + 4, r.height(), item)
+    bgc = QColor(col["background"])
+    bgc.setAlpha(190)
+    bg.setBrush(bgc)
+    bg.setPen(QPen(Qt.PenStyle.NoPen))
+    bg.setPos(-2, 0)
+    bg.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
+
+
 class _Arrow(QGraphicsPathItem):
     """Pfeil mit breiterer Trefferfläche für Klick und Tooltip."""
 
@@ -146,6 +163,7 @@ class LevelSchemeTab(QWidget):
     message = Signal(str, int)
 
     SETTINGS_PRESETS, SETTINGS_COLOR = "levelscheme/presets", "levelscheme/color"
+    SETTINGS_FEED_LABELS = "levelscheme/feed_labels"
 
     @staticmethod
     def settings() -> QSettings:
@@ -163,6 +181,7 @@ class LevelSchemeTab(QWidget):
         self.arrow_items: list[tuple[Transition, QGraphicsItem]] = []
         self.level_by_index: dict = {}
         self._dirty = True
+        self._feed_shifted = False
         self._pending: tuple[str, float | None] | None = None
         lay = QVBoxLayout(self)
         lay.addLayout(self._build_top())
@@ -191,6 +210,8 @@ class LevelSchemeTab(QWidget):
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
         self._reload_presets()
+        self._prefetch_thread = None
+        QTimer.singleShot(PREFETCH_DELAY_MS, self.prefetch)
 
     # ------------------------------------------------------------------------------------
     # Bedienelemente
@@ -224,6 +245,12 @@ class LevelSchemeTab(QWidget):
         self.color_mode.setCurrentIndex(max(0, i))
         self.color_mode.currentIndexChanged.connect(self._color_changed)
         row.addWidget(self.color_mode)
+        self.feed_labels = QCheckBox("Anteile an der Fütterung")
+        self.feed_labels.setToolTip("Anteile von β, EC und α an den Fütterungspfeilen; ausschalten, wenn sie zu eng "
+                                    "stehen (die Werte zeigt auch der Tooltip der Pfeile)")
+        self.feed_labels.setChecked(self.settings().value(self.SETTINGS_FEED_LABELS, True, type=bool))
+        self.feed_labels.toggled.connect(self._feed_labels_toggled)
+        row.addWidget(self.feed_labels)
         row.addStretch()
         self.btn_fit = QPushButton("Einpassen")
         self.btn_fit.setToolTip("Ganzes Schema zeigen (Zoom mit dem Mausrad, Verschieben durch Ziehen)")
@@ -446,6 +473,12 @@ class LevelSchemeTab(QWidget):
             self._store_presets(d)
         self._reload_presets()
 
+    def _feed_labels_toggled(self, on: bool) -> None:
+        self.settings().setValue(self.SETTINGS_FEED_LABELS, bool(on))
+        if self.data is not None:
+            self.render()
+            self._update_note()
+
     def _color_changed(self) -> None:
         self.settings().setValue(self.SETTINGS_COLOR, self.color_mode.currentData())
         self.render()
@@ -453,9 +486,30 @@ class LevelSchemeTab(QWidget):
     # ------------------------------------------------------------------------------------
     # Steuerung von außen
     # ------------------------------------------------------------------------------------
+    def prefetch(self) -> None:
+        """Zeilenindex der großen Niveaudateien im Hintergrund bauen, damit das erste Schema schnell erscheint
+        (beim ersten Start einige Sekunden, danach aus dem Cache)."""
+        if self._prefetch_thread is not None and self._prefetch_thread.is_alive():
+            return
+        db = self.db
+        try:
+            if not (db.has_levels() or db.has_placements()):
+                return
+        except Exception:                            # noqa: BLE001 (nur Vorarbeit)
+            return
+
+        def work() -> None:
+            try:
+                db._prefetch_levels()
+            except Exception:                        # noqa: BLE001 (beim Zeigen kommt der Fehler noch einmal)
+                pass
+        self._prefetch_thread = threading.Thread(target=work, name="nucdb-levels-prefetch", daemon=True)
+        self._prefetch_thread.start()
+
     def reload(self, db: NucDB | None = None) -> None:
-        if db is not None:
+        if db is not None and db is not self.db:
             self.db = db
+            QTimer.singleShot(PREFETCH_DELAY_MS, self.prefetch)
         self._dirty = True
         if self.isVisible():
             self.rebuild()
@@ -556,8 +610,8 @@ class LevelSchemeTab(QWidget):
             self.info.setHtml("<p>Kern oder Nuklid eingeben, z. B. <b>Co-60</b> für den Zerfall nach Ni-60 "
                               "oder <b>Ni-60</b> für alle Niveaus.</p>")
             return
-        cold = not all(k in self.db._cache for k in ("levels", "level_gammas", "placement"))
-        if cold:                                     # erstes Laden der großen Dateien dauert einige Sekunden
+        cold = self.nucleus not in self.db._cache.get("levels_of", {})
+        if cold:                                     # erstes Laden kann einige Sekunden dauern
             self.message.emit("Lade Niveaudaten …", 0)
             QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -606,6 +660,7 @@ class LevelSchemeTab(QWidget):
         return -e * self._scale
 
     def render(self) -> None:
+        self._feed_shifted = False
         self.scene.clear()
         self.level_items.clear()
         self.arrow_items.clear()
@@ -700,13 +755,7 @@ class LevelSchemeTab(QWidget):
                 lab.setFont(small)
                 lab.setBrush(col["text"])
                 r = lab.boundingRect()
-                bg = QGraphicsRectItem(0, 0, r.width() + 4, r.height(), lab)
-                bgc = QColor(col["background"])
-                bgc.setAlpha(190)
-                bg.setBrush(bgc)
-                bg.setPen(QPen(Qt.PenStyle.NoPen))
-                bg.setPos(-2, 0)
-                bg.setFlag(QGraphicsItem.GraphicsItemFlag.ItemStacksBehindParent)
+                _text_background(lab, col)
                 lab.setRotation(-90)
                 lab.setPos(x - r.height() / 2, y1 - 3)
             self.scene.addItem(item)
@@ -789,8 +838,8 @@ class LevelSchemeTab(QWidget):
         v = self.scene.addPath(vert, QPen(col["muted"], 1.2))
         v.setZValue(-1)
         order = sorted(feeds.values(), key=lambda fs: -fs[0].level.energy_kev)
-        ys = levelscheme.spread([self._y(fs[0].level.energy_kev) for fs in order], LABEL_GAP)
-        for fs, yl in zip(order, ys):
+        labels: list[tuple[QGraphicsSimpleTextItem, float]] = []
+        for fs in order:
             lv = fs[0].level
             y = self._y(lv.energy_kev)
             p = QPainterPath(QPointF(FEED_X, y))
@@ -808,12 +857,62 @@ class LevelSchemeTab(QWidget):
             head.setPath(hp)
             head.setPen(QPen(Qt.PenStyle.NoPen))
             head.setBrush(QBrush(col["rare"]))
-            text = " · ".join(f"{FEED_TEXT.get(f.kind, f.kind)} {fmt_pct(f.intensity)}".strip() for f in fs)
-            t = QGraphicsSimpleTextItem(text, arrow)
-            t.setFont(small)
-            t.setBrush(col["text"])
-            t.setPos(FEED_X + 6, yl - t.boundingRect().height() - 1 if abs(yl - y) < 1 else yl - t.boundingRect().height() / 2)
             self.scene.addItem(arrow)
+            if self.feed_labels.isChecked():
+                text = " · ".join(f"{FEED_TEXT.get(f.kind, f.kind)} {fmt_pct(f.intensity)}".strip() for f in fs)
+                t = QGraphicsSimpleTextItem(text, arrow)
+                t.setFont(small)
+                t.setBrush(col["text"])
+                labels.append((t, y))
+        self._feed_shifted = self._place_feed_labels(labels, col)
+
+    def _place_feed_labels(self, labels: list[tuple[QGraphicsSimpleTextItem, float]], col: dict) -> bool:
+        """Anteile an den Fütterungspfeilen (Reihenfolge von oben nach unten).
+
+        Steht genug Platz zur Verfügung, steht jeder Anteil über seinem Pfeil. Liegt ein anderer Pfeil im Weg,
+        steht er mitten auf seinem eigenen Pfeil, bei Bedarf zwei nebeneinander (:func:`levelscheme.side_by_side`
+        im einfachen Fall). Reicht auch das nicht, werden alle auseinandergezogen; ihre Reihenfolge entspricht dann
+        den Niveaus. Liefert, ob verschoben wurde."""
+        if not labels:
+            return False
+        h = max(t.boundingRect().height() for t, _y in labels)
+        ov = FEED_LABEL_OVERLAP
+        x0, right = FEED_X + 6, -12.0
+        ys = [y for _t, y in labels]
+        placed: list[tuple[float, float, int, float]] = []          # (oben, x, Spalte, Breite)
+
+        def clash(top: float, column: int) -> bool:
+            return any(c == column and top < t2 + h - ov and t2 < top + h - ov for t2, _x, c, _w in placed)
+
+        for i, (t, y) in enumerate(labels):
+            w = t.boundingRect().width()
+            above = y - h - 1
+            free_above = not any(j != i and above + ov < yj < y for j, yj in enumerate(ys))
+            choice = None
+            if free_above and not clash(above, 0):
+                choice = (above, x0, 0)
+            elif not clash(y - h / 2, 0):
+                choice = (y - h / 2, x0, 0)
+            elif not clash(y - h / 2, 1):
+                top = y - h / 2
+                left = [w2 for t2, _x, c, w2 in placed if c == 0 and top < t2 + h - ov and t2 < top + h - ov]
+                x1 = x0 + max(left, default=0.0) + FEED_COL_GAP
+                if x1 + w <= right:
+                    choice = (top, x1, 1)
+            if choice is None:
+                break
+            placed.append((choice[0], choice[1], choice[2], w))
+        if len(placed) == len(labels):
+            for (t, _y), (top, x, _c, _w) in zip(labels, placed):
+                t.setPos(x, top)
+                _text_background(t, col)
+            return False
+        centers = [y - h / 2 - 1 for y in ys]
+        spread = levelscheme.spread(centers, max(LABEL_GAP, h - ov))
+        for (t, _y), yc in zip(labels, spread):
+            t.setPos(x0, yc - h / 2)
+            _text_background(t, col)
+        return any(abs(a - b) > 0.5 for a, b in zip(spread, centers))
 
     # ------------------------------------------------------------------------------------
     # Auswahl, Tooltips, Info
@@ -964,6 +1063,9 @@ class LevelSchemeTab(QWidget):
         bits = []
         if sc is not None and sc.hidden_levels:
             bits.append(f"{sc.hidden_levels} höhere Niveaus ausgeblendet (max. Niveaus oder Energie „bis“ ändern).")
+        if self._feed_shifted:
+            bits.append("Anteile an der Fütterung verschoben, ihre Reihenfolge entspricht den Niveaus "
+                        "(ausblenden: „Anteile an der Fütterung“).")
         if self.db.disabled_sources:
             bits.append("Abgeschaltete Quellen: " + ", ".join(self.db.disabled_sources))
         if sc is not None and sc.capture:
@@ -993,6 +1095,10 @@ class LevelSchemeTab(QWidget):
                            lambda: self.lines_requested.emit(self.parent_name))
         if not menu.isEmpty():
             menu.addSeparator()
+        if self.data is not None and self.data.feedings:
+            a = menu.addAction("Anteile an der Fütterung zeigen", self.feed_labels.toggle)
+            a.setCheckable(True)
+            a.setChecked(self.feed_labels.isChecked())
         menu.addAction("Filter zurücksetzen", self.reset_filters)
         menu.exec(pos)
         menu.deleteLater()

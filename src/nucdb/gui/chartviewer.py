@@ -25,7 +25,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import shutil
 import sys
 import xml.etree.ElementTree as ET
@@ -79,13 +78,8 @@ def missing_build_modules() -> list[str]:
 # ============================================================ Cache
 
 def cache_root() -> Path:
-    if os.name == "nt":
-        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    elif sys.platform == "darwin":
-        base = Path.home() / "Library" / "Caches"
-    else:
-        base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "nucdb" / "charts"
+    from ..locate import user_cache_dir
+    return user_cache_dir() / "charts"
 
 
 def tiles_dir(pdf: Path, page: int = 1, render: bool = False) -> Path:

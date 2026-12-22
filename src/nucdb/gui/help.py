@@ -37,7 +37,9 @@ zerfallendes Nuklid (z. B. Co-60) erscheint das Zerfallsschema: Mutter links obe
 Zerfall. Filter für Energie, Intensität, Spin/Parität, Multipolarität und T½ lassen sich als Voreinstellung speichern.
 Klick hebt Wege hervor, Rechtsklick filtert auf ein Niveau oder auf Kaskaden durch eine Linie. Aus der Peak-Suche springt
 <i>Linie … im Niveauschema</i> (Rechtsklick auf einen Treffer) direkt zur Linie. Mit EGAF (lokal) zeigt
-<code>Fe-56(n,γ)</code> das Einfang-Niveauschema: Primärgammas vom Einfangzustand, Intensität pro eingefangenem Neutron.</p>
+<code>Fe-56(n,γ)</code> das Einfang-Niveauschema: Primärgammas vom Einfangzustand, Intensität pro eingefangenem Neutron.
+Stehen die Anteile an der Fütterung zu eng, blendet sie das Häkchen <i>Anteile an der Fütterung</i> aus (Werte im
+Tooltip).</p>
 <h3>Vergleichen und darstellen</h3>
 <p>Der Tab <b>Plots</b> trägt beliebige Größen gegeneinander auf. Ein Klick auf einen Punkt zeigt die Daten des
 Nuklids.</p>
@@ -104,7 +106,8 @@ decay. Filters for energy, intensity, spin/parity, multipolarity and T½ can be 
 paths, right-clicking filters on a level or on cascades through a line. From the peak search,
 <i>Line … in the level scheme</i> (right-click a hit) jumps straight to the line. With EGAF (local),
 <code>Fe-56(n,γ)</code> shows the capture level scheme: primary gammas from the capture state, intensity per captured
-neutron.</p>
+neutron. If the feeding percentages are too crowded, the <i>Feeding percentages</i> checkbox hides them (values remain
+in the tooltip).</p>
 <h3>Compare and plot</h3>
 <p>The <b>Plots</b> tab plots any quantities against each other. Clicking a point shows the data of the nuclide.</p>
 <h3>Look up on the web</h3>

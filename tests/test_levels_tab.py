@@ -132,6 +132,49 @@ def test_nucleus_view_and_filters(db):
     assert SchemeFilter.from_dict(f.to_dict()) == f and f.to_dict() == {"jp": "2+", "max_levels": 10}
 
 
+def test_side_by_side():
+    assert levelscheme.side_by_side([0, 20, 40], 15, 1) == [0, 0, 0]
+    assert levelscheme.side_by_side([0, 10, 20], 15, 1) is None
+    assert levelscheme.side_by_side([0, 10, 20], 15, 2) == [0, 1, 0]
+    assert levelscheme.side_by_side([0, 5, 10], 15, 2) is None
+
+
+def test_feed_label_placement(tab):
+    from PySide6.QtWidgets import QGraphicsSimpleTextItem
+
+    from nucdb.gui.graphics import scheme
+
+    def place(ys):
+        items = [(QGraphicsSimpleTextItem("β⁻ 1.0 %"), y) for y in ys]
+        shifted = tab._place_feed_labels(items, scheme(tab))
+        return shifted, [(t.pos().x(), t.pos().y()) for t, _y in items], items[0][0].boundingRect().height()
+
+    shifted, pos, h = place([0.0, 200.0])                    # Platz genug: über dem eigenen Pfeil
+    assert not shifted and [y for _x, y in pos] == [pytest.approx(-h - 1), pytest.approx(200 - h - 1)]
+    shifted, pos, h = place([0.0, 0.6 * h, 1.2 * h])         # eng: auf dem eigenen Pfeil, zwei nebeneinander
+    assert not shifted
+    assert pos[0][1] == pytest.approx(-h - 1) and pos[1][1] == pytest.approx(0.1 * h)
+    assert pos[2][1] == pytest.approx(0.7 * h) and pos[2][0] > pos[1][0] == pos[0][0]
+    shifted, pos, h = place([0.0, 2.0, 4.0, 6.0, 8.0])       # viel zu eng: auseinandergezogen, Reihenfolge bleibt
+    assert shifted and [y for _x, y in pos] == sorted(y for _x, y in pos)
+    assert all(b - a >= h - 3 - 1e-6 for (_x, a), (_x2, b) in zip(pos, pos[1:]))
+
+
+def test_feed_labels_can_be_hidden(tab):
+    from PySide6.QtWidgets import QGraphicsSimpleTextItem
+    tab.show_scheme("Sn-120", "In-120")
+
+    def texts():
+        return [c.text() for it in tab.scene.items() if it.data(0) == "feed" for c in it.childItems()
+                if isinstance(c, QGraphicsSimpleTextItem)]
+    assert len(texts()) == 3
+    tab.feed_labels.setChecked(False)
+    assert texts() == [] and tab.settings().value(tab.SETTINGS_FEED_LABELS, type=bool) is False
+    assert any(it.data(0) == "feed" for it in tab.scene.items())     # Pfeile und Tooltips bleiben
+    tab.feed_labels.setChecked(True)
+    assert len(texts()) == 3
+
+
 def test_spread_labels():
     assert levelscheme.spread([0, 1, 2], 5) == [-4.0, 1.0, 6.0]
     assert levelscheme.spread([0, 100], 5) == [0, 100]
