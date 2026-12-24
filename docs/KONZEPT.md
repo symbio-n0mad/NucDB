@@ -351,6 +351,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 13. **Gesamtprüfung des Programms** (2026-12-19): rund 70 Funde in sechs Paketen behoben, dazu Spezifikation 1.6
     (gekürzte Zerfallsanteile) und T½-Filter mit Mutternukliden in der Peak-Suche; Release 1.7.0 am 2026-12-19; 1.7.1 am 2026-12-24 (Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema).
+14. **Etappe 11 – DDEP auf dem Rechner des Nutzers laden** (geplant 2026-12-25, nach der Antwort des LNHB): siehe
+    Abschnitt 17.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -669,14 +671,14 @@ Ziel: Die Oberfläche stellt das Nachsehen in den Vordergrund, nicht das Eintrag
 - Neue Texte gleich so anlegen, dass die Übersetzung aus Etappe 8 sie erfassen kann; neue Farben aus einer gemeinsamen Palette.
 - Release: nicht nach Schritt 5, sondern am Ende von Abschnitt 14 als Paket 1.6.0 (Spezifikation 1.5, enthält 1.4); entschieden 2026-12-18; erschienen am 2026-12-18 (zusätzlich englische Oberfläche und HTML-Doku). Jetzt stellen die anderen Tools auf die Quellenwahl um. Entwickelt wird direkt auf `main`, ohne eigene Zweige.
 
-## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16)
+## 16. Nutzungsrechte der veröffentlichten Quellen (geprüft 2026-12-16, DDEP geklärt 2026-12-24)
 
 Grundregel (entschieden 2026-12-16): Was sich nicht belegen lässt, bleibt lokal (`redistributable: false`). Keine Rechtsberatung, nur der Stand der gefundenen Texte.
 
 | Quelle | Gefunden | Einschätzung |
 |---|---|---|
 | ENSDF über IAEA LiveChart | Die API-Anleitung verlinkt `nucleus.iaea.org/Pages/Others/Terms-Of-Use.aspx`: Inhalte dürfen angepasst, kopiert und in kommerziellen und nichtkommerziellen Produkten genutzt werden, mit Nennung der IAEA und ohne Anschein einer Empfehlung. Rechte Dritter bleiben vorbehalten. Die Copyright-Seite der Nuclear Data Section (nur als Suchzitat gesehen, Abruf gesperrt) erlaubt die Wiedergabe mit Quellenangabe, verbietet aber Gebühren für die Daten. | Weitergabe erlaubt, kostenlos und mit Nennung |
-| DDEP (LNHB/CEA) | Keine Nutzungsbedingungen: weder auf lnhb.fr noch in den Lara-Dateien noch im Impressum der Monographie BIPM-5 Band 8. LNHB beansprucht Copyright an der Lara-Anwendung. Die CC-BY-Regel der BIPM-Website lässt sich den Lara-Dateien nicht zuordnen. | **fraglich** |
+| DDEP (LNHB/CEA) | Keine veröffentlichten Nutzungsbedingungen. Schriftliche Auskunft des LNHB vom 2026-12-24 (unten): Nutzung erlaubt, nicht in verkaufter Software, keine Weitergabe durch die Nutzer in anderer Software, Zitat je Nuklid, Daten aktuell halten. | **nur lokal**, Bedingungen unten |
 | NUBASE2020, AME2020 | Artikel unter CC BY 3.0 (laut `sources.json`, hier nicht erneut geprüft) | unkritisch |
 | ENDF/B-VIII.1, CIAAW, CODATA, XDB | nicht erneut geprüft; σ-Werte selbst berechnet, sonst einzelne Zahlenwerte | unkritisch |
 
@@ -701,3 +703,50 @@ Grundregel (entschieden 2026-12-16): Was sich nicht belegen lässt, bleibt lokal
 3. Release 1.4.1 ohne DDEP, danach die Tools umstellen (Nuc-LSC Studio hängt an v1.4.0) und die Dateien des Releases v1.4.0 entfernen.
 4. Beim LNHB schriftlich um Erlaubnis fragen. Kommt sie, wird DDEP wieder verteilt.
 5. Die Git-Historie nur umschreiben, falls das LNHB es verlangt: Das bricht alle Installationen, die auf Tags oder Commits verweisen.
+
+### Antwort des LNHB (2026-12-24, per E-Mail an den Projektinhaber; hier in eigenen Worten)
+- Eine eigene Lizenz gibt es nicht. Die Daten sind frei für die Metrologie und die physikalische Forschung.
+- Nicht erlaubt ist die Nutzung in Software, die verkauft wird („professionelle Software zum Verkauf“).
+- NucDB darf die Daten nutzen. Die Nutzer dürfen sie aber nicht in anderer Software weiterverteilen, weil sonst die
+  Rückverfolgbarkeit verloren geht.
+- Zu zitieren ist je Nuklid die in der Nuklidtabelle des LNHB genannte, jeweils neueste Veröffentlichung (Spalte
+  „Vol.“: Metrologia-Reihe seit 2025, davor Monographie BIPM-5 Bände 1 bis 8). Die Quelle muss für die Nutzer gut
+  sichtbar und zitierbar sein.
+- Der Stand ist aktuell zu halten (RSS-Feed `https://www.lnhb.fr/LNHB_news.xml`; es werden nur wenige Auswertungen im
+  Jahr erneuert). Am liebsten wäre dem LNHB, die Daten würden zur Nutzungszeit geladen (feste Links je Nuklid,
+  `https://www.lnhb.fr/nuclides/<Nuklid>.lara.txt`).
+
+Folgerungen (entschieden 2026-12-24):
+- Punkt 4 ist erledigt, Punkt 5 entfällt (das LNHB verlangt nichts dazu). DDEP bleibt `redistributable: false`: Das
+  öffentliche Release steht unter CC BY, und die Tools liefern `nucdb/data` in ihren Programmpaketen mit; beides wäre
+  Weitergabe in anderer Software.
+- Umgesetzt 2026-12-25: Felder `ddep_citation` und `ddep_updated` je Nuklid (Spezifikation 1.7, aus
+  `db-source/ddep/nucleides.json` und der Bandliste `VOLUMES` in `nucdb.importers.ddep`), Anzeige im Editor
+  (Kopfzeile des Nuklids, Zerfallsreihen) und in `nucdb show`; `nucdb ddep-check` vergleicht mit dem LNHB
+  (Nuklidtabelle, RSS) und lädt mit `--update` neu (alter Stand bleibt als `…-bis-<Datum>` liegen); Lizenztexte
+  in `sources.json`, `DATA-LICENSE.md`, Spezifikation 4.12. Stand 2026-12-24: lokal aktuell (letzte Änderung
+  2026-10-06), Band 26 hat beim LNHB noch keine Literaturangabe.
+- Soll eine Software der Tool-Familie einmal verkauft werden, darf sie DDEP gar nicht nutzen, auch nicht über Etappe 11.
+- Die E-Mail selbst liegt beim Projektinhaber, nicht im Repository.
+
+## 17. Plan: Etappe 11 – DDEP auf dem Rechner des Nutzers laden (geplant 2026-12-25)
+
+Ziel: Wer DDEP nutzen will, lädt es selbst vom LNHB. NucDB und die Tools verteilen nichts, und der Stand ist so aktuell,
+wie das LNHB es sich wünscht. `db-local` bleibt für die Entwicklung.
+
+1. **Ablage:** DDEP-Dateien im Benutzer-Datenordner (z. B. `<NucOffice-Daten>/data/ddep/`), neben der verteilten
+   Datenbank. NucDB liest sie als zusätzliche Schicht (wie das Overlay, aber Quelle `DDEP`, schreibgeschützt).
+   Spezifikation: MINOR (neuer Abschnitt „Nachgeladene Quellen“, z. B. `db.has_source("DDEP")`, Stand und Zitat).
+2. **Laden:** `nucdb fetch ddep` und eine API-Funktion holen Archiv und Nuklidtabelle direkt vom LNHB und bauen
+   daraus Linien, Zerfallsarten, Halbwertszeiten und `ddep_citation`. Vorher die Bedingungen zeigen und zustimmen
+   lassen; ohne Netz bleibt alles beim verteilten Stand.
+3. **Aktualität:** höchstens einmal pro Woche `check_updates` (abschaltbar), Hinweis bei neuem Stand, auf Wunsch nur
+   die geänderten Nuklide über die festen Lara-Links nachladen.
+4. **Editor:** Menü „DDEP vom LNHB laden …“ mit Bedingungen, Fortschritt und Stand; Quellen-Tab zeigt Stand, Zitat und
+   „aktualisieren“; Aktion in `gui/actions.py`, Hilfe deutsch und englisch.
+5. **Tools:** `NUCDB-INTEGRATION.md`: gleiche Funktion anbieten, `ddep_citation` sichtbar zeigen, nie DDEP in
+   Programmpakete legen; ein verkauftes Tool bietet die Funktion nicht an.
+6. **Prüfen:** Tests nur mit erfundenen Lara-Werten; `validate --distributable` bleibt unverändert.
+
+Offen: ob das LNHB das Laden innerhalb der Tools so akzeptiert (kurz nachfragen, bevor die Tools es anbieten),
+Speicherort unter Windows, Verhalten bei Abschaltung der Quelle in der Quellenwahl.

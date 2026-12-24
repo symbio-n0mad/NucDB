@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="76ef1d3ac75f3692425482b54b395569c917c213294ea205cefca960c65e3cdd">
+<meta name="nucdb-source" content="c653a8c0b582eb854fc3099d3c76e88e159018f0a4c7174bc2fb29276f287c84">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -816,6 +816,12 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt <code>NUCDB_I18N_MISSING=datei
 <li>Quellen mit <code>redistributable: false</code> (DDEP, PGAA, EGAF, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   <code>validate --distributable</code> meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
   und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).</li>
+<li><strong>DDEP</strong> (Bedingungen des LNHB in <code>DATA-LICENSE.md</code>: nicht in verkaufter Software, keine Weitergabe, Zitat je
+  Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
+  („Zitat DDEP“), ebenso <code>nucdb show</code>. <code>nucdb ddep-check</code> vergleicht <code>db-source/ddep</code> mit der Nuklidtabelle und den
+  Meldungen des LNHB; <code>nucdb ddep-check --update</code> lädt einen neuen Stand (der alte bleibt als <code>…-bis-&lt;Datum&gt;</code> liegen),
+  danach <code>nucdb build db-local --src db-source --local</code>. Neue Bände der LNHB-Tabelle ohne Literaturangabe meldet der
+  Befehl; sie gehören dann in <code>VOLUMES</code> in <code>nucdb/importers/ddep.py</code>.</li>
 <li><strong>ENDF/B-VIII.1</strong> (<code>db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz</code>, 344 MB, NNDC; <code>--download</code>
   lädt es und prüft die SHA-1): Der Importer <code>nucdb.importers.endf</code> berechnet σ(n,γ) bei 0,0253 eV
   aus Datei 3 (MT=102) plus Resonanzbeitrag (MLBW, Reich-Moore, R-Matrix Limited), nur mit der

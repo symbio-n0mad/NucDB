@@ -156,6 +156,10 @@ def cmd_show(args) -> int:
     print(f"{n.name}  Z={n.z} N={n.n} A={n.a}" + (f" Isomer {n.isomer}" if n.isomer else "")
           + ("  [eigener Eintrag]" if n.user else ""))
     print(f"  Halbwertszeit: {n.format_half_life(args.unit)}")
+    if n.decay_source:
+        print(f"  Zerfallsdaten: {n.decay_source}")
+    if n.decay_source == "DDEP" and n.fields.get("ddep_citation"):
+        print(f"  Zitat DDEP:    {n.fields['ddep_citation']}")
     lam = n.decay_constant()
     if lam:
         print(f"  Zerfallskonst.: {units.format_quantity(lam, args.lambda_unit, kind='decay_constant')}")
@@ -611,6 +615,39 @@ def cmd_editor(args) -> int:
     return gui_main(argv + (["--no-overlay"] if args.no_overlay else []))
 
 
+def cmd_ddep_check(args) -> int:
+    """DDEP-Zwischenspeicher mit dem LNHB vergleichen, auf Wunsch neu laden (das LNHB bittet um aktuelle Daten)."""
+    from pathlib import Path
+
+    from .importers import ddep
+    src = Path(args.src)
+    try:
+        res = ddep.check_updates(src)
+    except OSError as e:
+        print(f"LNHB nicht erreichbar: {e}", file=sys.stderr)
+        return 2
+    print(f"DDEP-Stand lokal: {res['local_date'] or '—'}, beim LNHB: {res['remote_date'] or '—'} ({src})")
+    for key, label in (("changed", "geändert"), ("new", "neu"), ("removed", "nicht mehr in der Tabelle")):
+        if res[key]:
+            print(f"  {label}: {', '.join(res[key])}")
+    if res["unknown_volumes"]:
+        print(f"  Bände ohne Literaturangabe in nucdb.importers.ddep.VOLUMES: {', '.join(res['unknown_volumes'])}")
+    for day, title in res["news"]:
+        print(f"  Meldung {day}: {title}")
+    if not res["archive"]:
+        print(f"  {ddep.ARCHIVE} fehlt")
+    if res["up_to_date"]:
+        print("Aktuell.")
+        return 0
+    if not args.update:
+        print("Nicht aktuell: mit --update neu laden, danach die lokale Datenbank neu bauen "
+              "(nucdb build db-local --src db-source --local).")
+        return 1
+    written = ddep.update(src)
+    print("Neu geladen: " + (", ".join(p.name for p in written) or "nichts (Dateien unverändert)"))
+    return 0
+
+
 def cmd_manifest(args) -> int:
     from .maintenance import update_manifest
     m = update_manifest(args.path, data_version=args.data_version)
@@ -781,6 +818,10 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--workers", type=int, default=3, help="gleichzeitige Verbindungen (höchstens 3)")
     s.set_defaults(func=cmd_fetch)
 
+    s = sub.add_parser("ddep-check", help="(Pflege) DDEP-Stand mit dem LNHB vergleichen, mit --update neu laden")
+    s.add_argument("--src", default="db-source/ddep", help="Ordner mit All-nuclides_lara.zip und nucleides.json")
+    s.add_argument("--update", action="store_true", help="geänderte Dateien neu laden (alter Stand bleibt liegen)")
+    s.set_defaults(func=cmd_ddep_check)
     s = sub.add_parser("manifest", help="(Pflege) Manifest mit Prüfsummen aktualisieren")
     s.add_argument("path")
     s.add_argument("--data-version")

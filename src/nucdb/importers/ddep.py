@@ -25,6 +25,10 @@ Konventionen:
 
 from __future__ import annotations
 
+import html
+import json
+import re
+import urllib.request
 import zipfile
 from decimal import Decimal
 from pathlib import Path
@@ -35,19 +39,53 @@ from . import common
 SOURCE = "DDEP"
 ARCHIVE = "All-nuclides_lara.zip"
 URL = "https://www.lnhb.fr/nuclides/All-nuclides_lara.zip"
+#: Nuklidtabelle des LNHB: je Nuklid Band der Veröffentlichung ("in") und letzte Änderung ("lastEntry")
+TABLE = "nucleides.json"
+TABLE_URL = "https://www.lnhb.fr/nucleides.json"
+#: Neuigkeiten des LNHB, darunter "DDEP upd: <Nuklide> (<Datum>)"
+RSS_URL = "https://www.lnhb.fr/LNHB_news.xml"
+#: Einzelne Lara-Datei, immer der neueste Stand
+LARA_URL = "https://www.lnhb.fr/nuclides/{name}.lara.txt"
+CITE_PAGE = "https://www.lnhb.fr/home/nuclear-data/nuclear-data-table/"
+
+#: Literaturangabe je Band (Spalte "Vol." der LNHB-Tabelle, Stand 2026-12-24). Das LNHB bittet, je Nuklid die
+#: dort genannte, jeweils neueste Veröffentlichung zu zitieren. Neue Bände: `nucdb ddep-check` meldet sie.
+VOLUMES = {
+    "25": "X. Mougeot et al., Evaluations of the decay data of 40K, 45Ti, 56Co, 99Tc, 177Lu, 212Pb and 242Am from the "
+          "Decay Data Evaluation Project (DDEP)-2025, Metrologia 63 (2026) 019001, doi:10.1088/1681-7575/ae3733",
+    "24": "X. Mougeot et al., Evaluations of the decay data of 55Fe, 55Co, 103mRh, 103Pd, 129mSn and 166Ho from the "
+          "Decay Data Evaluation Project (DDEP)-2024, Metrologia 62 (2025) 029001, doi:10.1088/1681-7575/adb275",
+    "23": "X. Mougeot et al., Evaluations of the decay data of 137mBa, 137Cs, 151Sm and 225Ac from the Decay Data "
+          "Evaluation Project (DDEP)-2023, Metrologia 62 (2025) 029002, doi:10.1088/1681-7575/adb9de",
+    "22": "X. Mougeot et al., Evaluations of the decay data of 6He, 26Al, and 87Rb from the Decay Data Evaluation "
+          "Project (DDEP)-2022, Metrologia 62 (2025) 039001, doi:10.1088/1681-7575/adc1b7",
+    "21": "X. Mougeot et al., Evaluations of the decay data of 52Mn, 52mMn, 124I and 131Cs from the Decay Data "
+          "Evaluation Project (DDEP)-2021, Metrologia 62 (2025) 039002, doi:10.1088/1681-7575/adcb2a",
+    "17": "X. Mougeot et al., Evaluations of the decay data of 57Co, 76Br, 133mXe and 142Pr from the Decay Data "
+          "Evaluation Project (DDEP)-2017, Metrologia 62 (2025) 069001, doi:10.1088/1681-7575/ae1b01",
+    **{v: f"M.-M. Bé et al., Table of Radionuclides, Vol. {v}, Monographie BIPM-5, BIPM, Sèvres ({year}), ISBN {isbn}"
+       for v, year, isbn in (("8", 2016, "978-92-822-2264-5"), ("7", 2013, "978-92-822-2248-5"),
+                             ("6", 2011, "978-92-822-2242-3"), ("5", 2010, "978-92-822-2234-8"),
+                             ("4", 2008, "92-822-2231-4"), ("3", 2006, "92-822-2218-7"),
+                             ("2", 2004, "92-822-2207-1"), ("1", 2004, "92-822-2206-3"))},
+    "99": "M.-M. Bé et al., Table de Radionucléides, CEA, Gif-sur-Yvette (1999), ISBN 2-7272-0200-8",
+}
 
 SOURCE_RECORD = {
     "key": SOURCE,
     "title": "Decay Data Evaluation Project (DDEP) – Recommended Data",
     "publisher": "Laboratoire National Henri Becquerel (LNHB), CEA; veröffentlicht unter der Ägide des BIPM",
     "url": "https://www.lnhb.fr/nuclear-data/nuclear-data-table/",
-    # Weder auf lnhb.fr noch in den Dateien stehen Nutzungsbedingungen (Stand 2026-12-16, KONZEPT 16)
-    "license": "Keine Nutzungsbedingungen veröffentlicht, Weitergabe ungeklärt: nur für lokale Datenbanken",
+    # Schriftliche Auskunft des LNHB vom 2026-12-24 (KONZEPT 16)
+    "license": "Nutzung erlaubt, nicht in Software, die verkauft wird; keine Weitergabe der Daten in anderer "
+               "Software; Quelle je Nuklid sichtbar zitieren (Feld 'ddep_citation'); Daten aktuell halten "
+               "(nucdb ddep-check). Nur für lokale Datenbanken",
     "redistributable": False,
     "citation": "Decay Data Evaluation Project (DDEP), recommended data, LNHB/CEA, "
-                "https://www.lnhb.fr/nuclear-data/nuclear-data-table/ (Lara-Dateien)",
-    "notes": "Jahr = 365.2422 d (aus den Sekundenangaben bestätigt). Evaluationsjahr je Nuklid im "
-             "Feld 'ddep_reference' der Nuklide.",
+                "https://www.lnhb.fr/home/nuclear-data/nuclear-data-table/ (Lara-Dateien); je Nuklid die "
+                "Veröffentlichung im Feld 'ddep_citation'",
+    "notes": "Jahr = 365.2422 d (aus den Sekundenangaben bestätigt). Evaluator und Jahr je Nuklid im "
+             "Feld 'ddep_reference', Literaturangabe in 'ddep_citation', letzte Änderung beim LNHB in 'ddep_updated'.",
 }
 
 _HL_UNITS = {"s": 1.0, "min": 60.0, "h": 3600.0, "d": 86400.0, "a": units.YEAR_S}
@@ -181,10 +219,120 @@ def _fix_modes(modes: list[dict]) -> list[dict]:
     return res
 
 
+def citation(volume: str | None) -> str:
+    """Literaturangabe zu einem Band der LNHB-Tabelle (Spalte "Vol."); unbekannter Band: Hinweis auf die Tabelle."""
+    v = (volume or "").strip()
+    if v in VOLUMES:
+        return VOLUMES[v]
+    if v:
+        return f"Decay Data Evaluation Project (DDEP), LNHB/CEA, Band {v} (noch ohne Literaturangabe), {CITE_PAGE}"
+    return f"Decay Data Evaluation Project (DDEP), LNHB/CEA, {CITE_PAGE}"
+
+
+def parse_table(text: str) -> dict[str, dict]:
+    """``nucleides.json`` des LNHB → {Nuklid: {"volume", "updated", "type"}}; der Eintrag "All" heißt "*"."""
+    out: dict[str, dict] = {}
+    for e in json.loads(text).get("nucleides") or []:
+        el, a = str(e.get("element") or "").strip(), str(e.get("aNum") or "").strip()
+        entry = {"volume": str(e.get("in") or "").strip(), "updated": str(e.get("lastEntry") or "").strip(),
+                 "type": str(e.get("type") or "").strip()}
+        if el == "All":
+            out["*"] = entry
+            continue
+        try:
+            out[names.normalize(f"{el}-{a}")] = entry
+        except names.NuclideNameError:
+            continue
+    return out
+
+
+def read_table(src_dir: Path) -> dict[str, dict]:
+    p = Path(src_dir) / TABLE
+    try:
+        return parse_table(p.read_text(encoding="utf-8-sig")) if p.is_file() else {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _get(url: str) -> bytes:
+    req = urllib.request.Request(url, headers={"User-Agent": "nucdb-importer"})
+    with urllib.request.urlopen(req, timeout=120) as resp:
+        return resp.read()
+
+
+_ITEM = re.compile(r"<item>(.*?)</item>", re.S)
+_TAG = {k: re.compile(rf"<{k}>(.*?)</{k}>", re.S) for k in ("title", "pubDate")}
+
+
+def ddep_news(xml: str) -> list[tuple[str, str]]:
+    """Meldungen "DDEP upd: …" aus dem RSS-Feed des LNHB als (Datum JJJJ-MM-TT, Titel), neueste zuerst."""
+    import email.utils
+    xml = re.sub(r"<!--.*?-->", "", xml, flags=re.S)        # die Vorlage im Feed steht in einem Kommentar
+    out = []
+    for item in _ITEM.findall(xml):
+        title = (m.group(1).strip() if (m := _TAG["title"].search(item)) else "")
+        if not title.startswith("DDEP"):
+            continue
+        try:
+            day = email.utils.parsedate_to_datetime(_TAG["pubDate"].search(item).group(1).strip()).date().isoformat()
+        except (AttributeError, TypeError, ValueError):
+            day = ""
+        out.append((day, html.unescape(title)))
+    return sorted(out, reverse=True)
+
+
+def check_updates(src_dir: Path, *, get=_get) -> dict:
+    """Zwischenspeicher mit dem aktuellen Stand beim LNHB vergleichen (Nuklidtabelle und RSS-Feed).
+
+    Ergebnis: ``changed`` (Nuklide mit anderem Änderungsdatum), ``new``, ``removed``, ``unknown_volumes``
+    (Bände ohne Eintrag in :data:`VOLUMES`), ``news`` (DDEP-Meldungen nach dem lokalen Stand),
+    ``local_date``/``remote_date`` (letzte Änderung laut Tabelle) und ``up_to_date``.
+    """
+    local = read_table(src_dir)
+    remote = parse_table(get(TABLE_URL).decode("utf-8-sig"))
+    nucl = lambda t: {k: v for k, v in t.items() if k != "*"}          # noqa: E731
+    lo, re_ = nucl(local), nucl(remote)
+    local_date = (local.get("*") or {}).get("updated") or max((e["updated"] for e in lo.values()), default="")
+    remote_date = (remote.get("*") or {}).get("updated") or max((e["updated"] for e in re_.values()), default="")
+    try:
+        news = [n for n in ddep_news(get(RSS_URL).decode("iso-8859-1")) if n[0] > local_date]
+    except (OSError, ValueError):
+        news = []
+    res = {"changed": sorted((n for n in re_ if n in lo and re_[n]["updated"] != lo[n]["updated"]), key=names.sort_key),
+           "new": sorted(set(re_) - set(lo), key=names.sort_key),
+           "removed": sorted(set(lo) - set(re_), key=names.sort_key),
+           "unknown_volumes": sorted({e["volume"] for e in re_.values() if e["volume"] and e["volume"] not in VOLUMES},
+                                     key=lambda v: (len(v), v)),
+           "news": news, "local_date": local_date, "remote_date": remote_date,
+           "archive": (Path(src_dir) / ARCHIVE).is_file()}
+    res["up_to_date"] = res["archive"] and not (res["changed"] or res["new"] or res["removed"]) and bool(lo)
+    return res
+
+
+def update(src_dir: Path, *, get=_get) -> list[Path]:
+    """Archiv und Nuklidtabelle neu vom LNHB laden. Ein geänderter alter Stand bleibt als `<name>-bis-<Datum>` liegen."""
+    src = Path(src_dir)
+    src.mkdir(parents=True, exist_ok=True)
+    day = common.now()[:10]
+    written = []
+    for url, name in ((URL, ARCHIVE), (TABLE_URL, TABLE)):
+        data, p = get(url), src / name
+        if p.is_file():
+            if p.read_bytes() == data:
+                continue
+            p.replace(p.with_name(f"{p.stem}-bis-{day}{p.suffix}"))
+        tmp = p.with_suffix(p.suffix + ".part")
+        tmp.write_bytes(data)
+        tmp.replace(p)
+        written.append(p)
+    return written
+
+
 def fetch(src_dir: Path) -> None:
-    p = Path(src_dir) / ARCHIVE
-    if not p.is_file():
-        common.download(URL, p)
+    for url, name in ((URL, ARCHIVE), (TABLE_URL, TABLE)):
+        p = Path(src_dir) / name
+        if not p.is_file():
+            common.download(url, p)
 
 
 def run(root: Path, src_dir: Path) -> dict:
@@ -233,6 +381,7 @@ def run(root: Path, src_dir: Path) -> dict:
 
     # Folgenuklide ohne eigene DDEP-Datei: ihre DDEP-Linien stehen nur in der Datei der Mutter
     from_progeny: list[str] = []
+    holders: dict[str, str] = {}                      # Folgenuklid -> Datei, aus der seine Linien stammen
     for pname, (holder, lines) in sorted(progeny.items()):
         try:
             canon = names.normalize(pname)
@@ -246,16 +395,22 @@ def run(root: Path, src_dir: Path) -> dict:
         for kind, rec in lines:
             em_out[kind].append({"nuclide": canon, **rec})
         from_progeny.append(canon)
+        holders[canon] = names.normalize(holder)
 
     common.upsert_source(root, {**SOURCE_RECORD, **common.file_info(archive), "retrieved_at": common.now()[:10]})
     created, n_vals = common.replace_nuclide_data(root, SOURCE, meta, vals)
     # decay_source für alle DDEP-Nuklide setzen
     from ..fileformat import read_file, write_file
     head, recs = read_file(root / "nuclides.json")
+    table = read_table(src_dir)
     for r in recs:
         if r["name"] in meta:
             r["decay_source"] = SOURCE
             r["ddep_reference"] = meta[r["name"]].get("ddep_reference")
+            entry = table.get(holders.get(r["name"], r["name"])) or {}
+            r["ddep_citation"] = citation(entry.get("volume"))
+            if entry.get("updated"):
+                r["ddep_updated"] = entry["updated"]
     write_file(root / "nuclides.json", "nuclides", recs)
     n_modes = common.replace_records(root, "decay_modes", SOURCE, modes_out)
     n_g = common.replace_records(root, "decay_gamma", SOURCE, em_out["gamma"])

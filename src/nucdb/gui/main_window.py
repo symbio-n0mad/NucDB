@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import sys
 
 from typing import Any, Callable
@@ -659,6 +660,8 @@ class MainWindow(QMainWindow):
                 + (f" · Isomer {n.isomer}" if n.isomer else "")
                 + f"<br>T½ = {n.format_half_life(decimal_comma=i18n.comma())}"
                 + (f" · Zerfallsdaten: {n.decay_source}" if n.decay_source else "")
+                + (f"<br><small>Zitat DDEP: {html.escape(str(cite))}</small>"
+                   if n.decay_source == "DDEP" and (cite := n.fields.get("ddep_citation")) else "")
                 + (f"<br>{mt}" if (mt := mass_text(n, el)) else "")
                 + ("<br>" + " · ".join(flags) if flags else ""))
             vals = [(q, v) for q in n.quantities for v in (n.values(q) if allsrc else n.values(q)[:1])]

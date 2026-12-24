@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.6** · Stand 2026-12-19 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 ab 1.7.0
+**Version der Spezifikation: 1.7** (in Arbeit) · Stand 2026-12-25 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 ab 1.7.0, 1.7 im nächsten Paket
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -232,7 +232,10 @@ Beispiel (Zahlenwerte nur zur Veranschaulichung):
   „beobachtungsstabile“ Nuklide, für die nur vermutete Zerfälle (`branching_flag: "?"`) bekannt sind,
   gelten als stabil; Ketten enden dort.
 - Optionale Felder: `nubase_state`, `discovery_year`, `isomer_order_uncertain` (NUBASE), `ddep_reference`
-  (Evaluator und Jahr, nur in lokalen Datenbanken), `ensdf_reference` (ENSDF-Bearbeiter und Stand).
+  (Evaluator und Jahr, nur in lokalen Datenbanken), `ensdf_reference` (ENSDF-Bearbeiter und Stand). Seit 1.7, nur in
+  lokalen Datenbanken: `ddep_citation` (Literaturangabe der DDEP-Auswertung nach der Nuklidtabelle des LNHB, Spalte
+  „Vol.“; das LNHB verlangt, sie den Nutzern sichtbar zu nennen, siehe 4.12) und `ddep_updated` (Datum der letzten
+  Änderung beim LNHB, JJJJ-MM-TT).
 - `decay_source`: die **bevorzugte Quelle für alle Zerfallsdaten dieses Nuklids**, also
   Zerfallsarten und alle `decay_*`-Linien. Vorgabe ist ENSDF-LiveChart,
   in lokalen Datenbanken DDEP, sofern evaluiert. Das Feld fehlt bei Nukliden ohne Strahlungsdaten. Linien aus anderen Quellen bleiben zum Vergleich gespeichert, die API liefert
@@ -468,6 +471,9 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.
   `.gitignore`. Tools nutzen sie, indem sie ihren Pfad ausdrücklich übergeben (Abschnitt 2, Punkt 1).
 - `nucdb validate --distributable` meldet Fehler, sobald Daten aus solchen Quellen enthalten sind.
   Das ist Pflicht vor jeder Veröffentlichung; ein Test prüft es für `src/nucdb/data`.
+- **DDEP** (schriftliche Auskunft des LNHB, 2026-12-24): Nutzung erlaubt, aber nicht in Software, die verkauft
+  wird; die Daten dürfen nicht in anderer Software weiterverteilt werden. Wer DDEP-Werte zeigt, nennt je Nuklid die
+  Quelle aus `ddep_citation` gut sichtbar. Der Stand ist aktuell zu halten (`nucdb ddep-check`).
 
 ## 5. Regeln für Konsumenten
 
@@ -782,3 +788,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
 | 1.5 | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
 | 1.6 | 2026-12-19 | Effektive Anteile einer Mutter je Quelle zusammen höchstens 1 (4.6): Überschuss geht vom einzigen 100-%-Zweig ab, sonst anteilig; neue Attribute `DecayMode.normalized` und `DecayMode.branching_sum`. `nucdb chain --csv` hat die Spalte `normalized` am Ende. Format der Datenbank unverändert, voll kompatibel zu 1.5; nur Zahlenwerte von `effective_branching` ändern sich bei den betroffenen Müttern |
+| 1.7 (in Arbeit) | 2026-12-25 | Optionale Nuklidfelder `ddep_citation` (Literaturangabe je DDEP-Auswertung) und `ddep_updated` (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Format sonst unverändert, voll kompatibel zu 1.6 |

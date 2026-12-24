@@ -3,6 +3,20 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+Spezifikation **1.7** (in Arbeit): optionale Nuklidfelder `ddep_citation` und `ddep_updated`.
+
+- **DDEP – Bedingungen des LNHB:** Das LNHB hat am 2026-12-24 geantwortet: Nutzung erlaubt, aber nicht in Software,
+  die verkauft wird, keine Weitergabe der Daten in anderer Software, Zitat je Nuklid, aktueller Stand. DDEP bleibt
+  deshalb nur lokal; `sources.json`, `DATA-LICENSE.md`, Spezifikation 4.12 und `KONZEPT.md` Abschnitt 16 nennen die
+  Bedingungen.
+- **Zitat je Nuklid:** Der DDEP-Import schreibt die Veröffentlichung der Auswertung nach der Nuklidtabelle des LNHB
+  (`ddep_citation`, Metrologia-Artikel bzw. Monographie BIPM-5) und das Datum der letzten Änderung (`ddep_updated`).
+  Der Editor zeigt das Zitat in der Kopfzeile des Nuklids und in den Zerfallsreihen, `nucdb show` ebenso.
+- **`nucdb ddep-check`:** vergleicht den DDEP-Zwischenspeicher mit der Nuklidtabelle und dem RSS-Feed des LNHB und
+  meldet geänderte und neue Nuklide sowie Bände ohne Literaturangabe; `--update` lädt neu.
+
 ## 1.7.1 – 2026-12-24
 
 Fehlerbehebung: Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema. Spezifikation 1.6 und

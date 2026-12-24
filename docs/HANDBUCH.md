@@ -636,6 +636,12 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt `NUCDB_I18N_MISSING=datei nucd
 - Quellen mit `redistributable: false` (DDEP, PGAA, EGAF, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
   und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).
+- **DDEP** (Bedingungen des LNHB in `DATA-LICENSE.md`: nicht in verkaufter Software, keine Weitergabe, Zitat je
+  Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
+  („Zitat DDEP“), ebenso `nucdb show`. `nucdb ddep-check` vergleicht `db-source/ddep` mit der Nuklidtabelle und den
+  Meldungen des LNHB; `nucdb ddep-check --update` lädt einen neuen Stand (der alte bleibt als `…-bis-<Datum>` liegen),
+  danach `nucdb build db-local --src db-source --local`. Neue Bände der LNHB-Tabelle ohne Literaturangabe meldet der
+  Befehl; sie gehören dann in `VOLUMES` in `nucdb/importers/ddep.py`.
 - **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`
   lädt es und prüft die SHA-1): Der Importer `nucdb.importers.endf` berechnet σ(n,γ) bei 0,0253 eV
   aus Datei 3 (MT=102) plus Resonanzbeitrag (MLBW, Reich-Moore, R-Matrix Limited), nur mit der

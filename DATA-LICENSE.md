@@ -26,8 +26,14 @@ Die IAEA und die übrigen Herausgeber haben NucDB weder geprüft noch empfohlen.
 ## Nicht enthaltene Quellen
 
 Quellen mit `"redistributable": false` sind in der verteilten Datenbank nicht enthalten. Das sind Quellen,
-deren Weitergabe nicht erlaubt oder nicht belegt ist, derzeit **DDEP** (LNHB/CEA) und die **PGAA-Listen**.
-Sie lassen sich nur in eine lokale Datenbank für den eigenen Gebrauch einlesen.
+deren Weitergabe nicht erlaubt oder nicht belegt ist, derzeit **DDEP** (LNHB/CEA), die **PGAA-Listen**, **EGAF**
+und die ENSDF-Niveaudaten (`ENSDF-LEVELS`). Sie lassen sich nur in eine lokale Datenbank für den eigenen Gebrauch
+einlesen.
+
+**DDEP** (schriftliche Auskunft des LNHB vom 2026-12-24): Die Daten dürfen genutzt werden, aber nicht in Software,
+die verkauft wird. Sie dürfen nicht in anderer Software weiterverteilt werden. Wer DDEP-Werte zeigt, nennt je Nuklid
+die Veröffentlichung der Auswertung gut sichtbar (Feld `ddep_citation` der Nuklide, nach der Nuklidtabelle des LNHB:
+<https://www.lnhb.fr/home/nuclear-data/nuclear-data-table/>) und hält den Stand aktuell (`nucdb ddep-check`).
 
 ## Frühere Versionen
 

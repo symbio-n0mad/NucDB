@@ -14,7 +14,8 @@ Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
 
 ## 0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)
 
-NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht belegt ist. Format und
+NucDB verteilt keine DDEP-Werte mehr. Das LNHB erlaubt die Nutzung, aber nicht die Weitergabe in anderer Software
+und nicht den Einsatz in verkaufter Software (Auskunft vom 2026-12-24, `DATA-LICENSE.md`). Format und
 Lese-API bleiben gleich. Zu tun ist:
 
 - **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt mindestens `@v1.5.0`
@@ -28,6 +29,9 @@ Lese-API bleiben gleich. Zu tun ist:
   (Beispiele in 2.3 und 4).
 - **Texte und Abfragen**, die „DDEP“ fest nennen, auf `source` des Wertes umstellen. Das Feld
   `ddep_reference` gibt es nur noch in lokalen Datenbanken; mit `fields.get(…)` lesen.
+- **DDEP-Werte zeigen** (nur mit einer lokalen Datenbank): Ist `n.decay_source == "DDEP"`, die Literaturangabe aus
+  `n.fields.get("ddep_citation")` (seit Spezifikation 1.7) gut sichtbar neben den Werten nennen, wie es das LNHB
+  verlangt. Nie eine Datenbank mit DDEP in ein Programmpaket legen.
 - **Ketten immer mit Schwelle** abfragen: `db.chain(name, min_branching=1e-6, include_unknown=False)`. Ohne
   Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
   dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool

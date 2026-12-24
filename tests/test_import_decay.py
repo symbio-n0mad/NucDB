@@ -4,6 +4,7 @@ Die Lara-Dateien sind hier nur im Format echt: Alle Zahlenwerte sind erfunden bz
 Weitergabe von DDEP-Daten ungeklärt ist (docs/KONZEPT.md, Abschnitt 16).
 """
 
+import json
 import zipfile
 from pathlib import Path
 
@@ -52,6 +53,13 @@ LARA = {
 }
 
 
+#: Nuklidtabelle des LNHB im Originalformat (Bände und Daten erfunden)
+TABLE = [{"element": "All", "zNum": "", "aNum": "", "in": "", "lastEntry": "2026-01-02", "type": "N"},
+         {"element": "Co", "zNum": 27, "aNum": "60", "in": "8", "lastEntry": "2016-01-01", "type": "2"},
+         {"element": "Te", "zNum": 52, "aNum": "132", "in": "99", "lastEntry": "2001-01-01", "type": "1"},
+         {"element": "Sr", "zNum": 38, "aNum": "90", "in": "77", "lastEntry": "2026-01-02", "type": "N"}]
+
+
 def _n(name, z, a, iso=0, stable=False, **vals):
     rec = {"name": name, "z": z, "a": a, "isomer": iso, "stable": stable, "values": {}}
     for q, v in vals.items():
@@ -90,6 +98,7 @@ def root(tmp_path_factory):
     with zipfile.ZipFile(lara / ddep.ARCHIVE, "w") as z:
         for name, text in LARA.items():
             z.writestr(f"{name}.lara.txt", text)
+    (lara / ddep.TABLE).write_text(json.dumps({"nucleides": TABLE}), encoding="utf-8")
     ddep.run(r, lara)
     livechart.run(r, DATA / "livechart")
     update_manifest(r)
@@ -282,3 +291,45 @@ def test_livechart_xrays_not_doubled_as_gammas(db, root, tmp_path):
     write_file(copy / "decay_gamma.json", "decay_gamma", recs + [{**xk, "radiation": "G"}])
     errs = [i for i in validate(copy, check_hashes=False) if i.level == "error"]
     assert any("zusätzlich als Gammalinie" in i.message for i in errs)
+
+
+def test_ddep_citation_per_nuclide(db):
+    co = db.nuclide("Co-60").fields
+    assert co["ddep_citation"] == ddep.VOLUMES["8"] and "Vol. 8, Monographie BIPM-5" in co["ddep_citation"]
+    assert co["ddep_updated"] == "2016-01-01"
+    assert "Band 77 (noch ohne Literaturangabe)" in db.nuclide("Sr-90").fields["ddep_citation"]
+    # I-132 hat keine eigene Datei: Zitat der Datei, aus der die Linien stammen (Te-132)
+    assert db.nuclide("I-132").fields["ddep_citation"] == ddep.VOLUMES["99"]
+    assert ddep.citation(None).startswith("Decay Data Evaluation Project (DDEP)")       # ohne Tabelle
+    src = db.sources()["DDEP"]
+    assert src.redistributable is False and "verkauft" in src.fields["license"]
+
+
+RSS = """<?xml version="1.0" encoding="ISO-8859-1"?><rss><channel>
+<!-- Template <item><title>DDEP upd: X-1 (1/1/2030)</title><pubDate>Tue, 1 Jan 2030 12:00:00 GMT</pubDate></item> -->
+<item><title>DDEP upd: Co-60 (5/3/2026)</title><pubDate>Thu, 5 Mar 2026 12:00:00 GMT</pubDate></item>
+<item><title>Laraweb software update</title><pubDate>Fri, 6 Mar 2026 12:00:00 GMT</pubDate></item>
+<item><title>DDEP upd: Na-22 (1/1/2025)</title><pubDate>Wed, 1 Jan 2025 12:00:00 GMT</pubDate></item>
+</channel></rss>"""
+
+
+def test_ddep_check_and_update(tmp_path):
+    src = tmp_path / "ddep"
+    src.mkdir()
+    (src / ddep.ARCHIVE).write_bytes(b"alt")
+    (src / ddep.TABLE).write_text(json.dumps({"nucleides": TABLE}), encoding="utf-8")
+    remote = [dict(e) for e in TABLE] + [{"element": "Na", "zNum": 11, "aNum": "22", "in": "26", "lastEntry": "2026-03-05", "type": "N"}]
+    remote[0]["lastEntry"] = remote[1]["lastEntry"] = "2026-03-05"
+    files = {ddep.TABLE_URL: json.dumps({"nucleides": remote}).encode(), ddep.RSS_URL: RSS.encode("iso-8859-1"),
+             ddep.URL: b"neu"}
+    res = ddep.check_updates(src, get=files.__getitem__)
+    assert res["changed"] == ["Co-60"] and res["new"] == ["Na-22"] and not res["up_to_date"]
+    assert res["local_date"] == "2026-01-02" and res["remote_date"] == "2026-03-05"
+    assert res["news"] == [("2026-03-05", "DDEP upd: Co-60 (5/3/2026)")]          # ohne Vorlage und ältere
+    assert "26" in res["unknown_volumes"] or "26" in ddep.VOLUMES
+    written = ddep.update(src, get=files.__getitem__)
+    assert {p.name for p in written} == {ddep.ARCHIVE, ddep.TABLE}
+    assert (src / ddep.ARCHIVE).read_bytes() == b"neu"
+    assert [p.read_bytes() for p in src.glob("All-nuclides_lara-bis-*.zip")] == [b"alt"]   # alter Stand bleibt
+    assert ddep.update(src, get=files.__getitem__) == []                              # nichts Neues
+    assert ddep.check_updates(src, get=files.__getitem__)["up_to_date"]

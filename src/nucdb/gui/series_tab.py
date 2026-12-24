@@ -737,7 +737,9 @@ class SeriesTab(QWidget):
         hist = series.HISTORICAL.get(name)
         h = [f"<h3>{escape(name)}" + (f" <small>({escape(hist)})</small>" if hist else "") + "</h3>",
              f"<p>T½ = {escape(n.format_half_life(decimal_comma=i18n.comma()))}"
-             + (f"<br>Zerfallsdaten: {escape(n.decay_source)}" if n.decay_source else "") + "</p>"]
+             + (f"<br>Zerfallsdaten: {escape(n.decay_source)}" if n.decay_source else "")
+             + (f"<br><small>Zitat DDEP: {escape(str(cite))}</small>"
+                if n.decay_source == "DDEP" and (cite := n.fields.get("ddep_citation")) else "") + "</p>"]
         if d.tier_of[name] != MAIN:
             h.append(f"<p><i>Nur über {series.TIER_TEXT[d.tier_of[name]].replace('weg', 'Wege')} erreichbar.</i></p>")
         elif name != d.root:

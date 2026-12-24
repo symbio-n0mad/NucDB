@@ -8,7 +8,7 @@ from typing import Callable
 from . import names
 
 #: Version des Datenformats (= Version der Spezifikation `docs/NUCDB-SPEC.md`).
-SCHEMA_VERSION = "1.6.0"
+SCHEMA_VERSION = "1.7.0"
 
 #: Werte von ``match`` in decay_placement.json (Spezifikation 4.7a)
 PLACEMENT_MATCHES = ("exact", "energy", "energy_intensity", "ambiguous")

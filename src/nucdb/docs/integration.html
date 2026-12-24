@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="33bb6f0be5832ae429a1acd73385b69a75fc08ba2780ef8fc81ecbd2ff49e9ae">
+<meta name="nucdb-source" content="282976f7c399acd24690e1fe3ce199e5c5144cff2bdcd1e8594c23e3f893e09e">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -89,7 +89,8 @@ durch die Werkstatt).</p>
 </blockquote>
 <hr />
 <h2 id="0-umstieg-auf-die-datenbank-ohne-ddep-ab-datenstand-2026122">0. Umstieg auf die Datenbank ohne DDEP (ab Datenstand 2026.12.2)</h2>
-<p>NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht belegt ist. Format und
+<p>NucDB verteilt keine DDEP-Werte mehr. Das LNHB erlaubt die Nutzung, aber nicht die Weitergabe in anderer Software
+und nicht den Einsatz in verkaufter Software (Auskunft vom 2026-12-24, <code>DATA-LICENSE.md</code>). Format und
 Lese-API bleiben gleich. Zu tun ist:</p>
 <ul>
 <li><strong>Versionsangabe anheben:</strong> Die Tags bis <code>v1.4.0</code> enthalten noch DDEP-Werte. Ab jetzt mindestens <code>@v1.5.0</code>
@@ -103,6 +104,9 @@ Lese-API bleiben gleich. Zu tun ist:</p>
   (Beispiele in 2.3 und 4).</li>
 <li><strong>Texte und Abfragen</strong>, die „DDEP“ fest nennen, auf <code>source</code> des Wertes umstellen. Das Feld
   <code>ddep_reference</code> gibt es nur noch in lokalen Datenbanken; mit <code>fields.get(…)</code> lesen.</li>
+<li><strong>DDEP-Werte zeigen</strong> (nur mit einer lokalen Datenbank): Ist <code>n.decay_source == "DDEP"</code>, die Literaturangabe aus
+  <code>n.fields.get("ddep_citation")</code> (seit Spezifikation 1.7) gut sichtbar neben den Werten nennen, wie es das LNHB
+  verlangt. Nie eine Datenbank mit DDEP in ein Programmpaket legen.</li>
 <li><strong>Ketten immer mit Schwelle</strong> abfragen: <code>db.chain(name, min_branching=1e-6, include_unknown=False)</code>. Ohne
   Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
   dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool
