@@ -875,6 +875,7 @@
   "Ru-103": "=",
   "Ru-106": "=",
   "Röntgen": "X-ray",
+  "Röntgenlinie steht zusätzlich als Gammalinie (G) in der Datei": "X-ray line is also listed as a gamma line (G) in the file",
   "Röntgenlinien (K, L) der Zerfälle": "X-ray lines (K, L) of the decays",
   "Rückstreupeak E / (1 + 2E/m_e c²), berechnet mit nucdb.physics.backscatter": "Backscatter peak E / (1 + 2E/m_e c²), computed with nucdb.physics.backscatter",
   "SF": "=",
@@ -2145,6 +2146,7 @@
   "{}ohne sie: {}": "{}without them: {}",
   "Übergänge von und zu {} keV": "Transitions from and to {} keV",
   "γ {} keV": "=",
+  "… insgesamt {} Röntgenlinien doppelt als Gammalinie": "… {} X-ray lines in total also listed as gamma lines",
   "✕ Kaskaden durch {} keV": "✕ cascades through {} keV",
   "✕ Übergänge {} {} keV": "✕ transitions {} {} keV"
  }

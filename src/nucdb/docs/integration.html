@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="4b56ddba5166941e5d4973ca6b002ecc6394739bc9dd79eea64bddc2ceda2a9d">
+<meta name="nucdb-source" content="cef72f83f713e4822df14200834e9df6941fabe38acc960947f4a6ccc6ece085">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -94,6 +94,10 @@ Lese-API bleiben gleich. Zu tun ist:</p>
 <ul>
 <li><strong>Versionsangabe anheben:</strong> Die Tags bis <code>v1.4.0</code> enthalten noch DDEP-Werte. Ab jetzt mindestens <code>@v1.5.0</code>
   einbinden, besser <code>@v1.7.0</code> (Quellenwahl, gekürzte Zerfallsanteile), auch in Programmpaketen, die <code>nucdb/data</code> mitliefern.</li>
+<li><strong>Röntgenlinien doppelt (Datenstand 2026.12.2, Tags <code>v1.5.0</code> bis <code>v1.7.0</code>):</strong> Dort steht jede ENSDF-Röntgenlinie
+  zusätzlich als Gammalinie (<code>radiation == "G"</code>, gleiche Energie und Intensität wie die <code>XK</code>/<code>XL</code>-Zeile); die
+  20 Nuklide der plotSPE-Bibliothek haben 192 statt 116 Linien. Behoben ab Datenstand 2026.12.3; bis zum Update
+  kann ein Tool eine <code>G</code>-Linie verwerfen, zu der es eine <code>XK</code>/<code>XL</code>-Linie mit gleicher Energie und Intensität gibt.</li>
 <li><strong>Quellenvermerk</strong> durch den neuen Text in 1.4 ersetzen.</li>
 <li><strong>Erwartungswerte in Tests</strong> neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).</li>

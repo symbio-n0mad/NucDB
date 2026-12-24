@@ -1,4 +1,4 @@
-{"format": "nucdb/elements", "schema_version": "1.3.0",
+{"format": "nucdb/elements", "schema_version": "1.6.0",
  "records": [
 {"atomic_weight_interval_u": [1.00784, 1.00811], "atomic_weight_notes": "m", "atomic_weight_source": "CIAAW2021", "atomic_weight_text": "[1.007 84, 1.008 11]", "atomic_weight_u": 1.008, "atomic_weight_u_unc": 0.0002, "name_de": "Wasserstoff", "name_en": "Hydrogen", "source": "NucDB", "symbol": "H", "z": 1},
 {"atomic_weight_notes": "g r", "atomic_weight_source": "CIAAW2021", "atomic_weight_text": "4.002 602(2)", "atomic_weight_u": 4.002602, "atomic_weight_u_unc": 2e-06, "name_de": "Helium", "name_en": "Helium", "source": "NucDB", "symbol": "He", "z": 2},

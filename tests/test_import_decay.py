@@ -263,3 +263,22 @@ def test_series_members_in_packaged_db():
     assert (84, 214) in {(z, a) for z, a, _t in targets_from_db(PACKAGE_DATA)}   # T½ < 1 s, aber Reihenglied
     for name in ("Po-210", "Rn-222", "Tc-99", "Po-214"):
         assert db.gammas(name, radiation="G"), name
+
+
+def test_livechart_xrays_not_doubled_as_gammas(db, root, tmp_path):
+    # die API liefert Röntgenlinien auch in der Gamma-Abfrage (137cs_g.csv); sie gehören nur zu XK/XL
+    lines = [x for x in db.gammas("Cs-137", all_sources=True) if x.source == livechart.SOURCE]
+    by_rad = {(x.radiation, round(x.energy_kev, 3)) for x in lines}
+    assert ("G", 661.657) in by_rad and ("XK", 32.193) in by_rad and ("XL", 4.966) in by_rad
+    assert not {("G", 32.193), ("G", 4.966)} & by_rad
+    assert not [i for i in validate(root) if "zusätzlich als Gammalinie" in i.message]
+
+    import shutil
+    from nucdb.fileformat import read_file
+    copy = tmp_path / "db"
+    shutil.copytree(root, copy)
+    _head, recs = read_file(copy / "decay_gamma.json")
+    xk = next(r for r in recs if r["nuclide"] == "Cs-137" and r.get("radiation") == "XK")
+    write_file(copy / "decay_gamma.json", "decay_gamma", recs + [{**xk, "radiation": "G"}])
+    errs = [i for i in validate(copy, check_hashes=False) if i.level == "error"]
+    assert any("zusätzlich als Gammalinie" in i.message for i in errs)

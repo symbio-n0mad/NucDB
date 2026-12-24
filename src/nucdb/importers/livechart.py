@@ -145,13 +145,34 @@ def _strongest_weak(kind: str, lines: list[dict], weak: list[dict]) -> list[dict
     return [r for r in weak if r["intensity"] >= limit]
 
 
+def _row_key(r: dict) -> tuple:
+    return tuple((r.get(k) or "").strip() for k in ("p_energy", "p_energy_shift", "decay", "energy", "intensity"))
+
+
+def _xray_rows(g_path: Path) -> Counter:
+    """Röntgenzeilen der zugehörigen Abfrage ``<code>_x.csv`` (Schlüssel: Mutterzustand, Energie, Intensität).
+
+    Die API liefert die Röntgenlinien zusätzlich in der Gamma-Abfrage (dort ohne Niveaus und
+    Multipolarität); ohne Abgleich stünde jede Röntgenlinie auch als Gammalinie in der Datenbank.
+    """
+    if not g_path.name.endswith("_g.csv"):
+        return Counter()
+    x = g_path.with_name(g_path.name[: -len("_g.csv")] + "_x.csv")
+    return Counter(_row_key(r) for r in _rows(x)) if x.is_file() else Counter()
+
+
 def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
     """CSV einer Strahlungsart → [(Strahlungsdatei, Datensatz ohne Nuklid, Rohzeile)]."""
     out = []
+    xrays = _xray_rows(path) if rt == "g" else Counter()
     for r in _rows(path):
         if rt == "g":
             e = _f(r.get("energy"))
             if e is None:
+                continue
+            key = _row_key(r)
+            if xrays[key] and not r.get("start_level_energy") and not r.get("end_level_energy"):
+                xrays[key] -= 1                          # Röntgenlinie, steht schon in <code>_x.csv
                 continue
             rec = {"energy_kev": e, "energy_kev_unc": _f(r.get("unc_en")), "intensity": _pct(r.get("intensity")),
                    "intensity_unc": _pct(r.get("unc_i")), "radiation": "G"}
@@ -286,8 +307,12 @@ def isomer_feedings(db, states: "_StateMap", src_dir: Path, z: int, a: int) -> l
              "method": "ENSDF-Niveaubilanz"} for (p, m, i), v in sorted(acc.items())]
 
 
-def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY) -> dict:
-    """``min_intensity=0``: alle Linien (lokale Datenbanken, ``build --local``)."""
+def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_half_life_s: float = 0) -> dict:
+    """``min_intensity=0``: alle Linien (lokale Datenbanken, ``build --local``).
+
+    ``min_half_life_s``: nur Massenketten wie beim Abruf (``livechart_fetch.targets_from_db``); der
+    Zwischenspeicher kann mehr enthalten (für lokale Datenbanken auch T½ < 1 s geholt).
+    """
     root, src_dir = Path(root), Path(src_dir)
     if not src_dir.is_dir():
         raise FileNotFoundError(f"Zwischenspeicher fehlt: {src_dir} (python -m nucdb.importers.livechart_fetch)")
@@ -301,6 +326,17 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY) -> d
     refs: dict[str, str] = {}
     unmatched: Counter = Counter()
     files = sorted(src_dir.glob("*.csv"))
+    # Isomer-Fütterungen zuerst: über sie gehören Kurzlebige zu den Zerfallsreihen (Pb-207m in U-235)
+    stems = {p.stem.rpartition("_")[0] for p in files}
+    feeds = {za: isomer_feedings(db, states, src_dir, *za) for za in sorted({by_code[s] for s in stems if s in by_code})}
+    common.replace_records(root, "isomer_feeding", SOURCE, [f for v in feeds.values() for f in v])
+    if min_half_life_s:                              # dieselben Massenketten wie beim Abruf
+        from .livechart_fetch import targets_from_db
+        wanted = {(z, a) for z, a, _t in targets_from_db(root, min_half_life_s)}
+        files = [p for p in files if by_code.get(p.stem.rpartition("_")[0]) in wanted]
+        feeds = {za: v for za, v in feeds.items() if za in wanted}
+    feed = [f for v in feeds.values() for f in v]
+    n_feed = common.replace_records(root, "isomer_feeding", SOURCE, feed)
     for p in files:
         stem, _, rt = p.stem.rpartition("_")
         za = by_code.get(stem)
@@ -329,11 +365,6 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY) -> d
         keep = _strongest_weak(kind, by_nuclide.get((kind, name), []), lines)
         out[kind].extend(keep)
         n_weak += len(keep)
-
-    feed: list[dict] = []
-    for stem_za in sorted({by_code[p.stem.rpartition("_")[0]] for p in files if p.stem.rpartition("_")[0] in by_code}):
-        feed.extend(isomer_feedings(db, states, src_dir, *stem_za))
-    n_feed = common.replace_records(root, "isomer_feeding", SOURCE, feed)
 
     common.upsert_source(root, {**SOURCE_RECORD, "file_name": f"{len(files)} CSV-Dateien (LiveChart-API)",
                                 "retrieved_at": common.now()[:10]})

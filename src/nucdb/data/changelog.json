@@ -1,3 +1,7 @@
-{"format": "nucdb/changelog", "schema_version": "1.3.0",
+{"format": "nucdb/changelog", "schema_version": "1.6.0",
  "records": [
+{"changed_at": "2026-12-24T07:47:35Z", "comment": "Import CIAAW2021", "file": "*", "new": "CIAAW: Standardatomgewichte für 84 Elemente", "record": "CIAAW2021"},
+{"changed_at": "2026-12-24T07:47:36Z", "comment": "Import AME2020+NUBASE2020", "file": "*", "new": "4454 Nuklide (4454 neu), 11377 NUBASE-Werte, 20612 AME-Werte, 7369 Zerfallsarten", "record": "AME2020+NUBASE2020"},
+{"changed_at": "2026-12-24T07:47:53Z", "comment": "Import ENSDF-LiveChart", "file": "*", "new": "ENSDF/LiveChart: 8945 Dateien, Gamma/Röntgen 79687, Alpha 1184, Beta 18000, Elektronen 23921; 9851 Zeilen ohne passenden Mutterzustand; 297 Isomer-Fütterungen; 258 schwache Linien behalten", "record": "ENSDF-LiveChart"},
+{"changed_at": "2026-12-24T07:48:12Z", "comment": "Import ENDF-B-VIII.1", "file": "*", "new": "ENDF/B-VIII.1: 553 thermische Einfangquerschnitte", "record": "ENDF-B-VIII.1"}
 ]}

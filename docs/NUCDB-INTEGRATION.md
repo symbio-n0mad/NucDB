@@ -19,6 +19,10 @@ Lese-API bleiben gleich. Zu tun ist:
 
 - **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt mindestens `@v1.5.0`
   einbinden, besser `@v1.7.0` (Quellenwahl, gekürzte Zerfallsanteile), auch in Programmpaketen, die `nucdb/data` mitliefern.
+- **Röntgenlinien doppelt (Datenstand 2026.12.2, Tags `v1.5.0` bis `v1.7.0`):** Dort steht jede ENSDF-Röntgenlinie
+  zusätzlich als Gammalinie (`radiation == "G"`, gleiche Energie und Intensität wie die `XK`/`XL`-Zeile); die
+  20 Nuklide der plotSPE-Bibliothek haben 192 statt 116 Linien. Behoben ab Datenstand 2026.12.3; bis zum Update
+  kann ein Tool eine `G`-Linie verwerfen, zu der es eine `XK`/`XL`-Linie mit gleicher Energie und Intensität gibt.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
 - **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).

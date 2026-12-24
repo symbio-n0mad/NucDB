@@ -252,7 +252,7 @@ def _run_step(root: Path, name: str, src: Path, *, download: bool, limits: dict,
         elif name not in ("pgaa", "placement"):
             raise ValueError(f"Für {name} gibt es keinen Download")
     if name == "livechart":
-        return mod.run(root, src, min_intensity=limits["min_intensity"])
+        return mod.run(root, src, min_intensity=limits["min_intensity"], min_half_life_s=limits["min_half_life_s"])
     return mod.run(root, src)
 
 

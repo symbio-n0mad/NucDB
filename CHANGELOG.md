@@ -5,6 +5,16 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
+- **Datenfehler behoben (Datenstand 2026.12.3):** Jede ENSDF-Röntgenlinie stand zusätzlich als Gammalinie (G) in
+  `decay_gamma.json` (8507 Zeilen; Cs-137 hatte sieben statt einer Gammalinie, die 20 Nuklide der plotSPE-Bibliothek
+  192 statt 116 Linien). Die LiveChart-API liefert die Röntgenlinien auch in der Gamma-Abfrage; der Importer gleicht
+  sie jetzt mit der Röntgenabfrage ab. Dadurch bleiben bei 35 Nukliden ohne Gammalinie über 0,1 % deren stärkste
+  schwache Gammalinien erhalten (Fe-55, Ac-227 …). Lokale Datenbanken mit DDEP zeigten den Fehler nur, wo ENSDF die
+  Quelle ist. `nucdb validate` meldet solche Doppel jetzt als Fehler.
+- **Import ENSDF:** Der Zwischenspeicher kann mehr Massenketten enthalten als die verteilte Datenbank braucht (für
+  lokale Datenbanken auch T½ < 1 s); `nucdb build` nimmt jetzt nur die Ketten wie beim Abruf, dazu die Glieder der
+  Zerfallsreihen auch über seltene Zweige (Rn-218).
+
 - **Niveauschema lädt schnell:** Der erste Klick dauerte mit lokaler Datenbank eine halbe Minute, weil die ganzen
   Niveau-, Übergangs- und Zuordnungsdateien (über 100 MB) gelesen wurden. Jetzt liest NucDB nur die Datensätze des
   gezeigten Kerns. Neuer Zeilenindex `nucdb.lineindex` (Byte-Bereiche je Nuklid, gespeichert im Benutzer-Cache

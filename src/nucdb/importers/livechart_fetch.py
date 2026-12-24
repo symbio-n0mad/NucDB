@@ -34,12 +34,14 @@ def code(z: int, a: int) -> str:
 def targets_from_db(db_path: Path, min_half_life_s: float = 1.0) -> list[tuple[int, int, set[str]]]:
     """(Z, A, Strahlungsarten) für alle Massenketten mit einem Zustand mit T½ ≥ Grenze.
 
-    Die Glieder der vier Zerfallsreihen sind unabhängig von ihrer Halbwertszeit dabei (Po-214, At-217 …).
+    Die Glieder der vier Zerfallsreihen sind unabhängig von ihrer Halbwertszeit dabei (Po-214, At-217 …),
+    auch über seltene und vermutete Zweige (Rn-218).
     """
     from .. import series
     from ..db import NucDB
     db = NucDB(db_path, overlay=False, sources="all")
-    in_series = {n for root in series.SERIES.values() if db.has_nuclide(root) for n in series.members(db, root)}
+    in_series = {n for root in series.SERIES.values() if db.has_nuclide(root)
+                 for n in series.build(db, root).members(series.TIERS)}
     want: dict[tuple[int, int], set[str]] = {}
     for n in db.nuclides(stable=False):
         t = n.half_life_s

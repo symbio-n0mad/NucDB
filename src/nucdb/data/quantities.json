@@ -1,4 +1,4 @@
-{"format": "nucdb/quantities", "schema_version": "1.3.0",
+{"format": "nucdb/quantities", "schema_version": "1.6.0",
  "records": [
 {"description": "Natürliche Isotopenhäufigkeit (Atomprozent)", "dtype": "real", "quantity": "abundance_percent", "unit": "%"},
 {"description": "Bindungsenergie pro Nukleon", "dtype": "real", "quantity": "binding_energy_per_nucleon_kev", "unit": "keV"},

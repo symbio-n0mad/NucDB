@@ -221,6 +221,17 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
                 if isinstance(me, (int, float)) and isinstance(e, (int, float)) and me > e:
                     err(f"{fname}.json", rid, "mittlere Energie größer als Endpunktenergie")
 
+    # Röntgenlinie zusätzlich als Gammalinie (gleiche Quelle, Energie und Intensität): Importfehler
+    xrays = {(_canon(r.get("nuclide")), r.get("source"), r.get("energy_kev"), r.get("intensity"))
+             for r in data.get("decay_gamma", []) if r.get("radiation") in ("XK", "XL")}
+    doubled = [r for r in data.get("decay_gamma", []) if r.get("radiation") == "G" and
+               (_canon(r.get("nuclide")), r.get("source"), r.get("energy_kev"), r.get("intensity")) in xrays]
+    for r in doubled[:20]:
+        (warn if overlay else err)("decay_gamma.json", f"{_canon(r.get('nuclide'))} {r.get('energy_kev')}",
+                                   "Röntgenlinie steht zusätzlich als Gammalinie (G) in der Datei")
+    if len(doubled) > 20:
+        (warn if overlay else err)("decay_gamma.json", "", f"… insgesamt {len(doubled)} Röntgenlinien doppelt als Gammalinie")
+
     for i, r in enumerate(data.get("special_lines", [])):
         rid = f"{r.get('kind')} #{i}"
         check_source("special_lines.json", rid, r.get("source"))
