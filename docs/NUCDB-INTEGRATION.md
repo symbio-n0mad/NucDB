@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.6** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0) · Stand 2026-12-19
+**Zu NucDB-Spezifikation 1.6** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0) · Stand 2026-12-24
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -18,10 +18,10 @@ NucDB verteilt keine DDEP-Werte mehr, weil eine Erlaubnis zur Weitergabe nicht b
 Lese-API bleiben gleich. Zu tun ist:
 
 - **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt mindestens `@v1.5.0`
-  einbinden, besser `@v1.7.0` (Quellenwahl, gekürzte Zerfallsanteile), auch in Programmpaketen, die `nucdb/data` mitliefern.
+  einbinden, besser `@v1.7.1` (Quellenwahl, gekürzte Zerfallsanteile, ohne doppelte Röntgenlinien), auch in Programmpaketen, die `nucdb/data` mitliefern.
 - **Röntgenlinien doppelt (Datenstand 2026.12.2, Tags `v1.5.0` bis `v1.7.0`):** Dort steht jede ENSDF-Röntgenlinie
   zusätzlich als Gammalinie (`radiation == "G"`, gleiche Energie und Intensität wie die `XK`/`XL`-Zeile); die
-  20 Nuklide der plotSPE-Bibliothek haben 192 statt 116 Linien. Behoben ab Datenstand 2026.12.3; bis zum Update
+  20 Nuklide der plotSPE-Bibliothek haben 192 statt 116 Linien. Behoben ab Datenstand 2026.12.3 (`v1.7.1`); bis zum Update
   kann ein Tool eine `G`-Linie verwerfen, zu der es eine `XK`/`XL`-Linie mit gleicher Energie und Intensität gibt.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
 - **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
@@ -46,17 +46,18 @@ ohne weitere Einrichtung.
 
 | Wann | Eintrag in `pyproject.toml` bzw. `requirements.txt` |
 |---|---|
-| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.7.0` |
-| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.7.0-py3-none-any.whl` |
+| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.7.1` |
+| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.7.1-py3-none-any.whl` |
 | beim Entwickeln an NucDB selbst | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
 
-Immer auf ein **Release-Tag** festlegen (`@v1.7.0`), nicht auf `main`. Ein Update auf `v1.x` ist
+Immer auf ein **Release-Tag** festlegen (`@v1.7.1`), nicht auf `main`. Ein Update auf `v1.x` ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
 Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
 Atomgewichten, 1.5.0 enthält keine DDEP-Werte mehr (Abschnitt 0), 1.6.0 implementiert
 Spezifikation 1.4 mit der Quellenwahl (Abschnitt 1.6a) und 1.5 mit den Niveaus (Abschnitt 1.6b), 1.7.0 die
-Spezifikation 1.6 mit gekürzten Zerfallsanteilen (Abschnitt 1.6c). Was sich ändert, steht in `CHANGELOG.md`.
+Spezifikation 1.6 mit gekürzten Zerfallsanteilen (Abschnitt 1.6c); 1.7.1 behebt doppelte Röntgenlinien in den
+Daten (Abschnitt 0). Was sich ändert, steht in `CHANGELOG.md`.
 
 ### 1.2 PyInstaller-Builds
 

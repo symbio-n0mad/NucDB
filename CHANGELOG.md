@@ -3,7 +3,10 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## 1.7.1 – 2026-12-24
+
+Fehlerbehebung: Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema. Spezifikation 1.6 und
+Format der Datenbank unverändert.
 
 - **Datenfehler behoben (Datenstand 2026.12.3):** Jede ENSDF-Röntgenlinie stand zusätzlich als Gammalinie (G) in
   `decay_gamma.json` (8507 Zeilen; Cs-137 hatte sieben statt einer Gammalinie, die 20 Nuklide der plotSPE-Bibliothek
@@ -14,7 +17,6 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 - **Import ENSDF:** Der Zwischenspeicher kann mehr Massenketten enthalten als die verteilte Datenbank braucht (für
   lokale Datenbanken auch T½ < 1 s); `nucdb build` nimmt jetzt nur die Ketten wie beim Abruf, dazu die Glieder der
   Zerfallsreihen auch über seltene Zweige (Rn-218).
-
 - **Niveauschema lädt schnell:** Der erste Klick dauerte mit lokaler Datenbank eine halbe Minute, weil die ganzen
   Niveau-, Übergangs- und Zuordnungsdateien (über 100 MB) gelesen wurden. Jetzt liest NucDB nur die Datensätze des
   gezeigten Kerns. Neuer Zeilenindex `nucdb.lineindex` (Byte-Bereiche je Nuklid, gespeichert im Benutzer-Cache
