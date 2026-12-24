@@ -20,7 +20,9 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   `maintenance.py`); auch keine Auszüge als Testdaten. Begründung: `docs/KONZEPT.md` Abschnitt 16.
   Vor jeder Veröffentlichung: `nucdb validate src/nucdb/data --distributable`.
   DDEP (Auskunft LNHB 2026-12-24, KONZEPT 16): nur lokal, nie in verkaufter Software, je Nuklid `ddep_citation`
-  sichtbar zeigen, Stand mit `nucdb ddep-check` prüfen.
+  sichtbar zeigen, Stand mit `nucdb ddep-check` prüfen. Programmpakete enthalten DDEP nie.
+- NucDB baut keine Verbindung ins Internet von sich aus auf (keine regelmäßigen Prüfungen); Downloads und Abgleiche
+  nur auf ausdrücklichen Befehl des Nutzers, die Aktualität wird nur angezeigt.
 - Spezifikation ist 1.7, in Arbeit (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML mit Formeln, Suche, API-Referenz nach `src/nucdb/docs/`,

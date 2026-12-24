@@ -731,22 +731,26 @@ Folgerungen (entschieden 2026-12-24):
 
 ## 17. Plan: Etappe 11 – DDEP auf dem Rechner des Nutzers laden (geplant 2026-12-25)
 
-Ziel: Wer DDEP nutzen will, lädt es selbst vom LNHB. NucDB und die Tools verteilen nichts, und der Stand ist so aktuell,
-wie das LNHB es sich wünscht. `db-local` bleibt für die Entwicklung.
+Ziel: Wer DDEP nutzen will, lädt es selbst vom LNHB. NucDB und die Tools verteilen nichts. Für die Aktualität ist der
+Nutzer selbst zuständig: NucDB baut **keine Verbindung ins Internet von sich aus** auf, auch keine regelmäßige Prüfung
+(entschieden 2026-12-25); es zeigt nur, wie alt der Stand ist. `db-local` bleibt für die Entwicklung.
+**Programmpakete enthalten DDEP nie.**
 
 1. **Ablage:** DDEP-Dateien im Benutzer-Datenordner (z. B. `<NucOffice-Daten>/data/ddep/`), neben der verteilten
    Datenbank. NucDB liest sie als zusätzliche Schicht (wie das Overlay, aber Quelle `DDEP`, schreibgeschützt).
    Spezifikation: MINOR (neuer Abschnitt „Nachgeladene Quellen“, z. B. `db.has_source("DDEP")`, Stand und Zitat).
-2. **Laden:** `nucdb fetch ddep` und eine API-Funktion holen Archiv und Nuklidtabelle direkt vom LNHB und bauen
-   daraus Linien, Zerfallsarten, Halbwertszeiten und `ddep_citation`. Vorher die Bedingungen zeigen und zustimmen
-   lassen; ohne Netz bleibt alles beim verteilten Stand.
-3. **Aktualität:** höchstens einmal pro Woche `check_updates` (abschaltbar), Hinweis bei neuem Stand, auf Wunsch nur
-   die geänderten Nuklide über die festen Lara-Links nachladen.
+2. **Laden, nur auf ausdrücklichen Befehl:** `nucdb fetch ddep` und eine API-Funktion holen Archiv und Nuklidtabelle
+   direkt vom LNHB und bauen daraus Linien, Zerfallsarten, Halbwertszeiten und `ddep_citation`. Vorher die
+   Bedingungen zeigen und zustimmen lassen; ohne Netz bleibt alles beim verteilten Stand.
+3. **Aktualität anzeigen statt prüfen:** Der Quellen-Tab (und `nucdb sources`) zeigt je Quelle, wann sie geladen wurde
+   (`retrieved_at`) und bei DDEP die letzte Änderung laut LNHB-Tabelle (`ddep_updated`, neuestes Datum). Prüfen und
+   Nachladen startet nur der Nutzer (`nucdb ddep-check`, Knopf „mit dem LNHB vergleichen“), auf Wunsch nur die
+   geänderten Nuklide über die festen Lara-Links.
 4. **Editor:** Menü „DDEP vom LNHB laden …“ mit Bedingungen, Fortschritt und Stand; Quellen-Tab zeigt Stand, Zitat und
-   „aktualisieren“; Aktion in `gui/actions.py`, Hilfe deutsch und englisch.
+   „vergleichen/aktualisieren“; Aktion in `gui/actions.py`, Hilfe deutsch und englisch.
 5. **Tools:** `NUCDB-INTEGRATION.md`: gleiche Funktion anbieten, `ddep_citation` sichtbar zeigen, nie DDEP in
-   Programmpakete legen; ein verkauftes Tool bietet die Funktion nicht an.
+   Programmpakete legen, keine automatischen Verbindungen; ein verkauftes Tool bietet die Funktion nicht an.
 6. **Prüfen:** Tests nur mit erfundenen Lara-Werten; `validate --distributable` bleibt unverändert.
 
-Offen: ob das LNHB das Laden innerhalb der Tools so akzeptiert (kurz nachfragen, bevor die Tools es anbieten),
+Offen: ob das LNHB das Laden innerhalb der Tools so akzeptiert (Rückfrage per E-Mail, Entwurf 2026-12-25),
 Speicherort unter Windows, Verhalten bei Abschaltung der Quelle in der Quellenwahl.
