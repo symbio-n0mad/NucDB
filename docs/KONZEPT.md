@@ -351,8 +351,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 12. **Etappe 10 – Niveauschemata und Prompt-Gammas** (geplant 2026-12-16): siehe Abschnitt 14.
 13. **Gesamtprüfung des Programms** (2026-12-19): rund 70 Funde in sechs Paketen behoben, dazu Spezifikation 1.6
     (gekürzte Zerfallsanteile) und T½-Filter mit Mutternukliden in der Peak-Suche; Release 1.7.0 am 2026-12-19; 1.7.1 am 2026-12-24 (Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema).
-14. **Etappe 11 – DDEP auf dem Rechner des Nutzers laden** (geplant 2026-12-25, nach der Antwort des LNHB): siehe
-    Abschnitt 17.
+14. **Etappe 11 – nicht weitergebbare Quellen beim Nutzer laden** (geplant 2026-12-25: DDEP, EGAF, PGAA aus eigener
+    Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release): siehe Abschnitt 17.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -727,30 +727,54 @@ Folgerungen (entschieden 2026-12-24):
   in `sources.json`, `DATA-LICENSE.md`, Spezifikation 4.12. Stand 2026-12-24: lokal aktuell (letzte Änderung
   2026-10-06), Band 26 hat beim LNHB noch keine Literaturangabe.
 - Soll eine Software der Tool-Familie einmal verkauft werden, darf sie DDEP gar nicht nutzen, auch nicht über Etappe 11.
+- PGAA-Seiten der IAEA (2026-12-25): für Programme gesperrt (Cloudflare), Nutzungsbedingungen nicht lesbar; siehe
+  Abschnitt 17.
 - Die E-Mail selbst liegt beim Projektinhaber, nicht im Repository.
 
-## 17. Plan: Etappe 11 – DDEP auf dem Rechner des Nutzers laden (geplant 2026-12-25)
+## 17. Plan: Etappe 11 – Nicht weitergebbare Quellen auf dem Rechner des Nutzers laden (geplant 2026-12-25)
 
-Ziel: Wer DDEP nutzen will, lädt es selbst vom LNHB. NucDB und die Tools verteilen nichts. Für die Aktualität ist der
-Nutzer selbst zuständig: NucDB baut **keine Verbindung ins Internet von sich aus** auf, auch keine regelmäßige Prüfung
-(entschieden 2026-12-25); es zeigt nur, wie alt der Stand ist. `db-local` bleibt für die Entwicklung.
-**Programmpakete enthalten DDEP nie.**
+Ziel: Wer eine nicht weitergebbare Quelle nutzen will, holt sie selbst von der Herausgeberin. NucDB und die Tools
+verteilen nichts. Für die Aktualität ist der Nutzer selbst zuständig: NucDB baut **keine Verbindung ins Internet von
+sich aus** auf, auch keine regelmäßige Prüfung (entschieden 2026-12-25); es zeigt nur, wie alt der Stand ist.
+`db-local` bleibt für die Entwicklung. **Programmpakete enthalten nie Daten aus diesen Quellen.** Ausgeschlossen
+ist auch alles, was die Server der Herausgeber belastet oder lange Wartezeiten bringt (Tausende API-Abfragen je Nutzer).
 
-1. **Ablage:** DDEP-Dateien im Benutzer-Datenordner (z. B. `<NucOffice-Daten>/data/ddep/`), neben der verteilten
-   Datenbank. NucDB liest sie als zusätzliche Schicht (wie das Overlay, aber Quelle `DDEP`, schreibgeschützt).
-   Spezifikation: MINOR (neuer Abschnitt „Nachgeladene Quellen“, z. B. `db.has_source("DDEP")`, Stand und Zitat).
-2. **Laden, nur auf ausdrücklichen Befehl:** `nucdb fetch ddep` und eine API-Funktion holen Archiv und Nuklidtabelle
-   direkt vom LNHB und bauen daraus Linien, Zerfallsarten, Halbwertszeiten und `ddep_citation`. Vorher die
-   Bedingungen zeigen und zustimmen lassen; ohne Netz bleibt alles beim verteilten Stand.
-3. **Aktualität anzeigen statt prüfen:** Der Quellen-Tab (und `nucdb sources`) zeigt je Quelle, wann sie geladen wurde
-   (`retrieved_at`) und bei DDEP die letzte Änderung laut LNHB-Tabelle (`ddep_updated`, neuestes Datum). Prüfen und
-   Nachladen startet nur der Nutzer (`nucdb ddep-check`, Knopf „mit dem LNHB vergleichen“), auf Wunsch nur die
-   geänderten Nuklide über die festen Lara-Links.
-4. **Editor:** Menü „DDEP vom LNHB laden …“ mit Bedingungen, Fortschritt und Stand; Quellen-Tab zeigt Stand, Zitat und
-   „vergleichen/aktualisieren“; Aktion in `gui/actions.py`, Hilfe deutsch und englisch.
-5. **Tools:** `NUCDB-INTEGRATION.md`: gleiche Funktion anbieten, `ddep_citation` sichtbar zeigen, nie DDEP in
-   Programmpakete legen, keine automatischen Verbindungen; ein verkauftes Tool bietet die Funktion nicht an.
-6. **Prüfen:** Tests nur mit erfundenen Lara-Werten; `validate --distributable` bleibt unverändert.
+### Gemeinsamer Rahmen
+1. **Ablage:** je Quelle ein Ordner im Benutzer-Datenordner (z. B. `<NucOffice-Daten>/data/sources/<Quelle>/`), neben
+   der verteilten Datenbank. NucDB liest sie als zusätzliche, schreibgeschützte Schicht (wie das Overlay, aber mit der
+   Quelle der Herausgeberin). Spezifikation: MINOR (neuer Abschnitt „Nachgeladene Quellen“, z. B.
+   `db.has_source(…)`, Stand und Zitat je Quelle).
+2. **Laden nur auf ausdrücklichen Befehl** (`nucdb fetch <quelle>`, Menü „Quelle laden …“) oder aus einer Datei, die
+   der Nutzer selbst heruntergeladen hat (`nucdb import <quelle> <datei>`). Vorher die Bedingungen der Quelle zeigen
+   und zustimmen lassen; ohne Netz bleibt alles beim verteilten Stand.
+3. **Aktualität anzeigen statt prüfen:** Quellen-Tab und `nucdb sources` zeigen je Quelle, wann sie geladen wurde
+   (`retrieved_at`) und den Stand bei der Herausgeberin, soweit bekannt (DDEP: neuestes `ddep_updated`). Vergleichen
+   und Nachladen startet nur der Nutzer (z. B. `nucdb ddep-check`, Knopf „vergleichen/aktualisieren“).
+4. **Editor:** Aktionen in `gui/actions.py`, Fortschritt und Stand im Quellen-Tab, Hilfe deutsch und englisch.
+5. **Tools:** `NUCDB-INTEGRATION.md`: dieselbe Funktion anbieten, Zitate sichtbar zeigen, nie solche Daten in
+   Programmpakete legen, keine automatischen Verbindungen; ein verkauftes Tool bietet DDEP nicht an.
+6. **Prüfen:** Tests nur mit erfundenen Werten; `validate --distributable` bleibt unverändert.
 
-Offen: ob das LNHB das Laden innerhalb der Tools so akzeptiert (Rückfrage per E-Mail, Entwurf 2026-12-25),
-Speicherort unter Windows, Verhalten bei Abschaltung der Quelle in der Quellenwahl.
+### Je Quelle
+- **DDEP (LNHB):** passt am besten, das LNHB wünscht Laden zur Nutzungszeit. Ein Download (Archiv 0,7 MB und
+  `nucleides.json`), auf Wunsch einzelne Nuklide über die festen Lara-Links; Zitat je Nuklid (`ddep_citation`).
+  Offen: Rückfrage beim LNHB, ob das Laden innerhalb der Tools so in Ordnung ist (E-Mail-Entwurf 2026-12-25).
+- **EGAF:** geht heute schon so (`pip install pyEGAF`, dann `nucdb fetch egaf`); nur noch in die Nutzerschicht statt
+  nach `db-local` schreiben. Lizenz der Daten weiter offen, Laden durch den Nutzer selbst ist davon nicht berührt.
+- **ENSDF-LEVELS (Niveaus, Übergänge, Zuordnung):** **nicht** über die LiveChart-API beim Nutzer laden: 7116 Abfragen,
+  rund 80 MB Rohdaten, daraus 115 MB JSON; das belastet den IAEA-Server und dauert zu lange. Vorerst bleiben die Daten
+  lokal. **Später möglich (notiert 2026-12-25, vorerst nicht):** ein eigenes ZIP „Niveaus“ als optionaler Download im
+  GitHub-Release, nicht im Repository und nicht im Wheel. Die Zeichen sprechen dafür, dass das erlaubt ist: Die
+  Nutzungsbedingungen der IAEA erlauben Kopieren und Anpassen auch in Produkten, mit Nennung der IAEA und ohne Anschein
+  einer Empfehlung; die Seite der Nuclear Data Section (nur als Suchzitat gesehen) erlaubt die Wiedergabe mit
+  Quellenangabe, aber ohne Gebühren. Vorher gründlich prüfen: die NDS-Seite selbst lesen, „Rechte Dritter“ (ENSDF wird
+  vom internationalen NSDD-Netz ausgewertet, verteilt vom NNDC) klären, im Zweifel bei der IAEA-NDS nachfragen.
+- **PGAA (Excel-Liste, IAEA STI/PUB/1263):** geprüft 2026-12-25. Die PGAA-Seiten der IAEA (`www-nds.iaea.org/pgaa/`,
+  `nds.iaea.org/pgaa/pgaa7/`) sperren Programme mit einer Cloudflare-Abfrage („Enable JavaScript and cookies“, HTTP
+  403), auch ein Abruf über ein Werkzeug scheiterte. Ein automatischer Download ist damit nicht möglich und wird auch
+  nicht umgangen. Laut Suchergebnissen bietet die Seite die angenommene PGAA-Datenbank als Excel, PDF und Text an
+  (vermutlich die Herkunft unserer Excel-Liste), dazu die Archivdaten von Lone, Reedy und Frankle; Stand laut IAEA
+  statisch (2006/2011). Weg für die Nutzer: die Datei im Browser selbst laden und mit `nucdb import pgaa <datei>`
+  einlesen. Die Prompt-Gammas deckt ohnehin EGAF ab; eigen sind nur k0-Faktoren und Aktivierungslinien (NAA). Für k0
+  nennt das NAA-Portal der IAEA eine Datenbank der IUPAC (k0-Datenbank) zum Herunterladen; deren Bedingungen und Format
+  sind noch zu prüfen. Nutzungsbedingungen der PGAA-Seiten: nicht lesbar, weiter offen.
