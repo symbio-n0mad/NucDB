@@ -59,7 +59,7 @@ def test_every_function_is_in_the_menu(curated):
     for m in menus.values():
         flat.update(m)
     act = curated.act
-    for a in (act.database, act.reload, act.quit, act.new_nuclide, act.add_value, act.add_decay, act.edit, act.remove,
+    for a in (act.database, act.local_sources, act.reload, act.quit, act.new_nuclide, act.add_value, act.add_decay, act.edit, act.remove,
               act.own_entries, act.adopt, act.new_source, act.chart, act.chart_nuclide, act.chart_follow,
               act.all_sources, act.series, act.show_series, act.peak_lines, act.levels, act.show_levels,
               act.sources, act.guide, act.docs, act.about, *act.add_emission.values()):

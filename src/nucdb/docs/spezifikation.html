@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="5d7a2843ea583355b10f8ac726ae39123bae33ae695773360c7438ee8f7b164f">
+<meta name="nucdb-source" content="756417241ff4c7327f22247063ded5592985b1d28b872fbeeee13941dbe41863">
 <title>NucDB – Spezifikation</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -121,6 +121,11 @@ NucDB zu nutzen, steht in <a href="integration.html"><code>NUCDB-INTEGRATION.md<
 <p>Die Lese-API sucht in dieser Reihenfolge und nimmt den ersten Treffer:</p>
 <ol>
 <li>den Pfad, den das Tool ausdrücklich übergibt (z. B. aus seinen Einstellungen),</li>
+<li>seit 1.7 die <strong>lokale Datenbank des Nutzers</strong> <code>&lt;Benutzerdaten&gt;/nucdb-local/</code>. Es gibt sie nur, wenn der Nutzer
+   nicht weitergebbare Quellen selbst geladen hat (4.12); sie enthält die Grunddatenbank (Punkt 3 bzw. 4) und diese
+   Quellen. Passt ihre Hauptversion nicht (7), wird sie übersprungen.
+   - Linux: <code>~/.local/share/nucdb-local/</code> (bzw. <code>$XDG_DATA_HOME/nucdb-local/</code>), Windows: <code>%LOCALAPPDATA%\nucdb-local\</code>,
+     macOS: <code>~/Library/Application Support/nucdb-local/</code></li>
 <li>den gemeinsamen NucOffice-Datenordner <code>&lt;NucOffice-Daten&gt;/data/nucdb/</code>
    - Linux: <code>~/.local/share/nucoffice/data/nucdb/</code>, systemweit <code>/opt/nucoffice/data/nucdb/</code>
    - Windows: <code>%LOCALAPPDATA%\NucOffice\data\nucdb\</code>, systemweit <code>%ProgramFiles%\NucOffice\data\nucdb\</code></li>
@@ -131,8 +136,8 @@ NucDB zu nutzen, steht in <a href="integration.html"><code>NUCDB-INTEGRATION.md<
 oben. Die API meldet, welche Datenbank sie geladen hat (<code>db.location</code>, <code>db.data_version</code>).
 Es gibt <strong>keine Umgebungsvariable</strong>.</p>
 <p><strong>Verteilung:</strong> Jedes Tool, das das Paket <code>nucdb</code> als Abhängigkeit hat, bringt die Momentaufnahme
-(2.3) automatisch mit und funktioniert damit sofort. NucOffice <em>kann</em> zusätzlich eine neuere Datenbank
-in den gemeinsamen Datenordner (2.2) legen; dann nutzen alle Tools diese, ohne neu installiert zu
+(2.4) automatisch mit und funktioniert damit sofort. NucOffice <em>kann</em> zusätzlich eine neuere Datenbank
+in den gemeinsamen Datenordner (2.3) legen; dann nutzen alle Tools diese, ohne neu installiert zu
 werden. Beides ist mit dieser Reihenfolge abgedeckt.</p>
 <h2 id="3-konventionen">3. Konventionen</h2>
 <h3 id="31-einheiten-fest-im-feldnamen-erkennbar">3.1 Einheiten (fest, im Feldnamen erkennbar)</h3>
@@ -347,6 +352,10 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
   (<code>min_intensity: 0</code>, <code>min_half_life_s: 0</code>); Tools lesen die Grenzen deshalb aus dem Manifest, statt sie anzunehmen.</li>
 <li><code>license</code>: Freitext. Eine gemeinsame Lizenz für alle Daten gibt es nicht, maßgeblich ist <code>license</code> je
   Quelle in <code>sources.json</code>.</li>
+<li><code>local</code> (seit 1.7, nur in der lokalen Datenbank des Nutzers, 2.2 und 4.12): <code>base</code> (Ordner der Grunddatenbank),
+  <code>base_data_version</code>, <code>base_created_at</code> (Stand der Grundlage beim Bauen), <code>sources</code> (selbst geladene Quellen),
+  <code>built_at</code>. Hat sich die Grundlage seitdem geändert, ist die lokale Datenbank veraltet (<code>db.local_info["stale"]</code>)
+  und wird mit <code>nucdb local rebuild</code> ohne Netz neu gebaut.</li>
 <li><code>source_priority</code>: Rangfolge der Quellen; sie darf Quellen nennen, die in der Datenbank nicht vorkommen
   (DDEP nur in lokalen Datenbanken, 4.12). Sie gilt, falls die <code>decay_source</code> eines Nuklids für eine
   Datenart keine Daten hat (4.5).</li>
@@ -360,7 +369,10 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <li><code>citation</code>: der fertige Zitiertext</li>
 <li><code>redistributable</code>: <code>true</code>/<code>false</code>. Quellen mit <code>false</code> kommen nur in lokale Builds, <strong>nie in
   die verteilte Datenbank</strong>. Das betrifft derzeit DDEP und die PGAA-Excel-Files (4.12).</li>
-<li><code>file_name</code>, <code>file_sha256</code>, <code>retrieved_at</code>, <code>notes</code></li>
+<li><code>file_name</code>, <code>file_sha256</code>, <code>retrieved_at</code> (abgerufen am), <code>notes</code></li>
+<li><code>source_date</code> (seit 1.7, optional): Stand der Daten bei der Herausgeberin, soweit sie ihn nennt (DDEP: letzte
+  Änderung laut Nuklidtabelle des LNHB). Tools zeigen <code>retrieved_at</code> und <code>source_date</code>, damit der Nutzer sieht, wie
+  aktuell eine Quelle ist; NucDB prüft das nie von sich aus.</li>
 </ul>
 <h3 id="43-quantitiesjson">4.3 <code>quantities.json</code></h3>
 <p>Felder: <code>quantity</code>, <code>unit</code>, <code>dtype</code> (<code>real</code> | <code>int</code> | <code>text</code>), <code>description</code>.</p>
@@ -728,6 +740,16 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.</p>
 <li>Für den eigenen Gebrauch gibt es eine <strong>lokale Datenbank</strong> = verteilte Daten + nicht weitergebbare
   Quellen: <code>nucdb build db-local --src db-source --local</code>. Der Ordner <code>db-local/</code> steht in
   <code>.gitignore</code>. Tools nutzen sie, indem sie ihren Pfad ausdrücklich übergeben (Abschnitt 2, Punkt 1).</li>
+<li><strong>Selbst laden (seit 1.7):</strong> Der Nutzer kann DDEP, EGAF und PGAA-XLS für den eigenen Gebrauch selbst laden
+  (<code>nucdb local load ddep|egaf|pgaa ORDNER</code>, im Editor <em>Datei → Quellen selbst laden …</em>). Vorher werden die
+  Bedingungen der Quelle gezeigt und müssen angenommen werden. DDEP lädt NucDB auf diesen Befehl vom LNHB (ein
+  Archiv), EGAF kommt aus dem installierten Paket <code>pyEGAF</code>, PGAA aus Excel-Dateien, die der Nutzer selbst im Browser
+  heruntergeladen hat (die IAEA-Seite lässt keine Programme zu). Rohdaten liegen unter
+  <code>&lt;Benutzerdaten&gt;/nucdb-sources/&lt;Quelle&gt;/</code>, daraus entsteht die lokale Datenbank des Nutzers (2.2). Ein neuer Stand
+  ersetzt den alten, es bleibt keine Historie; <code>nucdb local remove QUELLE</code> löscht alle Dateien der Quelle.
+  <strong>NucDB baut nie von sich aus eine Verbindung auf</strong> und prüft nicht regelmäßig auf neue Stände: Lesen ist immer
+  offline, vergleichen (<code>nucdb local check ddep</code>) und neu laden startet nur der Nutzer. Programmpakete enthalten nie
+  Daten aus diesen Quellen; ein Tool, das verkauft wird, bietet DDEP nicht an.</li>
 <li><code>nucdb validate --distributable</code> meldet Fehler, sobald Daten aus solchen Quellen enthalten sind.
   Das ist Pflicht vor jeder Veröffentlichung; ein Test prüft es für <code>src/nucdb/data</code>.</li>
 <li><strong>DDEP</strong> (schriftliche Auskunft des LNHB, 2026-12-24): Nutzung erlaubt, aber nicht in Software, die verkauft
@@ -1047,6 +1069,13 @@ db.reload_if_changed()                         # Änderungen anderer Programme a
 db.disabled_sources                            # seit 1.4: vom Benutzer abgeschaltete Quellen, z. B. (&quot;AME2020&quot;,)
 NucDB(sources=&quot;all&quot;)                           # seit 1.4: Quellenwahl ignorieren (Pflege, Prüfung)
 db.location, db.data_version, db.schema_version      # welche Datenbank geladen ist
+db.local_info                                  # seit 1.7: lokale DB des Nutzers (2.2): {&quot;sources&quot;: [&quot;DDEP&quot;], &quot;base&quot;: …,
+                                               #   &quot;stale&quot;: False, …}, sonst None; veraltet: RuntimeWarning beim Öffnen
+from nucdb import local_sources                # seit 1.7, nur auf ausdrücklichen Wunsch des Nutzers (4.12):
+local_sources.SOURCES[&quot;DDEP&quot;].terms            # Bedingungen, vor dem Laden zeigen
+local_sources.load(&quot;ddep&quot;, accept=True)        # laden und lokale DB bauen; ohne accept=True: TermsNotAccepted
+local_sources.status(&quot;DDEP&quot;)                   # {&quot;loaded&quot;, &quot;retrieved_at&quot;, &quot;source_date&quot;, &quot;problem&quot;, …}
+local_sources.check(&quot;ddep&quot;); local_sources.remove(&quot;ddep&quot;); local_sources.build()   # vergleichen, löschen, neu bauen
 g = db.gammas(&quot;Co-60&quot;)[0]                      # seit 1.5, nur lokale Datenbanken (4.7a):
 p = db.placement_of(g)                         # Placement(start_level_kev=2505.748, end_level_kev=1332.508, match=&quot;energy&quot;, …) oder None
 db.placements(&quot;Co-60&quot;); db.has_placements()    # alle Zuordnungen eines Nuklids; gibt es überhaupt welche?
@@ -1181,7 +1210,7 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <tr>
 <td>1.7 (in Arbeit)</td>
 <td>2026-12-25</td>
-<td>Optionale Nuklidfelder <code>ddep_citation</code> (Literaturangabe je DDEP-Auswertung) und <code>ddep_updated</code> (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Format sonst unverändert, voll kompatibel zu 1.6</td>
+<td>Optionale Nuklidfelder <code>ddep_citation</code> (Literaturangabe je DDEP-Auswertung) und <code>ddep_updated</code> (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block <code>local</code> (4.1), Quellenfeld <code>source_date</code> (4.2), API <code>db.local_info</code> und Modul <code>nucdb.local_sources</code> (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6</td>
 </tr>
 </tbody>
 </table><footer>NucDB 1.7.1 · erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code></footer></main>

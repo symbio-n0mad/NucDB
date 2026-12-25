@@ -32,10 +32,15 @@ Dateien auch ohne das Paket `nucdb` lesen kann.
 Die Lese-API sucht in dieser Reihenfolge und nimmt den ersten Treffer:
 
 1. den Pfad, den das Tool ausdrücklich übergibt (z. B. aus seinen Einstellungen),
-2. den gemeinsamen NucOffice-Datenordner `<NucOffice-Daten>/data/nucdb/`
+2. seit 1.7 die **lokale Datenbank des Nutzers** `<Benutzerdaten>/nucdb-local/`. Es gibt sie nur, wenn der Nutzer
+   nicht weitergebbare Quellen selbst geladen hat (4.12); sie enthält die Grunddatenbank (Punkt 3 bzw. 4) und diese
+   Quellen. Passt ihre Hauptversion nicht (7), wird sie übersprungen.
+   - Linux: `~/.local/share/nucdb-local/` (bzw. `$XDG_DATA_HOME/nucdb-local/`), Windows: `%LOCALAPPDATA%\nucdb-local\`,
+     macOS: `~/Library/Application Support/nucdb-local/`
+3. den gemeinsamen NucOffice-Datenordner `<NucOffice-Daten>/data/nucdb/`
    - Linux: `~/.local/share/nucoffice/data/nucdb/`, systemweit `/opt/nucoffice/data/nucdb/`
    - Windows: `%LOCALAPPDATA%\NucOffice\data\nucdb\`, systemweit `%ProgramFiles%\NucOffice\data\nucdb\`
-3. die Momentaufnahme im Paket `nucdb` (`nucdb/data/`). Sie funktioniert auch ohne NucOffice und
+4. die Momentaufnahme im Paket `nucdb` (`nucdb/data/`). Sie funktioniert auch ohne NucOffice und
    in PyInstaller-Builds.
 
 Liegen mehrere Datenbanken vor, gewinnt nicht automatisch die neueste. Es gilt die Reihenfolge
@@ -43,8 +48,8 @@ oben. Die API meldet, welche Datenbank sie geladen hat (`db.location`, `db.data_
 Es gibt **keine Umgebungsvariable**.
 
 **Verteilung:** Jedes Tool, das das Paket `nucdb` als Abhängigkeit hat, bringt die Momentaufnahme
-(2.3) automatisch mit und funktioniert damit sofort. NucOffice *kann* zusätzlich eine neuere Datenbank
-in den gemeinsamen Datenordner (2.2) legen; dann nutzen alle Tools diese, ohne neu installiert zu
+(2.4) automatisch mit und funktioniert damit sofort. NucOffice *kann* zusätzlich eine neuere Datenbank
+in den gemeinsamen Datenordner (2.3) legen; dann nutzen alle Tools diese, ohne neu installiert zu
 werden. Beides ist mit dieser Reihenfolge abgedeckt.
 
 ## 3. Konventionen
@@ -154,6 +159,10 @@ Jede Datei hat diesen Aufbau:
   (`min_intensity: 0`, `min_half_life_s: 0`); Tools lesen die Grenzen deshalb aus dem Manifest, statt sie anzunehmen.
 - `license`: Freitext. Eine gemeinsame Lizenz für alle Daten gibt es nicht, maßgeblich ist `license` je
   Quelle in `sources.json`.
+- `local` (seit 1.7, nur in der lokalen Datenbank des Nutzers, 2.2 und 4.12): `base` (Ordner der Grunddatenbank),
+  `base_data_version`, `base_created_at` (Stand der Grundlage beim Bauen), `sources` (selbst geladene Quellen),
+  `built_at`. Hat sich die Grundlage seitdem geändert, ist die lokale Datenbank veraltet (`db.local_info["stale"]`)
+  und wird mit `nucdb local rebuild` ohne Netz neu gebaut.
 - `source_priority`: Rangfolge der Quellen; sie darf Quellen nennen, die in der Datenbank nicht vorkommen
   (DDEP nur in lokalen Datenbanken, 4.12). Sie gilt, falls die `decay_source` eines Nuklids für eine
   Datenart keine Daten hat (4.5).
@@ -168,7 +177,10 @@ Felder je Quelle:
 - `citation`: der fertige Zitiertext
 - `redistributable`: `true`/`false`. Quellen mit `false` kommen nur in lokale Builds, **nie in
   die verteilte Datenbank**. Das betrifft derzeit DDEP und die PGAA-Excel-Files (4.12).
-- `file_name`, `file_sha256`, `retrieved_at`, `notes`
+- `file_name`, `file_sha256`, `retrieved_at` (abgerufen am), `notes`
+- `source_date` (seit 1.7, optional): Stand der Daten bei der Herausgeberin, soweit sie ihn nennt (DDEP: letzte
+  Änderung laut Nuklidtabelle des LNHB). Tools zeigen `retrieved_at` und `source_date`, damit der Nutzer sieht, wie
+  aktuell eine Quelle ist; NucDB prüft das nie von sich aus.
 
 ### 4.3 `quantities.json`
 
@@ -469,6 +481,16 @@ Es gibt keine Benutzerverwaltung, nur Befugte bearbeiten die Datenbank.
 - Für den eigenen Gebrauch gibt es eine **lokale Datenbank** = verteilte Daten + nicht weitergebbare
   Quellen: `nucdb build db-local --src db-source --local`. Der Ordner `db-local/` steht in
   `.gitignore`. Tools nutzen sie, indem sie ihren Pfad ausdrücklich übergeben (Abschnitt 2, Punkt 1).
+- **Selbst laden (seit 1.7):** Der Nutzer kann DDEP, EGAF und PGAA-XLS für den eigenen Gebrauch selbst laden
+  (`nucdb local load ddep|egaf|pgaa ORDNER`, im Editor *Datei → Quellen selbst laden …*). Vorher werden die
+  Bedingungen der Quelle gezeigt und müssen angenommen werden. DDEP lädt NucDB auf diesen Befehl vom LNHB (ein
+  Archiv), EGAF kommt aus dem installierten Paket `pyEGAF`, PGAA aus Excel-Dateien, die der Nutzer selbst im Browser
+  heruntergeladen hat (die IAEA-Seite lässt keine Programme zu). Rohdaten liegen unter
+  `<Benutzerdaten>/nucdb-sources/<Quelle>/`, daraus entsteht die lokale Datenbank des Nutzers (2.2). Ein neuer Stand
+  ersetzt den alten, es bleibt keine Historie; `nucdb local remove QUELLE` löscht alle Dateien der Quelle.
+  **NucDB baut nie von sich aus eine Verbindung auf** und prüft nicht regelmäßig auf neue Stände: Lesen ist immer
+  offline, vergleichen (`nucdb local check ddep`) und neu laden startet nur der Nutzer. Programmpakete enthalten nie
+  Daten aus diesen Quellen; ein Tool, das verkauft wird, bietet DDEP nicht an.
 - `nucdb validate --distributable` meldet Fehler, sobald Daten aus solchen Quellen enthalten sind.
   Das ist Pflicht vor jeder Veröffentlichung; ein Test prüft es für `src/nucdb/data`.
 - **DDEP** (schriftliche Auskunft des LNHB, 2026-12-24): Nutzung erlaubt, aber nicht in Software, die verkauft
@@ -722,6 +744,13 @@ db.reload_if_changed()                         # Änderungen anderer Programme a
 db.disabled_sources                            # seit 1.4: vom Benutzer abgeschaltete Quellen, z. B. ("AME2020",)
 NucDB(sources="all")                           # seit 1.4: Quellenwahl ignorieren (Pflege, Prüfung)
 db.location, db.data_version, db.schema_version      # welche Datenbank geladen ist
+db.local_info                                  # seit 1.7: lokale DB des Nutzers (2.2): {"sources": ["DDEP"], "base": …,
+                                               #   "stale": False, …}, sonst None; veraltet: RuntimeWarning beim Öffnen
+from nucdb import local_sources                # seit 1.7, nur auf ausdrücklichen Wunsch des Nutzers (4.12):
+local_sources.SOURCES["DDEP"].terms            # Bedingungen, vor dem Laden zeigen
+local_sources.load("ddep", accept=True)        # laden und lokale DB bauen; ohne accept=True: TermsNotAccepted
+local_sources.status("DDEP")                   # {"loaded", "retrieved_at", "source_date", "problem", …}
+local_sources.check("ddep"); local_sources.remove("ddep"); local_sources.build()   # vergleichen, löschen, neu bauen
 g = db.gammas("Co-60")[0]                      # seit 1.5, nur lokale Datenbanken (4.7a):
 p = db.placement_of(g)                         # Placement(start_level_kev=2505.748, end_level_kev=1332.508, match="energy", …) oder None
 db.placements("Co-60"); db.has_placements()    # alle Zuordnungen eines Nuklids; gibt es überhaupt welche?
@@ -788,4 +817,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.4 | 2026-12-17 | Quellenwahl (8a): Quellen lassen sich für alle Tools gemeinsam abschalten (`source_selection.json`), dazu `NucDB(sources=…)`, `db.disabled_sources`, `db.sources_changed()`; `reload_if_changed()` bemerkt Änderungen. Format der Datenbank unverändert, ohne Einstellung identisches Verhalten, voll kompatibel zu 1.3 |
 | 1.5 | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
 | 1.6 | 2026-12-19 | Effektive Anteile einer Mutter je Quelle zusammen höchstens 1 (4.6): Überschuss geht vom einzigen 100-%-Zweig ab, sonst anteilig; neue Attribute `DecayMode.normalized` und `DecayMode.branching_sum`. `nucdb chain --csv` hat die Spalte `normalized` am Ende. Format der Datenbank unverändert, voll kompatibel zu 1.5; nur Zahlenwerte von `effective_branching` ändern sich bei den betroffenen Müttern |
-| 1.7 (in Arbeit) | 2026-12-25 | Optionale Nuklidfelder `ddep_citation` (Literaturangabe je DDEP-Auswertung) und `ddep_updated` (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Format sonst unverändert, voll kompatibel zu 1.6 |
+| 1.7 (in Arbeit) | 2026-12-25 | Optionale Nuklidfelder `ddep_citation` (Literaturangabe je DDEP-Auswertung) und `ddep_updated` (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block `local` (4.1), Quellenfeld `source_date` (4.2), API `db.local_info` und Modul `nucdb.local_sources` (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6 |

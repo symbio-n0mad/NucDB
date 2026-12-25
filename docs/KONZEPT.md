@@ -352,7 +352,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 13. **Gesamtprüfung des Programms** (2026-12-19): rund 70 Funde in sechs Paketen behoben, dazu Spezifikation 1.6
     (gekürzte Zerfallsanteile) und T½-Filter mit Mutternukliden in der Peak-Suche; Release 1.7.0 am 2026-12-19; 1.7.1 am 2026-12-24 (Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema).
 14. **Etappe 11 – nicht weitergebbare Quellen beim Nutzer laden** (geplant 2026-12-25: DDEP, EGAF, PGAA aus eigener
-    Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release): siehe Abschnitt 17.
+    Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release; umgesetzt 2026-12-25: `nucdb local`, Editor
+    *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7): siehe Abschnitt 17.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -723,7 +724,7 @@ Folgerungen (entschieden 2026-12-24):
 - Umgesetzt 2026-12-25: Felder `ddep_citation` und `ddep_updated` je Nuklid (Spezifikation 1.7, aus
   `db-source/ddep/nucleides.json` und der Bandliste `VOLUMES` in `nucdb.importers.ddep`), Anzeige im Editor
   (Kopfzeile des Nuklids, Zerfallsreihen) und in `nucdb show`; `nucdb ddep-check` vergleicht mit dem LNHB
-  (Nuklidtabelle, RSS) und lädt mit `--update` neu (alter Stand bleibt als `…-bis-<Datum>` liegen); Lizenztexte
+  (Nuklidtabelle, RSS) und lädt mit `--update` neu (seit 2026-12-25 ersetzt der neue Stand den alten, keine Historie); Lizenztexte
   in `sources.json`, `DATA-LICENSE.md`, Spezifikation 4.12. Stand 2026-12-24: lokal aktuell (letzte Änderung
   2026-10-06), Band 26 hat beim LNHB noch keine Literaturangabe.
 - Soll eine Software der Tool-Familie einmal verkauft werden, darf sie DDEP gar nicht nutzen, auch nicht über Etappe 11.
@@ -778,3 +779,32 @@ ist auch alles, was die Server der Herausgeber belastet oder lange Wartezeiten b
   einlesen. Die Prompt-Gammas deckt ohnehin EGAF ab; eigen sind nur k0-Faktoren und Aktivierungslinien (NAA). Für k0
   nennt das NAA-Portal der IAEA eine Datenbank der IUPAC (k0-Datenbank) zum Herunterladen; deren Bedingungen und Format
   sind noch zu prüfen. Nutzungsbedingungen der PGAA-Seiten: nicht lesbar, weiter offen.
+
+### Umsetzung (2026-12-25)
+- **Annahmen zur ausstehenden Antwort des LNHB** (E-Mail vom 2026-12-25, Antwort steht aus; entschieden 2026-12-25,
+  bei anderer Antwort anpassen): Alte Stände dürfen nicht aufbewahrt werden, also **keine Historie** (ein neuer Stand
+  ersetzt den alten, `remove` löscht alles; auch `nucdb ddep-check --update` legt keine `…-bis-<Datum>`-Kopie mehr
+  an). Der **eigene Download durch den Nutzer** ist erlaubt. Die **Zitierweise bei unvollständiger Bandliste** (Band ohne
+  Literaturangabe, derzeit 26: allgemeiner Verweis auf die Nuklidtabelle des LNHB) reicht.
+- **Statt einer zusätzlichen Schicht eine vollständige lokale Datenbank des Nutzers** `<Benutzerdaten>/nucdb-local/`:
+  Kopie der Grunddatenbank (NucOffice-Datenordner, sonst mitgeliefert), darauf dieselben Importer wie bei
+  `build --local` in der Reihenfolge von `BUILD_STEPS`. Grund: Eine Schicht hätte Nuklide, `decay_source`, Werte und
+  Zeilenindex an vielen Stellen von `db.py`, `selection.py` und `validate.py` zusammenführen müssen. Geprüft: Kopie
+  der verteilten Datenbank + DDEP ergibt dieselben Datensätze wie ein voller Aufbau mit DDEP an seiner Stelle (nur
+  `retrieved_at` in `sources.json` weicht ab); Bauzeit rund 3 s, `validate` ohne Fehler.
+- **Fundort:** Die lokale Datenbank des Nutzers kommt vor NucOffice (Spezifikation 2.2), aber nur, wenn es sie gibt und
+  ihre Hauptversion passt. Das Manifest nennt die Grundlage (`local`); ändert sich diese (Update von NucDB oder
+  NucOffice), warnt die API (`db.local_info["stale"]`), der Editor zeigt „veraltet“, `nucdb local rebuild` baut ohne Netz
+  neu.
+- **Befehle:** `nucdb local [status|load|check|remove|rebuild]` statt `nucdb fetch`/`nucdb import`, weil diese schon
+  Pflegebefehle für `db-local` sind. Editor: *Datei → Quellen selbst laden …* (Bedingungen, Laden im Hintergrund,
+  Vergleich mit dem LNHB, Entfernen, Neu bauen); der Tab **Quellen** zeigt je Quelle „abgerufen“ und „bei der
+  Herausgeberin“ (`source_date`, Spezifikation 4.2). Rohdaten unter `<Benutzerdaten>/nucdb-sources/<Quelle>/` mit
+  `nucdb-state.json` (geladen am, Bedingungen angenommen am).
+- **Je Quelle:** DDEP lädt Archiv und Nuklidtabelle vom LNHB (zwei Abrufe); EGAF liest weiter aus pyEGAF (nichts kopiert,
+  fehlt pyEGAF später, meldet der Status das); PGAA übernimmt die vier Excel-Dateien aus einem Ordner des Nutzers.
+  Programmpakete: DDEP geht, EGAF und PGAA nicht (pyEGAF bzw. xlrd fehlen dort).
+- **Noch offen:** ob der Excel-Download der IAEA dieselben Dateien und Spalten hat wie unsere Excel-Liste (nicht
+  prüfbar, die Seite sperrt Programme); k0 aus der IUPAC-Datenbank; Korrekturen aus `curation/` für nicht weitergebbare
+  Quellen werden in der lokalen Datenbank des Nutzers nicht angewandt (`curation/` wird nicht mitgeliefert; derzeit
+  betrifft keine Korrektur diese Quellen). ENSDF-LEVELS bleibt wie oben „vorerst nicht“.

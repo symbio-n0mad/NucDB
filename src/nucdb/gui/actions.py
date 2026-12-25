@@ -31,6 +31,8 @@ class EditorActions(QObject):
         # Datei
         self.database = new("Datenbank wählen …", win.choose_database,
                             tip="Mitgelieferte Datenbank, NucOffice-Datenordner oder eigenen Ordner wählen")
+        self.local_sources = new("Quellen selbst laden …", win.show_local_sources,
+                                 tip="DDEP, EGAF oder PGAA für den eigenen Gebrauch laden (lokale Datenbank)")
         self.reload = new("Neu laden", win.reload, "F5", "Datenbank und eigene Einträge neu einlesen")
         self.quit = new("Beenden", win.close, "Ctrl+Q")
         # Bearbeiten
@@ -164,7 +166,7 @@ class EditorActions(QObject):
         bar = self.win.menuBar()
         curated = self.win.curation is not None
         m = bar.addMenu("&Datei")
-        m.addActions([self.database, self.reload])
+        m.addActions([self.database, self.local_sources, self.reload])
         m.addSeparator()
         m.addAction(self.quit)
 

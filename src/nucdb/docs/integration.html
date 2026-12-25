@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="282976f7c399acd24690e1fe3ce199e5c5144cff2bdcd1e8594c23e3f893e09e">
+<meta name="nucdb-source" content="1f971d89ee6f099833d62f3165d92804254879362d39ae6263afca7b74d81143">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -107,6 +107,14 @@ Lese-API bleiben gleich. Zu tun ist:</p>
 <li><strong>DDEP-Werte zeigen</strong> (nur mit einer lokalen Datenbank): Ist <code>n.decay_source == "DDEP"</code>, die Literaturangabe aus
   <code>n.fields.get("ddep_citation")</code> (seit Spezifikation 1.7) gut sichtbar neben den Werten nennen, wie es das LNHB
   verlangt. Nie eine Datenbank mit DDEP in ein Programmpaket legen.</li>
+<li><strong>Quellen selbst laden (seit Spezifikation 1.7):</strong> Hat der Nutzer DDEP, EGAF oder PGAA selbst geladen
+  (<code>nucdb local load …</code> oder im Editor), findet <code>NucDB()</code> die lokale Datenbank des Nutzers von selbst (Spezifikation
+  2.2); ein Tool muss dafür nichts ändern. Wer die Funktion im eigenen Tool anbietet: erst
+  <code>local_sources.SOURCES[key].terms</code> zeigen, nur nach Zustimmung <code>local_sources.load(name, accept=True)</code> aufrufen
+  (im Hintergrund, dauert wenige Sekunden), danach die Datenbank neu öffnen. Keine automatischen Verbindungen, keine
+  regelmäßige Prüfung auf neue Stände: Aktualität nur anzeigen (<code>retrieved_at</code>, <code>source_date</code> der Quelle), vergleichen
+  nur auf Klick (<code>local_sources.check("ddep")</code>). Ist <code>db.local_info["stale"]</code> gesetzt (Grunddatenbank nach einem Update
+  neuer), auf „neu bauen“ hinweisen (<code>local_sources.build()</code>, ohne Netz). Ein Tool, das verkauft wird, bietet DDEP nicht an.</li>
 <li><strong>Ketten immer mit Schwelle</strong> abfragen: <code>db.chain(name, min_branching=1e-6, include_unknown=False)</code>. Ohne
   Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
   dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool

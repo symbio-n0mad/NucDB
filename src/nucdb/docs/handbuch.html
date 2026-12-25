@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="c653a8c0b582eb854fc3099d3c76e88e159018f0a4c7174bc2fb29276f287c84">
+<meta name="nucdb-source" content="31bff8434e70de486732052b49507db71baef5048e597324d35a2a43f8a250f9">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -118,6 +118,8 @@ passenden Befehl zum Kopieren an.</p>
 <h2 id="2-welche-datenbank-geladen-wird">2. Welche Datenbank geladen wird</h2>
 <p>Ohne Angabe sucht NucDB in dieser Reihenfolge (Spezifikation 2):</p>
 <ol>
+<li>die lokale Datenbank mit selbst geladenen Quellen (Linux <code>~/.local/share/nucdb-local/</code>, Windows
+   <code>%LOCALAPPDATA%\nucdb-local\</code>); es gibt sie nur, wenn man DDEP, EGAF oder PGAA selbst geladen hat (unten),</li>
 <li>NucOffice-Datenordner des Benutzers (Linux <code>~/.local/share/nucoffice/data/nucdb/</code>,
    Windows <code>%LOCALAPPDATA%\NucOffice\data\nucdb\</code>),</li>
 <li>systemweiter NucOffice-Datenordner (<code>/opt/nucoffice/data/nucdb/</code>),</li>
@@ -129,6 +131,35 @@ eine lokale mit Prompt-Gammas. <code>nucdb info</code> zeigt, welche geladen ist
 <em>Mitgeliefert</em>, <em>NucOffice-Datenordner</em> (nur wählbar, wenn NucOffice installiert ist) und einem
 <em>eigenen Ordner</em>. Die Wahl wird gemerkt und gilt ab dem nächsten Start; ein Ordner beim Aufruf
 (<code>nucdb-editor ORDNER</code>) hat Vorrang. Die Statusleiste zeigt, welche Datenbank offen ist.</p>
+<p><strong>Nicht weitergebbare Quellen selbst laden:</strong> DDEP (Zerfallsdaten des LNHB), EGAF (Prompt-Gammas) und die
+PGAA-Excel-Liste darf NucDB nicht mitliefern. Für den eigenen Gebrauch lädt man sie selbst, im Editor unter
+<strong>Datei → Quellen selbst laden …</strong> oder auf der Kommandozeile:</p>
+<pre><code class="language-bash">nucdb local                       # was geladen ist, wann, und der Stand bei der Herausgeberin
+nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung ein Download (unter 1 MB)
+nucdb local load egaf             # aus dem Paket pyEGAF (vorher: pip install pyEGAF)
+nucdb local load pgaa ~/Downloads/pgaa   # Excel-Dateien, die man selbst im Browser geladen hat
+nucdb local check ddep            # Stand mit dem LNHB vergleichen (nur auf diesen Befehl)
+nucdb local remove ddep           # Quelle mit allen Dateien löschen
+nucdb local rebuild               # nach einem Update von NucDB: lokale Datenbank neu bauen (ohne Netz)
+</code></pre>
+<ul>
+<li>Vor dem Laden stehen die Bedingungen der Quelle da; geladen wird nur nach Zustimmung (<code>--yes</code> auf der
+  Kommandozeile). DDEP: nicht in Software, die verkauft wird, keine Weitergabe, auch nicht in anderer Software, Zitat je
+  Nuklid (steht in der Kopfzeile des Editors und bei <code>nucdb show</code>).</li>
+<li>Aus der mitgelieferten Datenbank (bzw. der von NucOffice) und den geladenen Quellen entsteht die <strong>lokale Datenbank</strong>
+  (Reihenfolge oben, Punkt 1); alle Programme mit NucDB nutzen sie von selbst. Die Rohdaten liegen unter
+  <code>~/.local/share/nucdb-sources/</code> (Windows <code>%LOCALAPPDATA%\nucdb-sources\</code>). Ein neuer Stand ersetzt den alten,
+  ältere Stände werden nicht aufbewahrt.</li>
+<li><strong>NucDB verbindet sich nie von selbst mit dem Internet</strong> und sucht nicht nach neuen Ständen; für die Aktualität ist
+  man selbst zuständig. Wie alt eine Quelle ist, zeigen <code>nucdb local</code>, <code>nucdb sources</code> und der Tab <strong>Quellen</strong>
+  („Stand: abgerufen …, bei der Herausgeberin …“).</li>
+<li>Nach einem Update von NucDB (neue Grunddatenbank) ist die lokale Datenbank veraltet: Die Statusleiste zeigt
+  „veraltet“, Programme warnen. <em>Neu bauen</em> im selben Fenster bzw. <code>nucdb local rebuild</code> behebt das ohne Netz.</li>
+<li>Die PGAA-Seiten der IAEA lassen keine Programme zu; deshalb lädt man die Excel-Dateien im Browser und gibt den Ordner
+  an (<code>Liste-promptgammas.xls</code>, <code>Liste-Gammas-Zerfall.xls</code>, <code>Liste-isotope-häufigkeiten.xls</code>,
+  <code>Liste-Daten-Elemente.xls</code>; zum Lesen wird <code>xlrd</code> gebraucht, <code>pip install 'nucdb[import]'</code>).</li>
+<li>In Programmpaketen (ohne Python) geht DDEP genauso; EGAF und PGAA brauchen Python-Pakete und gehen dort nicht.</li>
+</ul>
 <p><strong>Ergänzungsdatenbank (Overlay):</strong> Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
 von der zentralen Datenbank im Benutzerordner (Linux <code>~/.local/share/nucdb-user/</code>) und gelten für
 alle Tools gemeinsam. Sie werden beim Lesen über die zentralen Daten gelegt und sind als „eigener
@@ -819,7 +850,7 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt <code>NUCDB_I18N_MISSING=datei
 <li><strong>DDEP</strong> (Bedingungen des LNHB in <code>DATA-LICENSE.md</code>: nicht in verkaufter Software, keine Weitergabe, Zitat je
   Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
   („Zitat DDEP“), ebenso <code>nucdb show</code>. <code>nucdb ddep-check</code> vergleicht <code>db-source/ddep</code> mit der Nuklidtabelle und den
-  Meldungen des LNHB; <code>nucdb ddep-check --update</code> lädt einen neuen Stand (der alte bleibt als <code>…-bis-&lt;Datum&gt;</code> liegen),
+  Meldungen des LNHB; <code>nucdb ddep-check --update</code> lädt einen neuen Stand (der alte wird ersetzt, keine Historie),
   danach <code>nucdb build db-local --src db-source --local</code>. Neue Bände der LNHB-Tabelle ohne Literaturangabe meldet der
   Befehl; sie gehören dann in <code>VOLUMES</code> in <code>nucdb/importers/ddep.py</code>.</li>
 <li><strong>ENDF/B-VIII.1</strong> (<code>db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz</code>, 344 MB, NNDC; <code>--download</code>

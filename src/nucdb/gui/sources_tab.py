@@ -10,7 +10,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget
 
-from .. import selection
+from .. import local_sources, selection
 from . import theme
 from ..db import NucDB
 from ..models import Source
@@ -131,6 +131,13 @@ class SourcesTab(QWidget):
         elif not s.user:
             out.append("<p>Konstanten, Elementdaten und Sonderlinien sind Grundlagen und immer an.</p>")
         out.append(f"<p><b>Zitierweise:</b> {escape(s.citation)}</p>")
+        stand = [f"abgerufen {s.get('retrieved_at')}"] * bool(s.get("retrieved_at")) \
+            + [f"bei der Herausgeberin {s.get('source_date')}"] * bool(s.get("source_date"))
+        if stand:
+            out.append(f"<p><b>Stand:</b> {escape(', '.join(stand))}</p>")
+        if s.key in local_sources.SOURCES:
+            out.append("<p>Nicht weitergebbar: für den eigenen Gebrauch selbst laden, vergleichen oder entfernen unter "
+                       "<i>Datei → Quellen selbst laden …</i></p>")
         if s.get("license"):
             out.append(f"<p><b>Lizenz:</b> {escape(str(s.get('license')))}</p>")
         url = str(s.get("url") or (f"https://doi.org/{s.get('doi')}" if s.get("doi") else ""))

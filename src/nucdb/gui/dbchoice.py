@@ -1,7 +1,7 @@
 """Welche Datenbank der Editor öffnet: automatisch, mitgeliefert, NucOffice oder eigener Ordner.
 
 Die Wahl wird gemerkt (QSettings) und gilt ab dem nächsten Start; ein Ordner auf der Kommandozeile
-hat Vorrang. "Automatisch" ist die Reihenfolge der Spezifikation (NucOffice, sonst mitgeliefert) –
+hat Vorrang. "Automatisch" ist die Reihenfolge der Spezifikation (lokale Datenbank mit selbst geladenen Quellen, NucOffice, sonst mitgeliefert) –
 ohne NucOffice läuft also alles mit der mitgelieferten Datenbank, auch im Programmpaket.
 """
 
@@ -13,7 +13,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QButtonGroup, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
                                QPushButton, QRadioButton, QVBoxLayout)
 
-from ..locate import find_database, is_database, nucoffice_database, packaged_database
+from ..locate import find_database, is_database, nucoffice_database, packaged_database, user_local_database
 from . import theme
 
 KEY_MODE, KEY_PATH = "database/mode", "database/path"
@@ -65,6 +65,8 @@ def describe(location: Path) -> str:
         return "mitgeliefert"
     if nucoffice_database() and loc == nucoffice_database().resolve():
         return "NucOffice"
+    if loc == user_local_database().resolve():
+        return "lokal, mit selbst geladenen Quellen"
     return str(loc)
 
 
@@ -77,7 +79,8 @@ class DatabaseDialog(QDialog):
         mode, path = saved_choice()
         self.group = QButtonGroup(self)
         bundled, nucoffice = packaged_database(), nucoffice_database()
-        opts = [("auto", "Automatisch (NucOffice, falls installiert, sonst mitgeliefert)", True),
+        opts = [("auto", "Automatisch (lokale Datenbank mit selbst geladenen Quellen, sonst NucOffice, sonst mitgeliefert)",
+                 True),
                 ("bundled", f"Mitgelieferte Datenbank{'' if bundled else ' (nicht vorhanden)'}", bundled is not None),
                 ("nucoffice", f"NucOffice-Datenordner: {nucoffice}" if nucoffice else
                  "NucOffice-Datenordner (NucOffice nicht installiert)", nucoffice is not None),

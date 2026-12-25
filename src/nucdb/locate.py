@@ -1,4 +1,4 @@
-"""Fundort der Datenbank und der Ergänzungsdatenbank (Spezifikation 2 und 8).
+"""Fundort der Datenbank, der lokalen Datenbank des Nutzers und der Ergänzungsdatenbank (Spezifikation 2 und 8).
 
 Bewusst ohne Umgebungsvariable und ohne Zusatzpakete. Unter Linux wird ``XDG_DATA_HOME``
 beachtet, falls gesetzt, das entspricht dem Standard-Datenordner (sonst ``~/.local/share``).
@@ -56,6 +56,35 @@ def nucoffice_candidates() -> list[Path]:
     return [user, system]
 
 
+def user_sources_dir() -> Path:
+    """Ordner der Rohdaten, die der Nutzer selbst geladen hat (je Quelle ein Unterordner, siehe local_sources)."""
+    return _user_data_root() / "nucdb-sources"
+
+
+def user_local_database() -> Path:
+    """Lokale Datenbank des Nutzers: Grunddatenbank + selbst geladene, nicht weitergebbare Quellen."""
+    return _user_data_root() / "nucdb-local"
+
+
+def _usable_local() -> Path | None:
+    """Die lokale Datenbank des Nutzers, wenn es sie gibt und ihr Schema passt (sonst gilt die Grunddatenbank)."""
+    p = user_local_database()
+    if not is_database(p):
+        return None
+    import json
+    from . import schema
+    try:
+        version = str(json.loads((p / MANIFEST).read_text(encoding="utf-8")).get("schema_version", "0.0.0"))
+    except (OSError, ValueError, AttributeError):
+        return None
+    return p if schema.is_compatible(version) else None
+
+
+def base_database() -> Path | None:
+    """Grunddatenbank ohne die lokale des Nutzers: NucOffice-Datenordner, sonst die mitgelieferte."""
+    return nucoffice_database() or packaged_database()
+
+
 def default_overlay_dir() -> Path:
     """Ordner der gemeinsamen Ergänzungsdatenbank aller Tools."""
     return _user_data_root() / "nucdb-user"
@@ -84,6 +113,9 @@ def find_database(path: str | os.PathLike | None = None) -> Path:
         if not is_database(p):
             raise FileNotFoundError(f"Keine NucDB-Datenbank (manifest.json fehlt): {p}")
         return p
+    local = _usable_local()
+    if local is not None:
+        return local
     for cand in nucoffice_candidates():
         if is_database(cand):
             return cand

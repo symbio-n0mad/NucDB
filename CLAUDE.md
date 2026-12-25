@@ -23,6 +23,10 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   sichtbar zeigen, Stand mit `nucdb ddep-check` prüfen. Programmpakete enthalten DDEP nie.
 - NucDB baut keine Verbindung ins Internet von sich aus auf (keine regelmäßigen Prüfungen); Downloads und Abgleiche
   nur auf ausdrücklichen Befehl des Nutzers, die Aktualität wird nur angezeigt.
+- Nutzer laden nicht weitergebbare Quellen selbst (`src/nucdb/local_sources.py`, `nucdb local`, Editor
+  `gui/local_sources_dialog.py`): Rohdaten `<Benutzerdaten>/nucdb-sources/`, lokale Datenbank des Nutzers
+  `<Benutzerdaten>/nucdb-local/` (Fundort vor NucOffice); nur nach Annahme der Bedingungen, keine Historie alter Stände.
+  Neue solche Quellen in `SOURCES` eintragen. Tests nie gegen den echten Benutzerordner (`locate._user_data_root` umlenken).
 - Spezifikation ist 1.7, in Arbeit (`docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML mit Formeln, Suche, API-Referenz nach `src/nucdb/docs/`,

@@ -63,6 +63,11 @@ alle Programme, die NucDB nutzen, und verändern die mitgelieferte Datenbank nic
 <p>Im Tab <b>Quellen</b> das Häkchen entfernen. Darunter steht, was dann fehlt oder aus welcher anderen Quelle es
 kommt. Die Einstellung gilt für alle Programme, die NucDB nutzen; abgeschaltete Quellen stehen gelb in der
 Statusleiste.</p>
+<h3>Quellen selbst laden</h3>
+<p>DDEP, EGAF und PGAA darf NucDB nicht mitliefern. Unter <i>Datei → Quellen selbst laden …</i> lassen sie sich nach
+Annahme der Bedingungen für den eigenen Gebrauch laden. Daraus entsteht eine lokale Datenbank, die alle Programme mit
+NucDB nutzen. NucDB verbindet sich nur auf Ihren Klick und sucht nicht von selbst nach neuen Ständen; im selben Fenster
+lässt sich DDEP mit dem LNHB vergleichen, eine Quelle entfernen oder die lokale Datenbank neu bauen.</p>
 <h3>Sprache und Farben</h3>
 <p><i>Ansicht → Sprache / Language</i> schaltet zwischen Deutsch und Englisch um (nach einem Neustart),
 <i>Ansicht → Farbschema</i> zwischen System, Hell und Dunkel (sofort). Im selben Menü: Grafiken wie die Oberfläche
@@ -128,6 +133,11 @@ NucDB and do not change the bundled database. The <b>Own entries</b> tab appears
 <h3>Switch sources on and off</h3>
 <p>Untick the source in the <b>Sources</b> tab. Below it you see what is then missing or which other source takes over.
 The setting applies to all programs that use NucDB; switched-off sources are shown in yellow in the status bar.</p>
+<h3>Load sources yourself</h3>
+<p>NucDB may not ship DDEP, EGAF and PGAA. Under <i>File → Load sources yourself …</i> you can load them for your own use
+after accepting their terms. This creates a local database that all programs using NucDB use. NucDB only connects when
+you click, and never looks for new versions on its own; in the same window you can compare DDEP with the LNHB, remove a
+source or rebuild the local database.</p>
 <h3>Language and colours</h3>
 <p><i>View → Sprache / Language</i> switches between German and English (after a restart),
 <i>View → Colour scheme</i> between System, Light and Dark (immediately). In the same menu: graphics like the

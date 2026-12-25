@@ -125,10 +125,14 @@ class MainWindow(QMainWindow):
         off = self.db.disabled_sources
         self.status_sources.setVisible(bool(off))
         self.status_sources.setText(f"Abgeschaltet: {', '.join(off)}")
-        self.status_db.setText(f"Datenbank: {describe(self.db.location)} · Datenstand {self.db.data_version}")
-        self.status_db.setToolTip(f"{self.db.location}\nSpezifikation {self.db.schema_version}"
-                                  f"\nEigene Einträge: {self.db.overlay_location or 'abgeschaltet'}"
-                                  + ("" if self.curation is None else f"\nKuration: {self.curation.location}"))
+        stale = bool(self.db.local_info and self.db.local_info.get("stale"))
+        self.status_db.setText(f"Datenbank: {describe(self.db.location)} · Datenstand {self.db.data_version}"
+                               + (" · veraltet" if stale else ""))
+        tip = i18n.tr(f"{self.db.location}\nSpezifikation {self.db.schema_version}"
+                      f"\nEigene Einträge: {self.db.overlay_location or 'abgeschaltet'}")
+        tip += "" if self.curation is None else i18n.tr(f"\nKuration: {self.curation.location}")
+        tip += i18n.tr("\nDie Grunddatenbank hat sich geändert: Datei → Quellen selbst laden … → Neu bauen") if stale else ""
+        self.status_db.setToolTip(tip)
 
     def set_target(self, target: str) -> None:
         """Ziel neuer Einträge: ``overlay`` oder (nur mit Kurationsordner) ``central``."""
@@ -254,6 +258,30 @@ class MainWindow(QMainWindow):
         self.peak_tab.reset()
         self.refresh_all()
         self.statusBar().showMessage(msg, 8000)
+
+    def show_local_sources(self) -> None:
+        """Nicht weitergebbare Quellen selbst laden; danach die lokale Datenbank öffnen bzw. neu laden."""
+        from ..locate import user_local_database
+        from .dbchoice import saved_choice
+        from .local_sources_dialog import LocalSourcesDialog
+        dlg = LocalSourcesDialog(self)
+        dlg.exec()
+        if not dlg.changed:
+            return
+        local = user_local_database()
+        if local.is_dir() and self.db.location.resolve() == local.resolve():
+            self.reload()
+            return
+        if not local.is_dir():
+            text = "Die lokale Datenbank wurde gelöscht. Jetzt neu starten?"
+        elif saved_choice()[0] != "auto":
+            QMessageBox.information(self, "NucDB", "Die lokale Datenbank ist fertig. Der Editor nutzt sie, wenn unter "
+                                                   "Datei → Datenbank wählen … „Automatisch“ gewählt ist.")
+            return
+        else:
+            text = "Die lokale Datenbank ist fertig. Der Editor öffnet sie nach einem Neustart. Jetzt neu starten?"
+        if QMessageBox.question(self, "NucDB", text) == QMessageBox.StandardButton.Yes:
+            self.restart()
 
     def choose_database(self) -> None:
         from .dbchoice import DatabaseDialog

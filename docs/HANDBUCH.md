@@ -33,10 +33,12 @@ Fertige Pakete (Wheel) und die Datenbank allein als ZIP liegen bei jedem
 
 Ohne Angabe sucht NucDB in dieser Reihenfolge (Spezifikation 2):
 
-1. NucOffice-Datenordner des Benutzers (Linux `~/.local/share/nucoffice/data/nucdb/`,
+1. die lokale Datenbank mit selbst geladenen Quellen (Linux `~/.local/share/nucdb-local/`, Windows
+   `%LOCALAPPDATA%\nucdb-local\`); es gibt sie nur, wenn man DDEP, EGAF oder PGAA selbst geladen hat (unten),
+2. NucOffice-Datenordner des Benutzers (Linux `~/.local/share/nucoffice/data/nucdb/`,
    Windows `%LOCALAPPDATA%\NucOffice\data\nucdb\`),
-2. systemweiter NucOffice-Datenordner (`/opt/nucoffice/data/nucdb/`),
-3. die mit dem Paket gelieferte Datenbank (`nucdb/data/`).
+3. systemweiter NucOffice-Datenordner (`/opt/nucoffice/data/nucdb/`),
+4. die mit dem Paket gelieferte Datenbank (`nucdb/data/`).
 
 Mit `--db ORDNER` (Kommandozeile) bzw. `NucDB(ordner)` wählt man eine bestimmte Datenbank, z. B.
 eine lokale mit Prompt-Gammas. `nucdb info` zeigt, welche geladen ist.
@@ -45,6 +47,37 @@ Im Editor wählt **Datei → Datenbank wählen …** zwischen *Automatisch* (Rei
 *Mitgeliefert*, *NucOffice-Datenordner* (nur wählbar, wenn NucOffice installiert ist) und einem
 *eigenen Ordner*. Die Wahl wird gemerkt und gilt ab dem nächsten Start; ein Ordner beim Aufruf
 (`nucdb-editor ORDNER`) hat Vorrang. Die Statusleiste zeigt, welche Datenbank offen ist.
+
+**Nicht weitergebbare Quellen selbst laden:** DDEP (Zerfallsdaten des LNHB), EGAF (Prompt-Gammas) und die
+PGAA-Excel-Liste darf NucDB nicht mitliefern. Für den eigenen Gebrauch lädt man sie selbst, im Editor unter
+**Datei → Quellen selbst laden …** oder auf der Kommandozeile:
+
+```bash
+nucdb local                       # was geladen ist, wann, und der Stand bei der Herausgeberin
+nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung ein Download (unter 1 MB)
+nucdb local load egaf             # aus dem Paket pyEGAF (vorher: pip install pyEGAF)
+nucdb local load pgaa ~/Downloads/pgaa   # Excel-Dateien, die man selbst im Browser geladen hat
+nucdb local check ddep            # Stand mit dem LNHB vergleichen (nur auf diesen Befehl)
+nucdb local remove ddep           # Quelle mit allen Dateien löschen
+nucdb local rebuild               # nach einem Update von NucDB: lokale Datenbank neu bauen (ohne Netz)
+```
+
+- Vor dem Laden stehen die Bedingungen der Quelle da; geladen wird nur nach Zustimmung (`--yes` auf der
+  Kommandozeile). DDEP: nicht in Software, die verkauft wird, keine Weitergabe, auch nicht in anderer Software, Zitat je
+  Nuklid (steht in der Kopfzeile des Editors und bei `nucdb show`).
+- Aus der mitgelieferten Datenbank (bzw. der von NucOffice) und den geladenen Quellen entsteht die **lokale Datenbank**
+  (Reihenfolge oben, Punkt 1); alle Programme mit NucDB nutzen sie von selbst. Die Rohdaten liegen unter
+  `~/.local/share/nucdb-sources/` (Windows `%LOCALAPPDATA%\nucdb-sources\`). Ein neuer Stand ersetzt den alten,
+  ältere Stände werden nicht aufbewahrt.
+- **NucDB verbindet sich nie von selbst mit dem Internet** und sucht nicht nach neuen Ständen; für die Aktualität ist
+  man selbst zuständig. Wie alt eine Quelle ist, zeigen `nucdb local`, `nucdb sources` und der Tab **Quellen**
+  („Stand: abgerufen …, bei der Herausgeberin …“).
+- Nach einem Update von NucDB (neue Grunddatenbank) ist die lokale Datenbank veraltet: Die Statusleiste zeigt
+  „veraltet“, Programme warnen. *Neu bauen* im selben Fenster bzw. `nucdb local rebuild` behebt das ohne Netz.
+- Die PGAA-Seiten der IAEA lassen keine Programme zu; deshalb lädt man die Excel-Dateien im Browser und gibt den Ordner
+  an (`Liste-promptgammas.xls`, `Liste-Gammas-Zerfall.xls`, `Liste-isotope-häufigkeiten.xls`,
+  `Liste-Daten-Elemente.xls`; zum Lesen wird `xlrd` gebraucht, `pip install 'nucdb[import]'`).
+- In Programmpaketen (ohne Python) geht DDEP genauso; EGAF und PGAA brauchen Python-Pakete und gehen dort nicht.
 
 **Ergänzungsdatenbank (Overlay):** Eigene Nuklide, Werte, Linien und Zerfallswege liegen getrennt
 von der zentralen Datenbank im Benutzerordner (Linux `~/.local/share/nucdb-user/`) und gelten für
@@ -639,7 +672,7 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt `NUCDB_I18N_MISSING=datei nucd
 - **DDEP** (Bedingungen des LNHB in `DATA-LICENSE.md`: nicht in verkaufter Software, keine Weitergabe, Zitat je
   Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
   („Zitat DDEP“), ebenso `nucdb show`. `nucdb ddep-check` vergleicht `db-source/ddep` mit der Nuklidtabelle und den
-  Meldungen des LNHB; `nucdb ddep-check --update` lädt einen neuen Stand (der alte bleibt als `…-bis-<Datum>` liegen),
+  Meldungen des LNHB; `nucdb ddep-check --update` lädt einen neuen Stand (der alte wird ersetzt, keine Historie),
   danach `nucdb build db-local --src db-source --local`. Neue Bände der LNHB-Tabelle ohne Literaturangabe meldet der
   Befehl; sie gehören dann in `VOLUMES` in `nucdb/importers/ddep.py`.
 - **ENDF/B-VIII.1** (`db-source/endf-b8.1/neutrons-version.VIII.1.tar.gz`, 344 MB, NNDC; `--download`

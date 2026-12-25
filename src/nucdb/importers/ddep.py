@@ -281,13 +281,14 @@ def ddep_news(xml: str) -> list[tuple[str, str]]:
     return sorted(out, reverse=True)
 
 
-def check_updates(src_dir: Path, *, get=_get) -> dict:
+def check_updates(src_dir: Path, *, get=None) -> dict:
     """Zwischenspeicher mit dem aktuellen Stand beim LNHB vergleichen (Nuklidtabelle und RSS-Feed).
 
     Ergebnis: ``changed`` (Nuklide mit anderem Änderungsdatum), ``new``, ``removed``, ``unknown_volumes``
     (Bände ohne Eintrag in :data:`VOLUMES`), ``news`` (DDEP-Meldungen nach dem lokalen Stand),
     ``local_date``/``remote_date`` (letzte Änderung laut Tabelle) und ``up_to_date``.
     """
+    get = get or _get
     local = read_table(src_dir)
     remote = parse_table(get(TABLE_URL).decode("utf-8-sig"))
     nucl = lambda t: {k: v for k, v in t.items() if k != "*"}          # noqa: E731
@@ -309,18 +310,16 @@ def check_updates(src_dir: Path, *, get=_get) -> dict:
     return res
 
 
-def update(src_dir: Path, *, get=_get) -> list[Path]:
-    """Archiv und Nuklidtabelle neu vom LNHB laden. Ein geänderter alter Stand bleibt als `<name>-bis-<Datum>` liegen."""
+def update(src_dir: Path, *, get=None) -> list[Path]:
+    """Archiv und Nuklidtabelle neu vom LNHB laden. Der alte Stand wird ersetzt, nicht aufbewahrt (keine Historie)."""
+    get = get or _get
     src = Path(src_dir)
     src.mkdir(parents=True, exist_ok=True)
-    day = common.now()[:10]
     written = []
     for url, name in ((URL, ARCHIVE), (TABLE_URL, TABLE)):
         data, p = get(url), src / name
-        if p.is_file():
-            if p.read_bytes() == data:
-                continue
-            p.replace(p.with_name(f"{p.stem}-bis-{day}{p.suffix}"))
+        if p.is_file() and p.read_bytes() == data:
+            continue
         tmp = p.with_suffix(p.suffix + ".part")
         tmp.write_bytes(data)
         tmp.replace(p)
@@ -397,12 +396,13 @@ def run(root: Path, src_dir: Path) -> dict:
         from_progeny.append(canon)
         holders[canon] = names.normalize(holder)
 
-    common.upsert_source(root, {**SOURCE_RECORD, **common.file_info(archive), "retrieved_at": common.now()[:10]})
+    table = read_table(src_dir)
+    stand = {"source_date": table["*"]["updated"]} if (table.get("*") or {}).get("updated") else {}
+    common.upsert_source(root, {**SOURCE_RECORD, **common.file_info(archive), "retrieved_at": common.now()[:10], **stand})
     created, n_vals = common.replace_nuclide_data(root, SOURCE, meta, vals)
     # decay_source für alle DDEP-Nuklide setzen
     from ..fileformat import read_file, write_file
     head, recs = read_file(root / "nuclides.json")
-    table = read_table(src_dir)
     for r in recs:
         if r["name"] in meta:
             r["decay_source"] = SOURCE

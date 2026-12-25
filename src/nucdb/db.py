@@ -99,6 +99,18 @@ class NucDB:
                 f"unterstützt {schema.SCHEMA_VERSION} (gleiche Hauptversion nötig). "
                 "Bitte NucDB bzw. die Datenbank aktualisieren.")
         self.data_version: str | None = self.manifest.get("data_version")
+        #: Lokale Datenbank des Nutzers (selbst geladene Quellen, Spezifikation 4.12): Grundlage, Quellen, ``stale``;
+        #: sonst ``None``
+        self.local_info: dict | None = None
+        if isinstance(self.manifest.get("local"), dict):
+            from . import local_sources
+            self.local_info = local_sources.info(self.location, self.manifest)
+            if self.local_info and self.local_info["stale"]:
+                warnings.warn(f"Die lokale Datenbank {self.location} beruht auf einer älteren Grunddatenbank "
+                              f"({self.local_info.get('base_data_version')}, jetzt "
+                              f"{self.local_info.get('current_base_data_version') or '—'}); neu bauen mit "
+                              "„nucdb local rebuild“ oder im Editor unter Datei → Quellen selbst laden …",
+                              RuntimeWarning, stacklevel=2)
 
         if overlay is True:
             self.overlay_location: Path | None = default_overlay_dir()

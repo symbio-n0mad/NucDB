@@ -32,6 +32,14 @@ Lese-API bleiben gleich. Zu tun ist:
 - **DDEP-Werte zeigen** (nur mit einer lokalen Datenbank): Ist `n.decay_source == "DDEP"`, die Literaturangabe aus
   `n.fields.get("ddep_citation")` (seit Spezifikation 1.7) gut sichtbar neben den Werten nennen, wie es das LNHB
   verlangt. Nie eine Datenbank mit DDEP in ein Programmpaket legen.
+- **Quellen selbst laden (seit Spezifikation 1.7):** Hat der Nutzer DDEP, EGAF oder PGAA selbst geladen
+  (`nucdb local load …` oder im Editor), findet `NucDB()` die lokale Datenbank des Nutzers von selbst (Spezifikation
+  2.2); ein Tool muss dafür nichts ändern. Wer die Funktion im eigenen Tool anbietet: erst
+  `local_sources.SOURCES[key].terms` zeigen, nur nach Zustimmung `local_sources.load(name, accept=True)` aufrufen
+  (im Hintergrund, dauert wenige Sekunden), danach die Datenbank neu öffnen. Keine automatischen Verbindungen, keine
+  regelmäßige Prüfung auf neue Stände: Aktualität nur anzeigen (`retrieved_at`, `source_date` der Quelle), vergleichen
+  nur auf Klick (`local_sources.check("ddep")`). Ist `db.local_info["stale"]` gesetzt (Grunddatenbank nach einem Update
+  neuer), auf „neu bauen“ hinweisen (`local_sources.build()`, ohne Netz). Ein Tool, das verkauft wird, bietet DDEP nicht an.
 - **Ketten immer mit Schwelle** abfragen: `db.chain(name, min_branching=1e-6, include_unknown=False)`. Ohne
   Schwelle folgt die Kette auch Clusterzerfällen und nur vermuteten Zweigen aus NUBASE. Die U-238-Kette hat
   dann 34 statt 22 Nuklide, darunter Pb-212 und Tl-208 aus der Thorium-Reihe. Betrifft derzeit das LSC-Tool

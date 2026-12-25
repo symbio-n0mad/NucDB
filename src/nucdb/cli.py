@@ -91,6 +91,11 @@ def cmd_info(args) -> int:
             ("Datenstand:", str(db.data_version)),
             ("Ergänzungs-DB:", str(db.overlay_location or "—")),
             ("Nuklide:", str(len(db.nuclides())))]
+    if db.local_info:
+        rows.insert(3, ("Selbst geladen:", ", ".join(db.local_info.get("sources") or []) + "  "
+                        + i18n.tr(f"(Grundlage {db.local_info.get('base')}, Datenstand "
+                                  f"{db.local_info.get('base_data_version')})")
+                        + ("  " + i18n.tr("VERALTET: nucdb local rebuild") if db.local_info["stale"] else "")))
     labels = [i18n.tr(label) for label, _v in rows]
     width = max(16, max(len(x) for x in labels) + 1)       # Spalte nach der Übersetzung ausrichten
     for label, (_l, value) in zip(labels, rows):
@@ -134,6 +139,10 @@ def cmd_sources(args) -> int:
         effects = index.effects(key, disabled)
         off = key in disabled
         print(f"{i18n.tr('aus' if off else 'an').strip() + ' ':10s}{key:16s}  {i18n.tr(src.get('title') or '')}")
+        if src.get("retrieved_at") or src.get("source_date"):
+            print(f"{'':10s}" + i18n.tr("Stand") + ": " + ", ".join(
+                [i18n.tr(f"abgerufen {src.get('retrieved_at')}")] * bool(src.get("retrieved_at"))
+                + [i18n.tr(f"bei der Herausgeberin {src.get('source_date')}")] * bool(src.get("source_date"))))
         print(f"{'':10s}" + i18n.tr("liefert") + ": "
               + (", ".join(i18n.tr(f"{e.label} ({e.total})") for e in effects) or i18n.tr("derzeit nichts")))
         if off:
@@ -626,14 +635,7 @@ def cmd_ddep_check(args) -> int:
     except OSError as e:
         print(f"LNHB nicht erreichbar: {e}", file=sys.stderr)
         return 2
-    print(f"DDEP-Stand lokal: {res['local_date'] or '—'}, beim LNHB: {res['remote_date'] or '—'} ({src})")
-    for key, label in (("changed", "geändert"), ("new", "neu"), ("removed", "nicht mehr in der Tabelle")):
-        if res[key]:
-            print(f"  {label}: {', '.join(res[key])}")
-    if res["unknown_volumes"]:
-        print(f"  Bände ohne Literaturangabe in nucdb.importers.ddep.VOLUMES: {', '.join(res['unknown_volumes'])}")
-    for day, title in res["news"]:
-        print(f"  Meldung {day}: {title}")
+    _print_ddep_check(res, f" ({src})")
     if not res["archive"]:
         print(f"  {ddep.ARCHIVE} fehlt")
     if res["up_to_date"]:
@@ -646,6 +648,99 @@ def cmd_ddep_check(args) -> int:
     written = ddep.update(src)
     print("Neu geladen: " + (", ".join(p.name for p in written) or "nichts (Dateien unverändert)"))
     return 0
+
+
+def _accepted(s, yes: bool) -> bool:
+    """Bedingungen zeigen; angenommen mit --yes oder durch Bestätigung im Terminal."""
+    print(f"{s.key}: {i18n.tr(s.title)}\n")
+    print(i18n.tr("Bedingungen") + ":\n  " + i18n.tr(s.terms) + "\n")
+    if s.hint:
+        print(i18n.tr(s.hint) + "\n")
+    if yes:
+        return True
+    if not sys.stdin.isatty():
+        print("Fehler: Bedingungen mit --yes annehmen", file=sys.stderr)
+        return False
+    answer = input(i18n.tr("Bedingungen annehmen und laden? [j/N] ")).strip().lower()
+    return answer in ("j", "ja", "y", "yes")
+
+
+def cmd_local(args) -> int:
+    """Nicht weitergebbare Quellen selbst laden; daraus die lokale Datenbank des Nutzers bauen."""
+    from . import local_sources as ls
+    from .locate import user_local_database
+    action = args.action or "status"
+    try:
+        if action == "status":
+            for key, s in ls.SOURCES.items():
+                st = ls.status(key)
+                state = i18n.tr("geladen") if st["loaded"] else i18n.tr("nicht geladen")
+                print(f"{key:10s} {state}  {i18n.tr(s.title)}")
+                if st["loaded"]:
+                    print(f"{'':11s}" + i18n.tr(f"geladen am {st['retrieved_at'] or '—'}")
+                          + (", " + i18n.tr(f"Stand bei der Herausgeberin {st['source_date']}")
+                             if st["source_date"] else ""))
+                if st["problem"]:
+                    print(f"{'':11s}" + i18n.tr(f"ACHTUNG: {st['problem']}"))
+            loc = user_local_database()
+            info = ls.info(loc) if loc.is_dir() else None
+            if info is None:
+                print(i18n.tr("Lokale Datenbank: keine (es gilt die Grunddatenbank)"))
+            else:
+                print(i18n.tr(f"Lokale Datenbank: {loc}, gebaut {info.get('built_at')}, Grundlage {info.get('base')} "
+                              f"(Datenstand {info.get('base_data_version')})"))
+                if info["stale"]:
+                    print(i18n.tr(f"ACHTUNG: Die Grunddatenbank hat sich geändert (jetzt {info.get('current_base')}, "
+                                  f"Datenstand {info.get('current_base_data_version')}); nucdb local rebuild"))
+            print(i18n.tr("Laden: nucdb local load ddep | egaf | pgaa ORDNER; vergleichen: nucdb local check ddep"))
+            return 0
+        if action == "rebuild":
+            ls.build()
+            return 0
+        s = ls.lookup(args.source or "")
+        if action == "load":
+            if not _accepted(s, args.yes):
+                print("Nicht geladen.")
+                return 1
+            ls.load(s.key, args.path, accept=True)
+            return 0
+        if action == "remove":
+            ls.remove(s.key)
+            print(i18n.tr(f"{s.key} entfernt (alle Dateien gelöscht)"))
+            return 0
+        if action == "check":
+            if not ls.is_loaded(s.key):
+                print(i18n.tr(f"{s.key} ist nicht geladen: nucdb local load {s.name}"), file=sys.stderr)
+                return 2
+            try:
+                res = ls.check(s.key)
+            except OSError as e:
+                print(f"LNHB nicht erreichbar: {e}", file=sys.stderr)
+                return 2
+            _print_ddep_check(res)
+            if res["up_to_date"]:
+                print("Aktuell.")
+                return 0
+            print(i18n.tr(f"Nicht aktuell: neu laden mit nucdb local load {s.name}"))
+            return 1
+    except KeyError as e:
+        print(f"Fehler: {e.args[0]}", file=sys.stderr)
+        return 2
+    except (ls.TermsNotAccepted, ValueError, FileNotFoundError, RuntimeError, OSError) as e:
+        print(f"Fehler: {e}", file=sys.stderr)
+        return 2
+    return 2
+
+
+def _print_ddep_check(res: dict, where: str = "") -> None:
+    print(f"DDEP-Stand lokal: {res['local_date'] or '—'}, beim LNHB: {res['remote_date'] or '—'}{where}")
+    for key, label in (("changed", "geändert"), ("new", "neu"), ("removed", "nicht mehr in der Tabelle")):
+        if res[key]:
+            print(f"  {label}: {', '.join(res[key])}")
+    if res["unknown_volumes"]:
+        print(f"  Bände ohne Literaturangabe in nucdb.importers.ddep.VOLUMES: {', '.join(res['unknown_volumes'])}")
+    for day, title in res["news"]:
+        print(f"  Meldung {day}: {title}")
 
 
 def cmd_manifest(args) -> int:
@@ -818,9 +913,19 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--workers", type=int, default=3, help="gleichzeitige Verbindungen (höchstens 3)")
     s.set_defaults(func=cmd_fetch)
 
+    s = sub.add_parser("local", help="Nicht weitergebbare Quellen (DDEP, EGAF, PGAA) selbst laden: lokale Datenbank")
+    s.add_argument("action", nargs="?", choices=["status", "load", "check", "remove", "rebuild"],
+                   help="status (Standard): was geladen ist und wie alt; load QUELLE [ORDNER]: laden (nach Annahme "
+                        "der Bedingungen); check ddep: Stand mit dem LNHB vergleichen; remove QUELLE: löschen; "
+                        "rebuild: lokale Datenbank neu bauen (ohne Netz)")
+    s.add_argument("source", nargs="?", help="ddep, egaf oder pgaa")
+    s.add_argument("path", nargs="?", help="pgaa: Ordner mit den selbst geladenen Excel-Dateien")
+    s.add_argument("--yes", action="store_true", help="Bedingungen der Quelle annehmen, ohne nachzufragen")
+    s.set_defaults(func=cmd_local)
+
     s = sub.add_parser("ddep-check", help="(Pflege) DDEP-Stand mit dem LNHB vergleichen, mit --update neu laden")
     s.add_argument("--src", default="db-source/ddep", help="Ordner mit All-nuclides_lara.zip und nucleides.json")
-    s.add_argument("--update", action="store_true", help="geänderte Dateien neu laden (alter Stand bleibt liegen)")
+    s.add_argument("--update", action="store_true", help="geänderte Dateien neu laden (der alte Stand wird ersetzt)")
     s.set_defaults(func=cmd_ddep_check)
     s = sub.add_parser("manifest", help="(Pflege) Manifest mit Prüfsummen aktualisieren")
     s.add_argument("path")

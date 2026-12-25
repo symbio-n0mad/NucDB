@@ -5,7 +5,16 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
 
 ## Unveröffentlicht
 
-Spezifikation **1.7** (in Arbeit): optionale Nuklidfelder `ddep_citation` und `ddep_updated`.
+Spezifikation **1.7** (in Arbeit): optionale Nuklidfelder `ddep_citation` und `ddep_updated`, lokale Datenbank des
+Nutzers als Fundort, Manifest-Block `local`, Quellenfeld `source_date`, API `db.local_info` und `nucdb.local_sources`.
+
+- **Nicht weitergebbare Quellen selbst laden:** `nucdb local load ddep|egaf|pgaa` bzw. im Editor *Datei → Quellen
+  selbst laden …* zeigt die Bedingungen der Quelle und lädt sie nach Zustimmung für den eigenen Gebrauch: DDEP vom
+  LNHB, EGAF aus pyEGAF, PGAA aus selbst geladenen Excel-Dateien. Daraus entsteht die lokale Datenbank des Nutzers
+  (`~/.local/share/nucdb-local/`), die alle Programme mit NucDB von selbst nutzen. NucDB verbindet sich nie von sich
+  aus; `nucdb local`, `nucdb sources` und der Tab **Quellen** zeigen, wie aktuell eine Quelle ist, `nucdb local check
+  ddep` vergleicht auf Befehl mit dem LNHB. Alte Stände werden nicht aufbewahrt; `nucdb local remove` löscht alles.
+  Nach einem Update von NucDB meldet NucDB die lokale Datenbank als veraltet, `nucdb local rebuild` baut sie ohne Netz neu.
 
 - **DDEP – Bedingungen des LNHB:** Das LNHB hat am 2026-12-24 geantwortet: Nutzung erlaubt, aber nicht in Software,
   die verkauft wird, keine Weitergabe der Daten in anderer Software, Zitat je Nuklid, aktueller Stand. DDEP bleibt

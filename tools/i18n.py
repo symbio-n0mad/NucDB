@@ -66,7 +66,8 @@ EXTRA_FILES = [ROOT / "src" / "nucdb" / n for n in (
     "selection.py", "series.py", "peaksearch.py", "plotting/data.py", "lookup.py", "plotting/formula.py",
     # Kommandozeile (TOOL-SPEC 8) und Meldungen, die sie ausgibt; plotting/render.py auch für Bilder im Editor
     "cli.py", "validate.py", "names.py", "units.py", "db.py", "curation.py", "locate.py", "install.py",
-    "fileformat.py", "maintenance.py", "datasheets.py", "plotting/render.py", "plotting/__init__.py")]
+    "fileformat.py", "maintenance.py", "datasheets.py", "plotting/render.py", "plotting/__init__.py",
+    "local_sources.py")]
 #: Beschreibungen aus mitgelieferten Daten
 DATA_FIELDS = [(ROOT / "src" / "nucdb" / "data" / "quantities.json", "description")]
 

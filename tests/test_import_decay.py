@@ -330,6 +330,6 @@ def test_ddep_check_and_update(tmp_path):
     written = ddep.update(src, get=files.__getitem__)
     assert {p.name for p in written} == {ddep.ARCHIVE, ddep.TABLE}
     assert (src / ddep.ARCHIVE).read_bytes() == b"neu"
-    assert [p.read_bytes() for p in src.glob("All-nuclides_lara-bis-*.zip")] == [b"alt"]   # alter Stand bleibt
+    assert sorted(p.name for p in src.iterdir()) == [ddep.ARCHIVE, ddep.TABLE]     # keine Historie: alter Stand ersetzt
     assert ddep.update(src, get=files.__getitem__) == []                              # nichts Neues
     assert ddep.check_updates(src, get=files.__getitem__)["up_to_date"]
