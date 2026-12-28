@@ -3,9 +3,10 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## 1.8.0 – 2026-12-28
 
-Spezifikation **1.7** (in Arbeit): optionale Nuklidfelder `ddep_citation` und `ddep_updated`, lokale Datenbank des
+Nicht weitergebbare Quellen selbst laden, Fehler bei eigenen Zerfallswegen behoben; Datenstand 2026.12.3 unverändert.
+Spezifikation **1.7** (voll kompatibel zu 1.6): optionale Nuklidfelder `ddep_citation` und `ddep_updated`, lokale Datenbank des
 Nutzers als Fundort, Manifest-Block `local`, Quellenfeld `source_date`, API `db.local_info` und `nucdb.local_sources`.
 
 - **Nicht weitergebbare Quellen selbst laden:** `nucdb local load ddep|egaf|pgaa` bzw. im Editor *Datei → Quellen

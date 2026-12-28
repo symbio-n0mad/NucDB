@@ -353,7 +353,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     (gekürzte Zerfallsanteile) und T½-Filter mit Mutternukliden in der Peak-Suche; Release 1.7.0 am 2026-12-19; 1.7.1 am 2026-12-24 (Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema).
 14. **Etappe 11 – nicht weitergebbare Quellen beim Nutzer laden** (geplant 2026-12-25: DDEP, EGAF, PGAA aus eigener
     Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release; umgesetzt 2026-12-25: `nucdb local`, Editor
-    *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7): siehe Abschnitt 17.
+    *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7; Release 1.8.0 am 2026-12-28): siehe Abschnitt 17.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
