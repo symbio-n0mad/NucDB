@@ -26,6 +26,12 @@ Nutzers als Fundort, Manifest-Block `local`, Quellenfeld `source_date`, API `db.
 - **`nucdb ddep-check`:** vergleicht den DDEP-Zwischenspeicher mit der Nuklidtabelle und dem RSS-Feed des LNHB und
   meldet geänderte und neue Nuklide sowie Bände ohne Literaturangabe; `--update` lädt neu.
 
+- **Fehler behoben – eigene Zerfallswege ohne Zerfallsart:** `effective_branching` war zu klein (bis hin zu 0), wenn ein
+  Zweig keine Zerfallsart hatte und es weitere Zweige gab: Diese galten fälschlich als seine Teilzweige und wurden
+  abgezogen (Mo-99 mit Tc-99m 87,73 % und Tc-99 12,27 % ohne Art ergab 75,46 % und 0). Betroffen waren Ketten und
+  Aktivitäten in allen Programmen, die NucDB nutzen, aber nur mit solchen eigenen Einträgen im Overlay; die verteilte
+  Datenbank nennt immer eine Zerfallsart, ihre Werte ändern sich nicht.
+
 ## 1.7.1 – 2026-12-24
 
 Fehlerbehebung: Datenstand 2026.12.3 ohne doppelte Röntgenlinien, schnelleres Niveauschema. Spezifikation 1.6 und

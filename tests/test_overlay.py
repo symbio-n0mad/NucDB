@@ -184,6 +184,14 @@ def test_own_decays_skip_isomer_feeding(tmp_path):
     assert all(m.user for m in modes)
 
 
+def test_own_decays_without_mode_keep_their_fractions(tmp_path):
+    """Die Zerfallsart ist bei eigenen Wegen freiwillig; ohne sie bleiben die Anteile, wie sie eingegeben sind."""
+    db = NucDB(overlay=tmp_path / "ov")
+    for decays in ([("Tc-99m", 0.8773, "B-"), ("Tc-99", 0.1227)], [("Tc-99m", 0.8773), ("Tc-99", 0.1227)]):
+        db.user.set_decays("Mo-99", decays)
+        assert {m.daughter: m.effective_branching for m in db.decay_modes("Mo-99")} == {"Tc-99m": 0.8773, "Tc-99": 0.1227}
+
+
 def test_own_value_does_not_allow_redefining_central_nuclide(db):
     db.user.add_value("Co-60", "half_life_s", "5.3 a")
     with pytest.raises(ValueError, match="zentralen"):

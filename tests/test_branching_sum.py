@@ -44,6 +44,18 @@ def test_informational_and_subbranches_not_counted():
     assert sum(m.effective_branching for m in out if not m.informational) == pytest.approx(1.0)
 
 
+def test_branches_without_mode_are_not_subbranches():
+    # Zweige ohne Zerfallsart (eigene Zerfallswege): kein Hauptzweig ist ihr Teilzweig (None == None)
+    out = _with_effective_branching([_m(None, "Y-1", 0.7), _m("B-", "Z-1", 0.3)])
+    assert [m.effective_branching for m in out] == [0.7, 0.3]
+    out = _with_effective_branching([_m(None, "Y-1", 0.6), _m(None, "Z-1", 0.4)])
+    assert [m.effective_branching for m in out] == [0.6, 0.4]
+    assert not any(m.normalized or m.informational for m in out)
+    # echte Teilzweige daneben werden weiter nur von ihrem Hauptzweig abgezogen
+    out = _with_effective_branching([_m(None, "W-1", 0.2), _m("B-", "Y-1", 0.8), _m("B-n", "Z-1", 0.3, parent_mode="B-")])
+    assert [m.effective_branching for m in out] == [0.2, 0.5, 0.3]
+
+
 @pytest.fixture(scope="module")
 def real():
     return NucDB(overlay=False, sources="all")

@@ -1099,7 +1099,9 @@ def _with_effective_branching(modes: list[DecayMode]) -> list[DecayMode]:
             same = main is not None and main.daughter == m.daughter
             out.append(replace(m, effective_branching=None if same else m.branching, informational=same))
             continue
-        subs = [x for x in modes if x.parent_mode == m.mode and x.source == m.source and x.daughter != m.daughter]
+        # ohne Zerfallsart keine Teilzweige: sonst träfe None == None auf alle Hauptzweige der Quelle zu
+        subs = [x for x in modes if x.parent_mode == m.mode and x.source == m.source
+                and x.daughter != m.daughter] if m.mode else []
         eff = m.branching
         if eff is not None and subs:
             eff = round(max(eff - sum(x.branching or 0.0 for x in subs), 0.0), 12)
