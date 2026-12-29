@@ -68,7 +68,7 @@ class Transition:
 
 def transitions(db, src_dir: Path) -> dict[str, list[Transition]]:
     """Alle Gammazeilen des Zwischenspeichers je zerfallendem Nuklid."""
-    states = livechart._StateMap(db)
+    states = livechart._StateMap(db, src_dir)
     by_code = {code(n.z, n.a): (n.z, n.a) for n in db.nuclides()}
     out: dict[str, list[Transition]] = defaultdict(list)
     for p in sorted(Path(src_dir).glob("*_g.csv")):
@@ -79,7 +79,7 @@ def transitions(db, src_dir: Path) -> dict[str, list[Transition]]:
             e = livechart._f(r.get("energy"))
             if e is None:
                 continue
-            name = states.lookup(*za, r.get("p_energy", ""), r.get("p_energy_shift", ""), r.get("half_life_sec", ""))
+            name = states.lookup(*za, r.get("p_energy", ""), r.get("p_energy_shift", ""))
             if name is None:
                 continue
             dz, dn = livechart._f(r.get("d_z")), livechart._f(r.get("d_n"))

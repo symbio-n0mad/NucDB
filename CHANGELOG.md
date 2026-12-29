@@ -3,6 +3,16 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+- **Datenfehler behoben – Strahlung beim falschen Isomer (Datenstand 2026.12.4):** Der ENSDF-Import setzte „Energie 0“
+  mit dem Grundzustand von NUBASE gleich, ohne Halbwertszeit und Spin zu prüfen. Halten beide Quellen verschiedene
+  Zustände für den Grundzustand, standen Linien beim falschen Nuklid (Tb-154, La-146, Eu-138, Re-170 …), manche Zustände
+  entfielen (Sb-120m, Ta-178, Nb-89m, Bk-246, Es-256 …) oder wurden addiert (Ho-156m, Tc-88m). Jetzt werden alle Zustände
+  eines Kerns gemeinsam nach Halbwertszeit, Spin und Energie zugeordnet, jeder höchstens einem Nuklid. In der
+  verteilten Datenbank ändern sich die Strahlungsdaten von rund 60 Nukliden, 38 haben erstmals Gammalinien; alle übrigen
+  bleiben gleich. Zustände, die NUBASE nicht führt (z. B. Pm-152 mit 13,8 min), fehlen weiterhin.
+
 ## 1.8.0 – 2026-12-28
 
 Nicht weitergebbare Quellen selbst laden, Fehler bei eigenen Zerfallswegen behoben; Datenstand 2026.12.3 unverändert.

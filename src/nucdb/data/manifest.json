@@ -1,62 +1,62 @@
 {
- "created_at": "2026-12-24T23:03:30Z",
- "data_version": "2026.12.3",
+ "created_at": "2026-12-29T23:26:39Z",
+ "data_version": "2026.12.4",
  "files": {
   "activation_gamma.json": {
    "records": 0,
-   "sha256": "b214d9c7caeb86c033d37b28300b6de3c1e516624c14cb28144b59a0b31df777"
+   "sha256": "25db515ed24b3cb58571c319d6d413c7efd91efef7464ee3a61e94fe49f4a8d3"
   },
   "changelog.json": {
    "records": 4,
-   "sha256": "7bb1933afc9f4fd284420075ba6b0fb625e9eeced59adddb7ed686808c6c5fdf"
+   "sha256": "3c057a70b3f3fbe837c3ba14549316b451c2717b2c5278db6e265c5c1d69c5d6"
   },
   "decay_alpha.json": {
-   "records": 1184,
-   "sha256": "988dbc7d9729751a917350626bf8e83a4aa81180fdb715dc44e89de96a7f25a8"
+   "records": 1212,
+   "sha256": "e8ae0cb7cdc3aac44df59b8de5e5391b22eebcbaf3a16da91e547b208dab90e8"
   },
   "decay_beta.json": {
-   "records": 18000,
-   "sha256": "762bc46a38d47aedeb828729edb22640f82f056adfd4251cad2091b37a1f2605"
+   "records": 18117,
+   "sha256": "6b21eba86317017c6f2d0f5fe6e61d6d2ad585b527b50e52051f4a34597749a4"
   },
   "decay_electron.json": {
-   "records": 23921,
-   "sha256": "2ca7ee44c9df5ea52c4280571ef6cc0b21d98237ceb7d94eb5645631e3659722"
+   "records": 24146,
+   "sha256": "daff78256c44c4a0fb1c5ffd4db5a5080aa18077edb635092c55a4a8aa565caf"
   },
   "decay_gamma.json": {
-   "records": 79687,
-   "sha256": "553191d837f83d6656ddb38659e1da9157871362343acda8d13dd5e3bb761d73"
+   "records": 80930,
+   "sha256": "39942aa3864cdb3463901a09e9132921d0f21645436f2b984adaa2e080be8e91"
   },
   "decay_modes.json": {
    "records": 7369,
-   "sha256": "b260d4c8a34efbbcfaed3cedc57a934fb9af886c637bbb9ab308fe446978c6b5"
+   "sha256": "c28a704e02782a41edca8f3de9e95d96eeb2af3c64f8af3f0e123eee22cd0872"
   },
   "elements.json": {
    "records": 118,
-   "sha256": "8a06d4672c4c472a7ccda81905fb9b70b88854d68082a20e5ba6b2407108d164"
+   "sha256": "48e16b1fc77fc6e80067e72e96848d28e89e3e8a62f1ac94ef32afedd52fee97"
   },
   "isomer_feeding.json": {
-   "records": 297,
-   "sha256": "119e3e46ba4beca2c239122542fbebe549791763fc1cd358e9de102c4f4ea652"
+   "records": 300,
+   "sha256": "94af97c22a7f19b1fa6fbc7ff3b166952abe0d307567a5f793df25728fcfea16"
   },
   "nuclides.json": {
    "records": 4454,
-   "sha256": "73c81bc571fa6efab0df2a64bdf49d50a8aa8cd87e08a6b1f5bc27c6e2a6e8f7"
+   "sha256": "d167cca0b758943f2d317e49ad32a5d4e1a6909dfb4d8b78b330614607ce421e"
   },
   "prompt_gamma.json": {
    "records": 0,
-   "sha256": "af0ca3096cb1a33276f387683ed9c3a475a18068ddbb5ebc28bc4e0ce5a0fe48"
+   "sha256": "742c70c047c5b97b4ff2be32fc42e085bb3099ff3fc614fcfc59158d02535c2e"
   },
   "quantities.json": {
    "records": 12,
-   "sha256": "94d914de8fa3fdecb3e477606e9e23ac6c0947d97a7dae6aa77f41265b3941df"
+   "sha256": "1df1e5bc98f75c80b84e29a2295de52b6e8b98a2a0f10f8784631ffff3069ff0"
   },
   "sources.json": {
    "records": 8,
-   "sha256": "012a924f9643eb31ff811e801d13804a6e2d6f38ca4caadf2e399e113ef551d5"
+   "sha256": "5df8be8e9e713fd564c27bef24c78e927216b0f690975dc8b67c1c3e055f97c8"
   },
   "special_lines.json": {
    "records": 9,
-   "sha256": "f210325f87a6eccef810c8631c7c144665f835b9eb3e77c331d31876f7e37a60"
+   "sha256": "c1dc902ab47776ab590503c8e97e8c39f87b19a08a3d2401dde821830e238fa8"
   }
  },
  "format": "nucdb/manifest",

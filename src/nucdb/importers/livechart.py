@@ -7,8 +7,8 @@ Elektronenlinien. Halbwertszeiten und Zerfallsarten kommen aus NUBASE (in lokale
 Konventionen:
 
 * Intensitäten in LiveChart gelten pro 100 Zerfälle der Mutter → Bruchteil.
-* Der Mutterzustand (Spalte ``p_energy``) wird über die Anregungsenergie dem Grundzustand oder
-  einem Isomer der Datenbank zugeordnet; nicht zuordenbare Zeilen entfallen (gezählt).
+* Die Mutterzustände eines Kerns werden gemeinsam über Halbwertszeit, Spin und Anregungsenergie den
+  Nukliden der Datenbank zugeordnet (:class:`_StateMap`); nicht zuordenbare Zeilen entfallen (gezählt).
 * Linien mit bekannter Intensität unter ``MIN_INTENSITY`` (0,1 %) entfallen, Linien ohne
   Intensitätsangabe bleiben erhalten. Bei Beta-Zweigen gilt die Schwelle nicht.
 * Hätte ein Nuklid dadurch gar keine Gamma- bzw. Alphalinie, bleiben seine stärksten schwachen Linien
@@ -25,10 +25,13 @@ from __future__ import annotations
 
 import csv
 import io
+import math
+import re
 from collections import Counter, defaultdict
 from decimal import Decimal
 from pathlib import Path
 
+from .. import names
 from ..physics import PAIR_THRESHOLD_KEV
 from . import common
 from .livechart_fetch import code
@@ -86,45 +89,109 @@ def _rows(path: Path) -> list[dict]:
     return [dict(zip(cols, r)) for r in reader if r]
 
 
-class _StateMap:
-    """(Z, A, p_energy) → Nuklidname über die Anregungsenergien der Datenbank."""
+def _spins(text) -> list[tuple[str, str]]:
+    """Spinangabe → [(J, Parität)]; leer, wenn unbekannt oder nur Grenze („GE 4“, „HIGH J“)."""
+    s = str(text or "")
+    if not s or "GE" in s or "LE" in s or ">" in s or "<" in s or "J" in s:
+        return []
+    return re.findall(r"(\d+(?:/2)?)([+-]?)", re.sub(r"[()\[\]*#]", "", s))
 
-    def __init__(self, db):
-        import math
-        self._log = math.log
-        self.by_za: dict[tuple[int, int], list[tuple[float, str, float | None]]] = defaultdict(list)
+
+def _spin_cost(a, b) -> float:
+    """0 = verträglich, 2 = verschiedener Spin; unbekannt liegt dazwischen, Geschätztes (#) zählt halb."""
+    sa, sb = _spins(a), _spins(b)
+    if not sa or not sb:
+        return 0.4
+    if any(ja == jb and (not pa or not pb or pa == pb) for ja, pa in sa for jb, pb in sb):
+        return 0.0
+    cost = 0.7 if {j for j, _p in sa} & {j for j, _p in sb} else 2.0
+    return cost / 2 if "#" in f"{a}{b}" else cost
+
+
+class _StateMap:
+    """Mutterzustände von ENSDF den Nukliden der Datenbank (NUBASE) zuordnen.
+
+    ENSDF und NUBASE sind sich nicht immer einig, welcher Zustand der Grundzustand ist (Tb-154, La-146), und
+    nennen für Isomere verschiedene oder unbekannte Energien („0+X“). Deshalb werden alle Zustände eines Kerns
+    gemeinsam nach Halbwertszeit, Spin und Energie zugeordnet, jeder höchstens einem Nuklid und umgekehrt: Die
+    Strahlung zweier Zustände wird nie addiert. Was zu nichts passt, entfällt und wird gezählt.
+    """
+
+    #: Halbwertszeiten gelten bis zu diesem Faktor als gleich
+    HL_FACTOR = 1.25
+    #: Isomere mit passender Energie, aber stärker abweichender Halbwertszeit sind verschiedene Zustände
+    HL_FACTOR_MAX = 10.0
+    #: Aufschlag, wenn ENSDF und NUBASE verschiedene Zustände für den Grundzustand halten
+    SWAP_COST = 2.0
+    UNMATCHED_COST = 10.0
+
+    def __init__(self, db, src_dir: Path):
+        self.src_dir = Path(src_dir)
+        self.by_za: dict[tuple[int, int], list[tuple[str, float | None, float | None, str | None]]] = defaultdict(list)
         for n in db.nuclides():
             e = 0.0 if n.isomer == 0 else n.value("level_energy_kev")
             t = n.half_life_s
-            self.by_za[(n.z, n.a)].append((None if e is None else float(e), n.name,
-                                           t if t and t != float("inf") else None))
+            self.by_za[(n.z, n.a)].append((n.name, None if e is None else float(e),
+                                           t if t and t != float("inf") else None, n.value("spin_parity")))
+        self._maps: dict[tuple[int, int], dict[tuple[float, str], str | None]] = {}
 
-    def lookup(self, z: int, a: int, p_energy: str, shift: str, half_life_s: str = "") -> str | None:
-        """Mutterzustand über die Anregungsenergie, ersatzweise über die Halbwertszeit zuordnen.
+    @staticmethod
+    def _key(p_energy: str, shift: str) -> tuple[float, str]:
+        return (_f(p_energy) or 0.0, (shift or "").strip())
 
-        ENSDF und NUBASE nennen für manche Isomere leicht verschiedene Energien (Rh-106m: 137 bzw.
-        136 keV, Lu-168m). Passt die Energie nicht, aber die Halbwertszeit auf 25 %, gilt der Zustand
-        mit der passendsten Halbwertszeit.
-        """
-        e = _f(p_energy) or 0.0
+    def _states(self, z: int, a: int) -> dict[tuple[float, str], tuple[float | None, str]]:
+        """Zustände des Kerns im Zwischenspeicher: (Energie, Bezug) → (Halbwertszeit, Spin)."""
+        out: dict[tuple[float, str], tuple[float | None, str]] = {}
+        for p in sorted(self.src_dir.glob(f"{code(z, a)}_*.csv")):
+            for r in _rows(p):
+                k = self._key(r.get("p_energy", ""), r.get("p_energy_shift", ""))
+                t, jp = out.get(k, (None, ""))
+                out[k] = (t or _f(r.get("half_life_sec", "")), jp or (r.get("jp") or "").strip())
+        return out
+
+    def _cost(self, key: tuple[float, str], hl: float | None, jp: str, cand) -> float | None:
+        """Kosten der Zuordnung; None = nicht zulässig."""
+        e, shift = key
+        name, e_db, t_db, jp_db = cand
+        ground = not names.parse(name)[2]
+        ratio = abs(math.log(hl / t_db)) if hl and t_db else None
+        same_hl = ratio is not None and ratio <= math.log(self.HL_FACTOR)
+        cost = 1.0 if ratio is None else min(ratio / math.log(self.HL_FACTOR), 3.0)
+        cost += _spin_cost(jp, jp_db)
+        raw_ground = e == 0.0 and not shift
+        if raw_ground and ground:
+            return cost
+        if raw_ground or (ground and not shift):                    # verschiedene Grundzustände
+            return cost + self.SWAP_COST if same_hl else None
+        if not shift and e_db is not None:
+            tol = max(2.0, 0.02 * e)
+            if abs(e_db - e) <= tol and (ratio is None or ratio <= math.log(self.HL_FACTOR_MAX)):
+                return cost + 0.5 * abs(e_db - e) / tol
+        return cost + (0.3 if shift else 1.0) if same_hl else None
+
+    def mapping(self, z: int, a: int) -> dict[tuple[float, str], str | None]:
+        """(Energie, Bezug) → Nuklid mit den kleinsten Gesamtkosten, None = passt zu keinem."""
+        if (z, a) in self._maps:
+            return self._maps[(z, a)]
         cands = self.by_za.get((z, a), [])
-        if not cands:
-            return None
-        if e == 0.0 and not shift:
-            return next((nm for en, nm, _t in cands if en == 0.0), None)
-        with_e = [c for c in cands if c[0] is not None and c[0] > 0]
-        if with_e:
-            best = min(with_e, key=lambda c: abs(c[0] - e))
-            if abs(best[0] - e) <= max(2.0, 0.02 * e):
-                return best[1]
-        t = _f(half_life_s)
-        if t and t > 0:
-            iso = [c for c in cands if c[2] and (c[0] is None or c[0] > 0)]
-            if iso:
-                best = min(iso, key=lambda c: abs(self._log(c[2] / t)))
-                if abs(self._log(best[2] / t)) <= self._log(1.25):
-                    return best[1]
-        return None
+        # beste Belegung je Menge schon vergebener Nuklide: {Menge: (Kosten, Zuordnung)}
+        best: dict[frozenset, tuple[float, dict]] = {frozenset(): (0.0, {})}
+        for key, (hl, jp) in sorted(self._states(z, a).items()):
+            options = [(c[0], self._cost(key, hl, jp, c)) for c in cands]
+            new: dict[frozenset, tuple[float, dict]] = {}
+            for used, (total, chosen) in best.items():
+                for name, cost in [(None, self.UNMATCHED_COST), *options]:
+                    if cost is None or name in used:
+                        continue
+                    u = used if name is None else used | {name}
+                    if u not in new or total + cost < new[u][0]:
+                        new[u] = (total + cost, {**chosen, key: name})
+            best = new
+        self._maps[(z, a)] = min(best.values(), key=lambda x: x[0])[1]
+        return self._maps[(z, a)]
+
+    def lookup(self, z: int, a: int, p_energy: str, shift: str) -> str | None:
+        return self.mapping(z, a).get(self._key(p_energy, shift))
 
 
 def _is_weak(rec: dict, limit: float = MIN_INTENSITY) -> bool:
@@ -282,7 +349,7 @@ def isomer_feedings(db, states: "_StateMap", src_dir: Path, z: int, a: int) -> l
 
     acc: dict[tuple[str, str, str], float] = defaultdict(float)
     for rt, r in rows:
-        parent = states.lookup(z, a, r.get("p_energy", ""), r.get("p_energy_shift", ""), r.get("half_life_sec", ""))
+        parent = states.lookup(z, a, r.get("p_energy", ""), r.get("p_energy_shift", ""))
         dz, dn = _f(r.get("d_z")), _f(r.get("d_n"))
         if parent is None or dz is None or dn is None:
             continue
@@ -318,7 +385,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
         raise FileNotFoundError(f"Zwischenspeicher fehlt: {src_dir} (python -m nucdb.importers.livechart_fetch)")
     from ..db import NucDB
     db = NucDB(root, overlay=False, sources="all")
-    states = _StateMap(db)
+    states = _StateMap(db, src_dir)
     by_code = {code(n.z, n.a): (n.z, n.a) for n in db.nuclides()}
 
     out: dict[str, list[dict]] = defaultdict(list)
@@ -344,8 +411,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
             continue
         z, a = za
         for kind, rec, raw in parse_file(p, rt):
-            name = states.lookup(z, a, raw.get("p_energy", ""), raw.get("p_energy_shift", ""),
-                                 raw.get("half_life_sec", ""))
+            name = states.lookup(z, a, raw.get("p_energy", ""), raw.get("p_energy_shift", ""))
             if name is None:
                 unmatched[f"{stem}@{raw.get('p_energy')}"] += 1
                 continue

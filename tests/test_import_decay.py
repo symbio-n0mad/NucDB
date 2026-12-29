@@ -333,3 +333,55 @@ def test_ddep_check_and_update(tmp_path):
     assert sorted(p.name for p in src.iterdir()) == [ddep.ARCHIVE, ddep.TABLE]     # keine Historie: alter Stand ersetzt
     assert ddep.update(src, get=files.__getitem__) == []                              # nichts Neues
     assert ddep.check_updates(src, get=files.__getitem__)["up_to_date"]
+
+
+def _state_map(tmp_path, nuclides, states):
+    """_StateMap aus erfundenen Zuständen; states: (Energie, Bezug, T½ in s, Spin)."""
+    r = create_base(tmp_path / "db")
+    write_file(r / "nuclides.json", "nuclides", nuclides)
+    src = tmp_path / "lc"
+    src.mkdir()
+    z, a = nuclides[0]["z"], nuclides[0]["a"]
+    (src / f"{livechart.code(z, a)}_g.csv").write_text(
+        "energy,p_energy,p_energy_shift,half_life_sec,jp\n"
+        + "".join(f"100,{e},{s},{t},{jp}\n" for e, s, t, jp in states), encoding="utf-8")
+    m = livechart._StateMap(NucDB(r, overlay=False), src).mapping(z, a)
+    return [m[(float(e), s)] for e, s, _t, _jp in states]
+
+
+def test_states_swapped_ground_state(tmp_path):
+    # ENSDF hält den Zustand für den Grundzustand, den NUBASE als Isomer führt (wie Tb-154, La-146)
+    nucs = [_n("Tb-154", 65, 154, half_life_s=36000, spin_parity="3-"),
+            _n("Tb-154m", 65, 154, 1, half_life_s=77400, spin_parity="0-", level_energy_kev=130.0),
+            _n("Tb-154m2", 65, 154, 2, half_life_s=81720, spin_parity="7-", level_energy_kev=200.0)]
+    assert _state_map(tmp_path, nucs, [("0", "", 77400, "0"), ("0", "X", 35900, "3-"), ("0", "Y", 81700, "7-")]) == \
+        ["Tb-154m", "Tb-154", "Tb-154m2"]
+
+
+def test_states_isomer_with_zero_energy(tmp_path):
+    # NUBASE nennt für das Isomer 0 ± 100 keV, ENSDF „0+X“ (wie Sb-120m)
+    nucs = [_n("Sb-120", 51, 120, half_life_s=953, spin_parity="1+"),
+            _n("Sb-120m", 51, 120, 1, half_life_s=497664, spin_parity="8-", level_energy_kev=0.0)]
+    assert _state_map(tmp_path, nucs, [("0", "", 953, "1+"), ("0", "X", 497664, "8-")]) == ["Sb-120", "Sb-120m"]
+
+
+def test_states_never_merged(tmp_path):
+    # zwei Zustände mit passender Energie: jeder bekommt höchstens ein Nuklid, der Rest entfällt (wie Ho-156, In-130)
+    nucs = [_n("Ho-156", 67, 156, half_life_s=3360, spin_parity="4-"),
+            _n("Ho-156m", 67, 156, 1, half_life_s=9.5, spin_parity="1-", level_energy_kev=52.4)]
+    assert _state_map(tmp_path, nucs, [("0", "", 3360, "4-"), ("52.4", "", 9.5, "1-"), ("52.4", "X", 456, "9+")]) == \
+        ["Ho-156", "Ho-156m", None]
+
+
+def test_states_same_ground_with_other_half_life(tmp_path):
+    # neue Halbwertszeit in NUBASE: der gemeinsame Grundzustand bleibt der Grundzustand (wie Ge-81)
+    nucs = [_n("Ge-81", 32, 81, half_life_s=9.0, spin_parity="9/2+"),
+            _n("Ge-81m", 32, 81, 1, half_life_s=6.0, spin_parity="(1/2+)", level_energy_kev=679.1)]
+    assert _state_map(tmp_path, nucs, [("0", "", 6.4, "(9/2+)"), ("679.1", "", 7.6, "(1/2+)")]) == ["Ge-81", "Ge-81m"]
+
+
+def test_packaged_db_isomer_radiation():
+    from nucdb.locate import PACKAGE_DATA
+    db = NucDB(PACKAGE_DATA, overlay=False)
+    for name in ("Tb-154", "Tb-154m", "Tb-154m2", "Sb-120m", "Ta-178", "Nb-89m", "Ho-156m2", "La-146", "La-146m"):
+        assert db.gammas(name, radiation="G"), name

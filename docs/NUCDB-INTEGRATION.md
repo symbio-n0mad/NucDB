@@ -27,6 +27,9 @@ Lese-API bleiben gleich. Zu tun ist:
 - **Eigene Zerfallswege ohne Zerfallsart (Tags bis `v1.7.1`):** Hat ein Nuklid im Overlay mehrere Wege und fehlt bei
   einem die Art (`mode` ist `None`), ist dessen `effective_branching` zu klein. Behoben ab `v1.8.0`; eine Umgehung im Tool
   kann danach entfallen.
+- **Strahlung beim falschen Isomer (Datenstand bis 2026.12.3, Tags bis `v1.8.0`):** Bei rund 60 Nukliden mit Isomeren
+  standen ENSDF-Linien beim falschen Zustand oder fehlten (z. B. Tb-154, La-146, Sb-120m, Ta-178, Nb-89m). Behoben ab
+  Datenstand 2026.12.4; Erwartungswerte in Tests für solche Nuklide prüfen.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
 - **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).

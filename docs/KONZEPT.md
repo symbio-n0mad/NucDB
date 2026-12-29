@@ -253,7 +253,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
      Jahresdefinition DDEP = tropisches Jahr (aus Jahres- und Sekundenangaben bestätigt).
    - ENSDF über LiveChart-API (8902 Abfragen, Zwischenspeicher `db-source/livechart/`): alle Nuklide
      mit T½ ≥ 1 s, Gamma/Röntgen ≥ 0,1 %, Alpha, Beta⁻/⁺ (Endpunkt, Mittel, Übergangstyp),
-     Elektronen. Isomere über Anregungsenergie bzw. Halbwertszeit zugeordnet.
+     Elektronen. Zustände über Halbwertszeit, Spin und Energie gemeinsam zugeordnet (seit 2026-12-30).
    - Gesamt: ≈ 96 000 Gamma-/Röntgenlinien, 18 000 Beta-Zweige, 24 000 Elektronen-, 1700 Alphalinien;
      Datenbank 32 MB (JSON). Neuaufbau: `nucdb build src/nucdb/data --src db-source`.
    - Peak-Suche mit Bewertung (Intensität × Abstand), Kandidatenfilter, ANN-Linien ausgeblendet.

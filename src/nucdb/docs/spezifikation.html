@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="1c917b6e3dcca9ef083aaf45b3161aec6ad7a1fd27c92d6b5f658c4f50a4a958">
+<meta name="nucdb-source" content="4acdf6eefe00e10e8752924c0248f10e8df97753005f3f761b944e5175bb7c06">
 <title>NucDB – Spezifikation</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -583,7 +583,9 @@ der Mutter (Sr-90 hat keine Gammas; die 2186 keV gehören zu Y-90).</p>
 In <strong>lokalen</strong> Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
 Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide haben
 <code>decay_source: "DDEP"</code>. Beta- und Elektronendaten fehlen in DDEP; für sie greift die Rückfallregel
-(4.5) auf ENSDF. Isomere werden über die Anregungsenergie des Mutterzustands zugeordnet.</p>
+(4.5) auf ENSDF. Die Mutterzustände von ENSDF werden je Kern gemeinsam über Halbwertszeit, Spin und
+Anregungsenergie den Nukliden zugeordnet, jeder höchstens einem; was zu keinem Nuklid passt, entfällt
+(bis Datenstand 2026.12.3 nur über Energie bzw. Halbwertszeit, mit Verwechslungen bei Isomeren).</p>
 <h3 id="47a-decay_placementjson-niveaus-der-gammalinien-seit-15">4.7a <code>decay_placement.json</code>: Niveaus der Gammalinien (seit 1.5)</h3>
 <p>Zwischen welchen Niveaus der Tochter eine Gammalinie liegt. Daraus folgen Kaskaden (eine Linie endet
 dort, wo eine andere beginnt) und mögliche Summenpeaks. Die Datei steht <strong>neben</strong> <code>decay_gamma.json</code>;
@@ -1210,7 +1212,7 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <tr>
 <td>1.7</td>
 <td>2026-12-28</td>
-<td>Optionale Nuklidfelder <code>ddep_citation</code> (Literaturangabe je DDEP-Auswertung) und <code>ddep_updated</code> (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block <code>local</code> (4.1), Quellenfeld <code>source_date</code> (4.2), API <code>db.local_info</code> und Modul <code>nucdb.local_sources</code> (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6</td>
+<td>Optionale Nuklidfelder <code>ddep_citation</code> (Literaturangabe je DDEP-Auswertung) und <code>ddep_updated</code> (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block <code>local</code> (4.1), Quellenfeld <code>source_date</code> (4.2), API <code>db.local_info</code> und Modul <code>nucdb.local_sources</code> (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6. Nachtrag 2026-12-30, ohne Formatänderung: Zuordnung der ENSDF-Zustände zu Isomeren berichtigt (4.7), Datenstand 2026.12.4</td>
 </tr>
 </tbody>
 </table><footer>NucDB 1.8.0 · erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code></footer></main>
