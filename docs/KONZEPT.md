@@ -354,6 +354,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 14. **Etappe 11 – nicht weitergebbare Quellen beim Nutzer laden** (geplant 2026-12-25: DDEP, EGAF, PGAA aus eigener
     Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release; umgesetzt 2026-12-25: `nucdb local`, Editor
     *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7; Release 1.8.0 am 2026-12-28): siehe Abschnitt 17.
+15. **Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC** (geplant 2026-12-29, Beginn nach der
+    Konsistenzprüfung des Bestands): siehe Abschnitt 18.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
 
@@ -808,3 +810,56 @@ ist auch alles, was die Server der Herausgeber belastet oder lange Wartezeiten b
   prüfbar, die Seite sperrt Programme); k0 aus der IUPAC-Datenbank; Korrekturen aus `curation/` für nicht weitergebbare
   Quellen werden in der lokalen Datenbank des Nutzers nicht angewandt (`curation/` wird nicht mitgeliefert; derzeit
   betrifft keine Korrektur diese Quellen). ENSDF-LEVELS bleibt wie oben „vorerst nicht“.
+
+## 18. Plan: Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC (geplant 2026-12-29)
+
+Ziel: die Datentypen ergänzen, die im radiochemischen Alltag noch fehlen. **Reihenfolge:** zuerst die Konsistenzprüfung
+des Bestands, danach diese Etappe. Bewusst weggelassen (entschieden 2026-12-29): weitere Neutronenquerschnitte
+und Resonanzintegrale (gearbeitet wird fast nur thermisch), Produktion mit geladenen Teilchen, chemische Daten.
+
+### Machbarkeit und Rechte (geprüft 2026-12-29)
+
+| Daten | Quelle | Zugang | Rechte | Einstufung |
+|---|---|---|---|---|
+| Spaltausbeuten, unabhängig und kumulativ | JEFF-4.0 (NEA, 2025) | eine Datei, 4,4 MB, ENDF-Format; Download getestet | CC BY 4.0 (Datensatz doi:10.82555/trtwt-k2828) | **verteilbar** |
+| Gegenprobe dazu | LiveChart-API `cumulative_fy`, `independent_fy` | CSV, eine Abfrage je Spaltkern; getestet (U-235) | IAEA Terms of Use | nur Vergleich |
+| Freigrenzen, Freigabewerte, HRQ-Werte, Oberflächenkontamination, Tochternuklide | StrlSchV Anlage 4, Tabellen 1 und 2 | XML von gesetze-im-internet.de; beide Tabellen lesbar (getestet) | amtliches Werk, § 5 Abs. 1 UrhG: kein Urheberrechtsschutz | **verteilbar** |
+| Dosiskoeffizienten innere Exposition (für Deutschland maßgeblich) | StrlSchV Anlage 18 verweist auf BAnz 160 a/b (28.08.2001), BAnz AT 10.05.2023 B7 (beruflich) und B6, BAnz AT 04.07.2022 B13 (ungeborenes Kind) | Tabellen als PDF (BASE); hier nicht abrufbar, Lesbarkeit offen | amtliche Bekanntmachung, aber BASE nennt die Rechte der ICRP, und die ICRP verlangt eine Erlaubnis | **nur lokal** |
+| Dosisleistungskoeffizienten äußere Exposition (Luft, Wasser, Boden) | EPA FGR 15 (Fassung Juli 2025, 1252 Nuklide) | ZIP mit ASCII-Tabellen | US-Behörde; Lizenztext nicht gefunden | lokal, bis geklärt |
+| Photonen: μ/ρ und μen/ρ, Fluoreszenz- und Augerdaten | xraylib | Datendateien im Quellpaket | BSD (laut Projekt); Herkunft der Tabellen je Datei prüfen | voraussichtlich **verteilbar** |
+| Dasselbe von NIST (XCOM, SRD 126) | NIST | Web-Tabellen lesbar | „All rights reserved“, Wiedergabe nur mit Erlaubnis | nicht übernehmen, nur Stichproben |
+| Bremsvermögen und Reichweiten (ESTAR, ASTAR) | NIST SRD 124 | Web-Formular | wie oben | **selbst rechnen** (Bethe-Formel nach ICRU 37), NIST nur als Stichprobe |
+| Betaspektren | LiveChart-API `bin_beta` | CSV, eine Abfrage je Nuklid; getestet (Sr-90, Y-90) | IAEA Terms of Use, Rechte Dritter vorbehalten | erst lokal |
+| Dasselbe, selbst gerechnet | BetaShape 3.0 (LNHB) | Programm für Linux, Windows, macOS | Lizenz noch nicht gelesen | Reserve |
+
+NIST ist damit kein Baustein. Die Einstufung ist eine sorgfältige Lesart, keine Rechtsberatung.
+
+### Schritte
+1. **Spaltausbeuten:** Importer für ENDF MF=8, MT=454/459; neue Datei `fission_yields.json` (Spaltkern, Energiegruppe,
+   Produkt mit Isomer, unabhängige und kumulative Ausbeute mit Unsicherheit). Prüfung: Summe der unabhängigen
+   Ausbeuten 2, Vergleich mit LiveChart, kumulative Werte gegen unsere Zerfallsketten. API, CLI, Editor-Tab.
+   Spontanspaltung (Cf-252) aus dem eigenen JEFF-Datensatz.
+2. **Freigrenzen (StrlSchV):** `regulatory.json` mit Rechtsstand und Fundstelle je Datensatz. „+“ und Tochternuklide
+   übernehmen, sonst wird falsch summiert. Hilfsfunktion Summenformel. Immer sichtbar: Rechtsstand und „maßgeblich
+   ist der amtliche Text“. Aktualisieren nur auf Befehl.
+3. **Abschirmung und Selbstabsorption:** `photon_attenuation.json` je Element über der Energie, Gemische über
+   Massenanteile (Wasser, Blei, Stahl, Beton, Glas, Szintillator). Rechenhilfen: Transmission, Halbwertsschicht,
+   Selbstabsorption einfacher Probenformen, Kerma-Leistungskonstante aus unseren Linien. Aufbaufaktoren fehlen
+   zunächst; das muss am Ergebnis stehen.
+4. **Beta und LSC:** Betaspektren je Nuklid (ausgedünnt gespeichert), Summenspektren für Nuklide im Gleichgewicht
+   (Sr-90/Y-90), Bremsvermögen, CSDA-Reichweite, Bremsstrahlungsausbeute. Prüfung: Mittelwert des Spektrums gegen
+   `mean_energy_kev`. Darauf aufbauend Zählausbeute gegen Quench (Birks) für das LSC-Tool.
+   In den Daten haben 1351 Nuklide (lokal 1600) Betazweige: Der Abruf läuft einmalig und gedrosselt bei der
+   Entwicklung, nie beim Nutzer (Abschnitt 17).
+5. **Dosiskoeffizienten:** innere Exposition aus den Bekanntmachungen, getrennt nach beruflich und Bevölkerung,
+   Aufnahmeweg, Lungenabsorptionsklasse, Altersgruppe; `redistributable: false`. FGR 15 für die äußere Exposition.
+   Am aufwendigsten wegen der PDF-Tabellen, daher zuletzt.
+
+Die neuen Dateien sind Ergänzungen (Spezifikation 1.8, MINOR). Schritte 1 bis 4 sind voneinander unabhängig und können
+einzeln veröffentlicht werden.
+
+### Offen
+- Anfrage an ICRP bzw. BfS, ob die Dosiskoeffizienten in einem kostenlosen Programm verteilt werden dürfen.
+- PDF-Tabellen der Dosiskoeffizienten: Sind sie zuverlässig maschinell lesbar?
+- Nutzungsrechte von FGR 15, Lizenz von BetaShape, Herkunft der einzelnen xraylib-Tabellen.
+- H*(10) je Nuklid braucht Umrechnungskoeffizienten (ICRP/ICRU); bis dahin nur Luftkerma.
