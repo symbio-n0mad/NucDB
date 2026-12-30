@@ -563,7 +563,7 @@ def cmd_validate(args) -> int:
     from .locate import find_database
     from .validate import validate
     root = find_database(args.path or args.db)
-    issues = validate(root, overlay=args.overlay, distributable=args.distributable)
+    issues = validate(root, overlay=args.overlay, distributable=args.distributable, details=args.details)
     for i in issues:
         print(str(i).replace(i.message, i18n.tr(i.message)) if i.message else str(i))
     errors = sum(1 for i in issues if i.level == "error")
@@ -875,6 +875,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--overlay", action="store_true", help="Ordner ist eine Ergänzungsdatenbank")
     s.add_argument("--distributable", action="store_true",
                    help="Fehler bei Daten aus nicht weitergebbaren Quellen (vor jeder Veröffentlichung)")
+    s.add_argument("--details", action="store_true", help="Plausibilitätsbefunde einzeln je Nuklid statt zusammengefasst")
     s.set_defaults(func=cmd_validate)
 
     s = sub.add_parser("build-base", help="(Pflege) Grundgerüst erzeugen bzw. auffrischen")

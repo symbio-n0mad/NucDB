@@ -1,4 +1,4 @@
-{"format": "nucdb/decay_modes", "schema_version": "1.7.0",
+{"format": "nucdb/decay_modes", "schema_version": "1.8.0",
  "records": [
 {"branching": 1.0, "daughter": "H-1", "mode": "B-", "parent": "n-1", "source": "NUBASE2020", "text": "B-=100"},
 {"branching": 1.0, "daughter": "He-3", "mode": "B-", "parent": "H-3", "source": "NUBASE2020", "text": "B-=100"},
@@ -5114,8 +5114,8 @@
 {"branching": 0.9948, "branching_unc": 0.0005, "daughter": "Ir-180", "mode": "B+", "parent": "Pt-180", "source": "NUBASE2020", "text": "B+=99.48 5"},
 {"branching": 0.00074, "branching_unc": 0.0001, "daughter": "Os-177", "mode": "A", "parent": "Pt-181", "source": "NUBASE2020", "text": "A=0.074 10"},
 {"branching": 1.0, "branching_flag": "~", "daughter": "Ir-181", "mode": "B+", "parent": "Pt-181", "source": "NUBASE2020", "text": "B+~100"},
-{"branching": 0.00038, "branching_unc": 2e-05, "daughter": "Os-178", "mode": "A", "parent": "Pt-182", "source": "NUBASE2020", "text": "A=0.038 2"},
-{"branching": 0.00962, "branching_unc": 2e-05, "daughter": "Ir-182", "mode": "B+", "parent": "Pt-182", "source": "NUBASE2020", "text": "B+=0.962 2"},
+{"branching": 0.00038, "branching_unc": 2e-05, "daughter": "Os-178", "mode": "A", "parent": "Pt-182", "source": "ENSDF-LiveChart"},
+{"branching": 0.99962, "branching_unc": 2e-05, "daughter": "Ir-182", "mode": "B+", "parent": "Pt-182", "source": "ENSDF-LiveChart"},
 {"branching": 9.6e-05, "branching_unc": 5e-06, "daughter": "Os-179", "mode": "A", "parent": "Pt-183", "source": "NUBASE2020", "text": "A=0.0096 5"},
 {"branching": 1.0, "branching_flag": "~", "daughter": "Ir-183", "mode": "B+", "parent": "Pt-183", "source": "NUBASE2020", "text": "B+~100"},
 {"branching_flag": "?", "daughter": "Os-179", "mode": "A", "parent": "Pt-183m", "source": "NUBASE2020", "text": "A ?"},

@@ -1,7 +1,12 @@
-{"format": "nucdb/changelog", "schema_version": "1.7.0",
+{"format": "nucdb/changelog", "schema_version": "1.8.0",
  "records": [
-{"changed_at": "2026-12-29T23:25:23Z", "comment": "Import CIAAW2021", "file": "*", "new": "CIAAW: Standardatomgewichte für 84 Elemente", "record": "CIAAW2021"},
-{"changed_at": "2026-12-29T23:25:24Z", "comment": "Import AME2020+NUBASE2020", "file": "*", "new": "4454 Nuklide (4454 neu), 11377 NUBASE-Werte, 20612 AME-Werte, 7369 Zerfallsarten", "record": "AME2020+NUBASE2020"},
-{"changed_at": "2026-12-29T23:26:15Z", "comment": "Import ENSDF-LiveChart", "file": "*", "new": "ENSDF/LiveChart: 8945 Dateien, Gamma/Röntgen 80930, Alpha 1212, Beta 18117, Elektronen 24146; 7177 Zeilen ohne passenden Mutterzustand; 300 Isomer-Fütterungen; 259 schwache Linien behalten", "record": "ENSDF-LiveChart"},
-{"changed_at": "2026-12-29T23:26:38Z", "comment": "Import ENDF-B-VIII.1", "file": "*", "new": "ENDF/B-VIII.1: 553 thermische Einfangquerschnitte", "record": "ENDF-B-VIII.1"}
+{"changed_at": "2026-12-29T23:54:50Z", "comment": "Quelle ENSDF-LiveChart – ENSDF nennt die Betaintensitäten je 100 β-Zerfälle; umgerechnet mit dem β-Anteil desselben Datensatzes (5,0 ± 0,7 %). Gegenprobe: I(497 keV) = 0,047 % je Zerfall", "file": "decay_beta", "new": "angelegt", "record": "In-115m 830 keV"},
+{"changed_at": "2026-12-29T23:54:52Z", "comment": "Quelle ENSDF-LiveChart – ENSDF nennt die Betaintensitäten je 100 β-Zerfälle; umgerechnet mit dem β-Anteil desselben Datensatzes (5,0 ± 0,7 %). Gegenprobe: I(497 keV) = 0,047 % je Zerfall", "file": "decay_beta", "new": "angelegt", "record": "In-115m 336.361 keV"},
+{"changed_at": "2026-12-29T23:54:54Z", "comment": "Quelle ENSDF-LiveChart – NUBASE2020 nennt B+=0.962 % (Druckfehler, Summe 1 %); ENSDF: EC+β+ 99,962 %, α 0,038 %", "field": "decay_source", "file": "decay_modes", "new": "Ir-182 0.99962, Os-178 0.00038", "record": "Pt-182"},
+{"changed_at": "2026-12-29T23:54:56Z", "comment": "Quelle NUBASE2020 – Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "old": "vorhanden", "record": "Pt-182 → Ir-182"},
+{"changed_at": "2026-12-29T23:54:57Z", "comment": "Quelle NUBASE2020 – Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "old": "vorhanden", "record": "Pt-182 → Os-178"},
+{"changed_at": "2026-12-30T00:07:04Z", "comment": "Import CIAAW2021", "file": "*", "new": "CIAAW: Standardatomgewichte für 84 Elemente", "record": "CIAAW2021"},
+{"changed_at": "2026-12-30T00:07:05Z", "comment": "Import AME2020+NUBASE2020", "file": "*", "new": "4454 Nuklide (4454 neu), 11377 NUBASE-Werte, 20612 AME-Werte, 7369 Zerfallsarten", "record": "AME2020+NUBASE2020"},
+{"changed_at": "2026-12-30T00:07:56Z", "comment": "Import ENSDF-LiveChart", "file": "*", "new": "ENSDF/LiveChart: 8945 Dateien, Gamma/Röntgen 80930, Alpha 1212, Beta 18118, Elektronen 24146; 7177 Zeilen ohne passenden Mutterzustand; 300 Isomer-Fütterungen; 259 schwache Linien behalten; 452 doppelt platzierte Gammalinien gekennzeichnet", "record": "ENSDF-LiveChart"},
+{"changed_at": "2026-12-30T00:08:18Z", "comment": "Import ENDF-B-VIII.1", "file": "*", "new": "ENDF/B-VIII.1: 553 thermische Einfangquerschnitte", "record": "ENDF-B-VIII.1"}
 ]}

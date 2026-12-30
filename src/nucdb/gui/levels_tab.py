@@ -76,6 +76,11 @@ def fmt_e(e: float) -> str:
     return f"{e:.1f}" if abs(e - round(e, 1)) < 1e-9 or e >= 100 else f"{e:g}"
 
 
+def _doubtful(line) -> bool:
+    """Intensität je Einfang laut Import unmöglich (``per_capture_flag``)."""
+    return line is not None and line.fields.get("per_capture_flag") == "?"
+
+
 def fmt_pct(x: float | None) -> str:
     if x is None:
         return ""
@@ -748,7 +753,7 @@ class LevelSchemeTab(QWidget):
             if id(t) in label_set and step >= 9:
                 txt = fmt_e(t.energy_kev)
                 if t.intensity is not None:
-                    txt += f"  {fmt_pct(t.intensity)}"
+                    txt += f"  {fmt_pct(t.intensity)}" + ("?" if _doubtful(t.line) else "")
                 elif t.relative_intensity is not None:
                     txt += f"  ({t.relative_intensity:g})"
                 lab = QGraphicsSimpleTextItem(txt, item)

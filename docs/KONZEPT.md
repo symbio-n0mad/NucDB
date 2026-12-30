@@ -354,6 +354,9 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
 14. **Etappe 11 – nicht weitergebbare Quellen beim Nutzer laden** (geplant 2026-12-25: DDEP, EGAF, PGAA aus eigener
     Datei; Niveaus vorerst nicht, später evtl. als ZIP im Release; umgesetzt 2026-12-25: `nucdb local`, Editor
     *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7; Release 1.8.0 am 2026-12-28): siehe Abschnitt 17.
+15. **Inhaltliche Prüfung der Daten** (2026-12-30): Isomer-Zuordnung von ENSDF berichtigt, Aktivierungsprodukte dem Isomer
+    zugeordnet, Kennzeichen für Doppellinien und unmögliche EGAF-Werte (Spezifikation 1.8), erste Kurationseinträge
+    (In-115m, Pt-182), Plausibilitätsprüfungen in `nucdb validate` (`src/nucdb/plausibility.py`); Datenstand 2026.12.5.
 15. **Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC** (geplant 2026-12-29, Beginn nach der
     Konsistenzprüfung des Bestands): siehe Abschnitt 18.
 
@@ -855,7 +858,7 @@ NIST ist damit kein Baustein. Die Einstufung ist eine sorgfältige Lesart, keine
    Aufnahmeweg, Lungenabsorptionsklasse, Altersgruppe; `redistributable: false`. FGR 15 für die äußere Exposition.
    Am aufwendigsten wegen der PDF-Tabellen, daher zuletzt.
 
-Die neuen Dateien sind Ergänzungen (Spezifikation 1.8, MINOR). Schritte 1 bis 4 sind voneinander unabhängig und können
+Die neuen Dateien sind Ergänzungen (Spezifikation 1.9, MINOR). Schritte 1 bis 4 sind voneinander unabhängig und können
 einzeln veröffentlicht werden.
 
 ### Offen

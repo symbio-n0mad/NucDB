@@ -25,11 +25,14 @@ class Issue:
 
 
 def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = False,
-             distributable: bool = False) -> list[Issue]:
+             distributable: bool = False, details: bool = False) -> list[Issue]:
     """Datenbankordner prüfen. ``overlay=True`` für eine Ergänzungsdatenbank (lockerere Regeln).
 
     ``distributable=True``: Fehler, wenn Daten aus Quellen mit ``redistributable: false`` enthalten
     sind (Pflicht für die mitgelieferte Momentaufnahme und jede Veröffentlichung).
+
+    Die Prüfungen auf physikalische Plausibilität (:mod:`nucdb.plausibility`) geben je Prüfung eine Warnung mit
+    Beispielen, mit ``details=True`` eine je Nuklid.
     """
     root = Path(path)
     issues: list[Issue] = []
@@ -312,12 +315,34 @@ def validate(path: str | Path, *, check_hashes: bool = True, overlay: bool = Fal
                 check_source("elements.json", str(r.get("symbol")), r.get(k))
     if not overlay:
         _check_elements(data, warn, err)
+        _check_plausibility(data, warn, details)
     if distributable:
         for fname, n in blocked_hits.items():
             err(fname, "", f"{n} Einträge aus nicht weitergebbaren Quellen ({', '.join(sorted(blocked))})")
         if blocked and not blocked_hits:
             warn("sources.json", "", f"nicht weitergebbare Quelle(n) aufgeführt, aber ungenutzt: {', '.join(sorted(blocked))}")
     return issues
+
+
+#: so viele Nuklide nennt eine zusammengefasste Plausibilitätswarnung
+PLAUSIBILITY_EXAMPLES = 6
+
+
+def _check_plausibility(data: dict[str, list[dict]], warn, details: bool) -> None:
+    from .plausibility import run_checks
+    try:
+        checks = run_checks(data)
+    except (KeyError, TypeError, ValueError) as e:              # Formfehler sind oben schon als Fehler gemeldet
+        warn("", "", f"Plausibilität nicht geprüft, Daten unlesbar: {e}")
+        return
+    for c in checks:
+        if details:
+            for name, text in c.hits:
+                warn(c.file, name, f"{c.title} – {text}")
+            continue
+        found = list(dict.fromkeys(n for n, _t in c.hits))
+        warn(c.file, "", f"{c.title} – {len(found)} betroffen: {', '.join(found[:PLAUSIBILITY_EXAMPLES])}"
+                         + (" …" if len(found) > PLAUSIBILITY_EXAMPLES else ""))
 
 
 #: Spielraum für den Vergleich Atomgewicht ↔ Isotopenzusammensetzung (relativ). NUBASE nennt die

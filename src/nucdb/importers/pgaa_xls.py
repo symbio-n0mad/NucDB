@@ -20,6 +20,8 @@ scheinlichkeit) in barn. Benötigt ``xlrd`` (``pip install nucdb[import]``).
 
 from __future__ import annotations
 
+import math
+import re
 from pathlib import Path
 
 from .. import elements, names, units
@@ -127,6 +129,58 @@ def parse_lines(path: Path, *, kind: str) -> list[dict]:
     return out
 
 
+#: Halbwertszeiten der Aktivierungsliste („5.2714 Y“, „20.20 MS“, „14.05E+9 Y“)
+_HL_UNITS = {"US": 1e-6, "MS": 1e-3, "S": 1.0, "M": 60.0, "H": 3600.0, "D": 86400.0, "Y": units.YEAR_S}
+_HL_RE = re.compile(r"([\d.]+(?:E[+-]?\d+)?)\s*(US|MS|S|M|H|D|Y)", re.IGNORECASE)
+#: bis zu diesem Faktor gelten zwei Halbwertszeiten als gleich
+HL_FACTOR = 1.1
+#: Eigenstrahlung des Targets: Die Liste nennt teils alte Werte (V-50: 1,4E17 a statt 2,7E17 a)
+TARGET_HL_FACTOR = 3.0
+
+
+def _half_life(text: str | None, value: float | None) -> float | None:
+    """Halbwertszeit in s aus dem Text; die Zahlenspalte nur ohne lesbaren Text (bei Lu-176/177 ist sie vertauscht)."""
+    m = _HL_RE.fullmatch((text or "").strip())
+    if not m:
+        return value
+    t = float(m[1]) * _HL_UNITS[m[2].upper()]
+    return value if value and abs(value / t - 1) < 0.01 else t
+
+
+def assign_products(lines: list[dict], half_lives: dict[str, float | None]) -> dict[str, int]:
+    """Aktivierungslinien dem Zustand zuordnen, der wirklich zerfällt (die Liste nennt nur die Massenzahl).
+
+    Entscheidend ist die Halbwertszeit der Liste: Passt sie nicht zum Grundzustand des Produkts, aber zu einem
+    Isomer, wird das Isomer eingetragen (Co-60 mit 10,5 min → Co-60m). Passt sie zum Target selbst (K-40, Lu-176,
+    Th-232 …), ist es dessen natürliche Strahlung: ``product`` ist dann das Target, ``target_decay: true``.
+    """
+    states: dict[tuple[int, int], list[str]] = {}
+    for n in half_lives:
+        z, a, _iso = names.parse(n)
+        states.setdefault((z, a), []).append(n)
+    counts = {"isomer": 0, "target_decay": 0, "unmatched": 0}
+
+    def off(name: str, t: float) -> float:
+        h = half_lives.get(name)
+        return abs(math.log(t / h)) if h else math.inf
+    for r in lines:
+        r["half_life_s"] = t = _half_life(r.get("half_life_text"), r.get("half_life_s"))
+        p = r.get("product")
+        if not t or p is None or off(p, t) <= math.log(HL_FACTOR):
+            continue
+        z, a, _iso = names.parse(p)
+        best = min(states.get((z, a), []), key=lambda n: off(n, t), default=None)
+        if best is not None and off(best, t) <= math.log(HL_FACTOR):
+            r["product"] = best
+            counts["isomer"] += 1
+        elif off(r["target"], t) <= math.log(TARGET_HL_FACTOR):
+            r["product"], r["target_decay"] = r["target"], True
+            counts["target_decay"] += 1
+        else:
+            counts["unmatched"] += 1
+    return counts
+
+
 def parse_isotopes(path: Path) -> dict[str, dict[str, list[dict]]]:
     vals: dict[str, dict[str, list[dict]]] = {}
     for row in _rows(path):
@@ -161,6 +215,12 @@ def parse_elements(path: Path) -> dict[int, dict]:
     return out
 
 
+def _pref_half_life(rec: dict) -> float | None:
+    vals = (rec.get("values") or {}).get("half_life_s") or []
+    v = next((x for x in vals if x.get("preferred")), vals[0] if vals else None)
+    return None if v is None else v.get("value")
+
+
 def run(root: Path, src_dir: Path) -> dict:
     root, src_dir = Path(root), Path(src_dir)
     paths = {k: src_dir / v for k, v in FILES.items()}
@@ -182,7 +242,9 @@ def run(root: Path, src_dir: Path) -> dict:
     prompt = parse_lines(paths["prompt"], kind="prompt")
     activation = parse_lines(paths["activation"], kind="activation")
     iso_vals = parse_isotopes(paths["isotopes"])
-    known = {r["name"] for r in read_file(root / "nuclides.json")[1]}
+    nucs = read_file(root / "nuclides.json")[1]
+    known = {r["name"] for r in nucs}
+    assigned = assign_products(activation, {r["name"]: _pref_half_life(r) for r in nucs})
     iso_vals = {k: v for k, v in iso_vals.items() if k in known}
 
     n_p = common.replace_records(root, "prompt_gamma", SOURCE, prompt)
@@ -210,7 +272,8 @@ def run(root: Path, src_dir: Path) -> dict:
             r["sigma_capture_source"] = SOURCE
     write_file(ep, "elements", els)
 
-    summary = (f"PGAA-Excel (lokal): {n_p} Prompt-Gammas, {n_a} Aktivierungslinien, {n_v} Isotopenwerte, "
-               f"{len(data)} Elemente")
+    summary = (f"PGAA-Excel (lokal): {n_p} Prompt-Gammas, {n_a} Aktivierungslinien "
+               f"({assigned['isomer']} einem Isomer zugeordnet, {assigned['target_decay']} Eigenstrahlung des Targets, "
+               f"{assigned['unmatched']} ohne passende Halbwertszeit), {n_v} Isotopenwerte, {len(data)} Elemente")
     common.log_import(root, SOURCE, summary)
     return {"summary": summary}

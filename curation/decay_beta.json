@@ -1,0 +1,5 @@
+{"format": "nucdb/decay_beta", "schema_version": "1.8.0",
+ "records": [
+{"daughter_level_kev": 497.37, "decay_mode": "B-", "energy_kev": 336.361, "energy_kev_unc": 0.02, "intensity": 0.00047, "intensity_unc": 7e-05, "log_ft": 7.3, "mean_energy_kev": 97.0, "mean_energy_kev_unc": 3.0, "note": "Intensität je Zerfall = Wert der Quelle × β-Anteil 0,05", "nuclide": "In-115m", "source": "ENSDF-LiveChart", "transition": "1NU", "type": "B-"},
+{"daughter_level_kev": 0.0, "decay_mode": "B-", "energy_kev": 830.0, "energy_kev_unc": 20.0, "intensity": 0.05, "intensity_unc": 0.007, "log_ft": 6.7, "mean_energy_kev": 279.0, "mean_energy_kev_unc": 4.0, "note": "Intensität je Zerfall = Wert der Quelle × β-Anteil 0,05", "nuclide": "In-115m", "source": "ENSDF-LiveChart", "transition": "1NU", "type": "B-"}
+]}

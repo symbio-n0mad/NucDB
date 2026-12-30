@@ -145,6 +145,47 @@ def _add_k0(root: Path, recs: list[dict]) -> int:
     return n
 
 
+#: Energie der Gammas je Einfang höchstens Neutronenseparationsenergie × Faktor (Spielraum für Messfehler)
+MAX_ENERGY_SUM = 1.15
+#: σγ gilt als falsch, wenn es um mehr als diesen Faktor von ENDF/B abweicht (EGAF verwechselt teils b und mb)
+MAX_SIGMA_RATIO = 10.0
+
+
+def flag_implausible(recs: list[dict], sigma_ref: dict[str, float]) -> tuple[list[str], list[str]]:
+    """Unmögliche Werte mit ``…_flag: "?"`` kennzeichnen (sie bleiben stehen). Liefert die betroffenen Targets.
+
+    * ``per_capture``: Summe E·I aller Gammas eines Targets über der Neutronenseparationsenergie;
+    * ``sigma_capture_b``: mehr als Faktor 10 neben ENDF/B (``sigma_ref``).
+    """
+    by: dict[str, list[dict]] = defaultdict(list)
+    for r in recs:
+        by[r["target"]].append(r)
+    bad_i, bad_s = [], []
+    for t, lines in by.items():
+        sn = lines[0].get("capture_state_kev")
+        if sn and sum((r.get("per_capture") or 0.0) * r["energy_kev"] for r in lines) > MAX_ENERGY_SUM * sn:
+            bad_i.append(t)
+            for r in lines:
+                if r.get("per_capture") is not None:
+                    r["per_capture_flag"] = "?"
+        s, ref = lines[0].get("sigma_capture_b"), sigma_ref.get(t)
+        if s and ref and not 1 / MAX_SIGMA_RATIO <= s / ref <= MAX_SIGMA_RATIO:
+            bad_s.append(t)
+            for r in lines:
+                r["sigma_capture_b_flag"] = "?"
+    return sorted(bad_i, key=names.sort_key), sorted(bad_s, key=names.sort_key)
+
+
+def _endf_sigma(root: Path) -> dict[str, float]:
+    from ..fileformat import read_file
+    out = {}
+    for n in read_file(root / "nuclides.json")[1]:
+        for v in (n.get("values") or {}).get("sigma_capture_b") or []:
+            if str(v.get("source", "")).startswith("ENDF") and v.get("value"):
+                out[n["name"]] = float(v["value"])
+    return out
+
+
 def run(root: Path, src_dir: Path | None = None) -> dict:
     root = Path(root)
     d = data_dir(src_dir)
@@ -159,12 +200,14 @@ def run(root: Path, src_dir: Path | None = None) -> dict:
         if r:
             targets.add(r[0]["target"])
     n_k0 = _add_k0(root, recs)
+    bad_i, bad_s = flag_implausible(recs, _endf_sigma(root))
     n = common.replace_records(root, "prompt_gamma", SOURCE, recs)
     common.upsert_source(root, {**SOURCE_RECORD, "file_name": f"{d.name}/j_EGAF_*.json ({len(targets)} Dateien)",
                                 "retrieved_at": common.now()[:10]})
     prim = sum(1 for r in recs if r.get("primary"))
     summary = f"EGAF (lokal): {n} Prompt-Gammas für {len(targets)} Targets, davon {prim} primär" + \
-        (f", k0 aus PGAA-XLS für {n_k0}" if n_k0 else "")
+        (f", k0 aus PGAA-XLS für {n_k0}" if n_k0 else "") + \
+        (f"; unplausibel: Intensität je Einfang bei {len(bad_i)}, σγ bei {len(bad_s)} Targets" if bad_i or bad_s else "")
     common.log_import(root, SOURCE, summary)
     return {"lines": n, "targets": len(targets), "primary": prim, "k0": n_k0, "summary": summary}
 

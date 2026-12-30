@@ -1,0 +1,4 @@
+{"format": "nucdb/nuclides", "schema_version": "1.8.0",
+ "records": [
+{"decay_source": "ENSDF-LiveChart", "name": "Pt-182"}
+]}

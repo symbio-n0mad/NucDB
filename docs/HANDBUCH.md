@@ -102,7 +102,7 @@ nucdb convert "1 Ci/mmol" GBq/µmol # auch Masse (g, mg …), Molmasse, spez./mo
 nucdb plot --list                  # Plot-Vorlagen und plotbare Größen
 nucdb plot ba -o ba.png            # Plot als Bild (PNG, PDF, SVG)
 nucdb plot chart_decay -o k.dat    # … oder als Daten (CSV, gnuplot)
-nucdb validate [ORDNER]            # Datenbank prüfen
+nucdb validate [ORDNER]            # Datenbank prüfen, auch auf Plausibilität (--details: je Nuklid)
 nucdb editor                       # Editor (Extra gui)
 nucdb-chart karte.pdf              # eigene Nuklidkarte anzeigen (Extra chart)
 ```

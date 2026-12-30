@@ -89,6 +89,10 @@ def _rows(path: Path) -> list[dict]:
     return [dict(zip(cols, r)) for r in reader if r]
 
 
+#: Spielraum beim Erkennen von β⁺-Endpunkten in der Spalte der EC-Energien (keV)
+EC_ENERGY_TOL_KEV = 25.0
+
+
 def _spins(text) -> list[tuple[str, str]]:
     """Spinangabe → [(J, Parität)]; leer, wenn unbekannt oder nur Grenze („GE 4“, „HIGH J“)."""
     s = str(text or "")
@@ -228,6 +232,32 @@ def _xray_rows(g_path: Path) -> Counter:
     return Counter(_row_key(r) for r in _rows(x)) if x.is_file() else Counter()
 
 
+def _ec_energy(r: dict) -> float | None:
+    """EC-Energie eines Zweigs. Einzelne ENSDF-Datensätze (Rb-84, Tc-92, Cd-103) nennen stattdessen den
+    β⁺-Endpunkt, der 1022 keV tiefer liegt; erkannt am Q-Wert der Quelle: Q + E(Mutter) − E(Niveau)."""
+    e, q, lv = _f(r.get("energy_ec")), _f(r.get("q")), _f(r.get("daughter_level_energy"))
+    if e is None or q is None or lv is None or (r.get("p_energy_shift") or "").strip() or not _f(r.get("intensity_beta")):
+        return e
+    missing = q + (_f(r.get("p_energy")) or 0.0) - lv - e
+    return e + PAIR_THRESHOLD_KEV if abs(missing - PAIR_THRESHOLD_KEV) <= EC_ENERGY_TOL_KEV else e
+
+
+def _mark_repeated(lines: list[dict]) -> int:
+    """Doppelt platzierte Gammalinien kennzeichnen: ENSDF führt eine Linie, die zu zwei Übergängen passt, zweimal
+    mit voller Intensität. Die erste Zeile bleibt, wie sie ist; jede weitere bekommt ``repeated: true``."""
+    seen: set[tuple] = set()
+    n = 0
+    for r in lines:
+        if r.get("radiation") != "G" or not r.get("intensity"):
+            continue
+        k = (r["nuclide"], r.get("decay_mode"), r["energy_kev"], r["intensity"])
+        if k in seen:
+            r["repeated"] = True
+            n += 1
+        seen.add(k)
+    return n
+
+
 def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
     """CSV einer Strahlungsart → [(Strahlungsdatei, Datensatz ohne Nuklid, Rohzeile)]."""
     out = []
@@ -282,7 +312,7 @@ def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
             if rt == "bm":
                 emax, umax = _f(r.get("max_energy")), _f(r.get("unc_me_2"))
             else:
-                eec = _f(r.get("energy_ec"))
+                eec = _ec_energy(r)
                 emax = None if eec is None or eec <= PAIR_THRESHOLD_KEV else round(eec - PAIR_THRESHOLD_KEV, 4)
                 umax = _f(r.get("unc_eec"))
             ib = _pct(r.get("intensity_beta"))
@@ -431,6 +461,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
         keep = _strongest_weak(kind, by_nuclide.get((kind, name), []), lines)
         out[kind].extend(keep)
         n_weak += len(keep)
+    n_rep = _mark_repeated(out["decay_gamma"])
 
     common.upsert_source(root, {**SOURCE_RECORD, "file_name": f"{len(files)} CSV-Dateien (LiveChart-API)",
                                 "retrieved_at": common.now()[:10]})
@@ -450,6 +481,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
     write_file(root / "nuclides.json", "nuclides", recs)
     summary = (f"ENSDF/LiveChart: {len(files)} Dateien, Gamma/Röntgen {counts['decay_gamma']}, Alpha "
                f"{counts['decay_alpha']}, Beta {counts['decay_beta']}, Elektronen {counts['decay_electron']}; "
-               f"{sum(unmatched.values())} Zeilen ohne passenden Mutterzustand; {n_feed} Isomer-Fütterungen; {n_weak} schwache Linien behalten")
+               f"{sum(unmatched.values())} Zeilen ohne passenden Mutterzustand; {n_feed} Isomer-Fütterungen; {n_weak} schwache Linien behalten; "
+               f"{n_rep} doppelt platzierte Gammalinien gekennzeichnet")
     common.log_import(root, SOURCE, summary)
     return {"counts": counts, "unmatched": unmatched, "summary": summary}

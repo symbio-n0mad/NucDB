@@ -12,6 +12,15 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   eines Kerns gemeinsam nach Halbwertszeit, Spin und Energie zugeordnet, jeder höchstens einem Nuklid. In der
   verteilten Datenbank ändern sich die Strahlungsdaten von rund 60 Nukliden, 38 haben erstmals Gammalinien; alle übrigen
   bleiben gleich. Zustände, die NUBASE nicht führt (z. B. Pm-152 mit 13,8 min), fehlen weiterhin.
+- **Einzelne Datenfehler behoben (Datenstand 2026.12.5):** In-115m hatte 20-fach zu hohe Betaintensitäten, Pt-182 den
+  Zerfallsanteil 0,962 % statt 99,962 % (Druckfehler in NUBASE; jetzt aus ENSDF). Bei Rb-84, Tc-92 und Cd-103 nennt die Quelle den
+  β⁺-Endpunkt an der Stelle der EC-Energie: Endpunkte berichtigt, der fehlende Zweig von Rb-84 (12,6 %) ist da.
+- **Spezifikation 1.8 – Kennzeichen für Datenprobleme:** `repeated` bei Gammalinien, die ENSDF doppelt führt (161 Nuklide, beim
+  Addieren überspringen); in lokalen Datenbanken `per_capture_flag` und `sigma_capture_b_flag` bei unmöglichen EGAF-Werten.
+- **Aktivierungslinien** (lokale Datenbanken) nennen das Isomer, das zerfällt (`Co-60m` statt `Co-60` bei 10,5 min);
+  Eigenstrahlung des Targets (K-40, Lu-176 …) ist mit `target_decay` gekennzeichnet.
+- **`nucdb validate`** prüft auch die Plausibilität: Intensitäten gegen Zerfallsanteile, Energien gegen Q-Werte, Quellen
+  gegeneinander, Aktivierung und Einfang. Zusammengefasst je Prüfung, mit `--details` je Nuklid.
 
 ## 1.8.0 – 2026-12-28
 

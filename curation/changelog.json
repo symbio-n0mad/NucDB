@@ -1,0 +1,8 @@
+{"format": "nucdb/changelog", "schema_version": "1.8.0",
+ "records": [
+{"changed_at": "2026-12-29T23:54:50Z", "comment": "Quelle ENSDF-LiveChart – ENSDF nennt die Betaintensitäten je 100 β-Zerfälle; umgerechnet mit dem β-Anteil desselben Datensatzes (5,0 ± 0,7 %). Gegenprobe: I(497 keV) = 0,047 % je Zerfall", "file": "decay_beta", "new": "angelegt", "record": "In-115m 830 keV"},
+{"changed_at": "2026-12-29T23:54:52Z", "comment": "Quelle ENSDF-LiveChart – ENSDF nennt die Betaintensitäten je 100 β-Zerfälle; umgerechnet mit dem β-Anteil desselben Datensatzes (5,0 ± 0,7 %). Gegenprobe: I(497 keV) = 0,047 % je Zerfall", "file": "decay_beta", "new": "angelegt", "record": "In-115m 336.361 keV"},
+{"changed_at": "2026-12-29T23:54:54Z", "comment": "Quelle ENSDF-LiveChart – NUBASE2020 nennt B+=0.962 % (Druckfehler, Summe 1 %); ENSDF: EC+β+ 99,962 %, α 0,038 %", "field": "decay_source", "file": "decay_modes", "new": "Ir-182 0.99962, Os-178 0.00038", "record": "Pt-182"},
+{"changed_at": "2026-12-29T23:54:56Z", "comment": "Quelle NUBASE2020 – Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "old": "vorhanden", "record": "Pt-182 → Ir-182"},
+{"changed_at": "2026-12-29T23:54:57Z", "comment": "Quelle NUBASE2020 – Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "old": "vorhanden", "record": "Pt-182 → Os-178"}
+]}

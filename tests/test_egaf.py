@@ -153,3 +153,13 @@ def test_capture_in_tab(db, tmp_path, monkeypatch):
     assert "Einfangzustand" in texts and "Ag-109(n,γ)Ag-110: Einfang thermischer Neutronen" in texts
     assert t.show_for("Ag-109(n,γ)") and not t.show_for("Ag-107(n,γ)")   # Excel-Liste hat keine Niveaus
     t.close()
+
+
+def test_implausible_values_are_flagged():
+    def rec(t, e, i, s):
+        return {"target": t, "energy_kev": e, "per_capture": i, "sigma_capture_b": s, "capture_state_kev": 6000.0}
+    recs = [rec("Ag-109", 6000.0, 0.9, 3.0), rec("Ag-107", 6000.0, 1.5, 0.04), rec("Ag-107", 100.0, 0.1, 0.04)]
+    assert egaf.flag_implausible(recs, {"Ag-109": 2.5, "Ag-107": 40.0}) == (["Ag-107"], ["Ag-107"])
+    assert "per_capture_flag" not in recs[0] and "sigma_capture_b_flag" not in recs[0]
+    assert all(r["per_capture_flag"] == "?" and r["sigma_capture_b_flag"] == "?" for r in recs[1:])
+    assert recs[1]["per_capture"] == 1.5                                    # der Wert der Quelle bleibt

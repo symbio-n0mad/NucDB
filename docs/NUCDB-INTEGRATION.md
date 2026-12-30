@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.7** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0) · Stand 2026-12-28
+**Zu NucDB-Spezifikation 1.8** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0) · Stand 2026-12-28
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -30,6 +30,10 @@ Lese-API bleiben gleich. Zu tun ist:
 - **Strahlung beim falschen Isomer (Datenstand bis 2026.12.3, Tags bis `v1.8.0`):** Bei rund 60 Nukliden mit Isomeren
   standen ENSDF-Linien beim falschen Zustand oder fehlten (z. B. Tb-154, La-146, Sb-120m, Ta-178, Nb-89m). Behoben ab
   Datenstand 2026.12.4; Erwartungswerte in Tests für solche Nuklide prüfen.
+- **Gammalinien addieren (seit Spezifikation 1.8):** Linien mit `g.fields.get("repeated")` beim Summieren überspringen,
+  ENSDF führt sie doppelt (161 Nuklide, z. B. I-132, Lu-172). Ältere Datenstände haben das Kennzeichen nicht.
+- **Aktivierungslinien (seit Spezifikation 1.8, nur lokale Datenbanken):** `product` kann ein Isomer sein (`Co-60m`); Linien
+  mit `fields.get("target_decay")` sind Eigenstrahlung des Targets und gehören nicht in eine Aktivierungsrechnung.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.
 - **Erwartungswerte in Tests** neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).

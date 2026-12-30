@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="e2b37c530638660115fd96c5505fc47f430605a467df097361446993e87f72fd">
+<meta name="nucdb-source" content="52bb008afff69e08c4008777e863cf394f529a991ed178b4e16ffc24a8bf0e30">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -78,7 +78,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-einbinden-anleitung-fur-die-tools">NucDB einbinden – Anleitung für die Tools</h1>
-<p><strong>Zu NucDB-Spezifikation 1.7</strong> (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0) · Stand 2026-12-28</p>
+<p><strong>Zu NucDB-Spezifikation 1.8</strong> (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0) · Stand 2026-12-28</p>
 <p>Diese Datei sagt jedem Tool, <strong>was es ändern muss</strong>, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt <a href="spezifikation.html"><code>NUCDB-SPEC.md</code></a>; beide Dateien gehören zusammen.</p>
 <blockquote>
@@ -105,6 +105,10 @@ Lese-API bleiben gleich. Zu tun ist:</p>
 <li><strong>Strahlung beim falschen Isomer (Datenstand bis 2026.12.3, Tags bis <code>v1.8.0</code>):</strong> Bei rund 60 Nukliden mit Isomeren
   standen ENSDF-Linien beim falschen Zustand oder fehlten (z. B. Tb-154, La-146, Sb-120m, Ta-178, Nb-89m). Behoben ab
   Datenstand 2026.12.4; Erwartungswerte in Tests für solche Nuklide prüfen.</li>
+<li><strong>Gammalinien addieren (seit Spezifikation 1.8):</strong> Linien mit <code>g.fields.get("repeated")</code> beim Summieren überspringen,
+  ENSDF führt sie doppelt (161 Nuklide, z. B. I-132, Lu-172). Ältere Datenstände haben das Kennzeichen nicht.</li>
+<li><strong>Aktivierungslinien (seit Spezifikation 1.8, nur lokale Datenbanken):</strong> <code>product</code> kann ein Isomer sein (<code>Co-60m</code>); Linien
+  mit <code>fields.get("target_decay")</code> sind Eigenstrahlung des Targets und gehören nicht in eine Aktivierungsrechnung.</li>
 <li><strong>Quellenvermerk</strong> durch den neuen Text in 1.4 ersetzen.</li>
 <li><strong>Erwartungswerte in Tests</strong> neu festlegen: Halbwertszeiten kommen aus NUBASE2020, Linien aus ENSDF
   (Beispiele in 2.3 und 4).</li>

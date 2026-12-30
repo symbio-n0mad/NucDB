@@ -1,6 +1,6 @@
 # NucDB – Spezifikation der Nukliddatenbank
 
-**Version der Spezifikation: 1.7** · Stand 2026-12-28 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 ab 1.7.0, 1.7 ab 1.8.0
+**Version der Spezifikation: 1.8** · Stand 2026-12-30 · 1.4 und 1.5 umgesetzt ab `nucdb` 1.6.0, 1.6 ab 1.7.0, 1.7 ab 1.8.0
 Projekt: NucDB (`github.com/symbio-n0mad/NucDB`) · Daten: je Quelle (4.2, `DATA-LICENSE.md`) · Code: GPL-3.0-or-later
 
 Dieses Dokument richtet sich an **Konsumenten** der Datenbank: plotSPE, plotRDE/radonlab,
@@ -82,7 +82,7 @@ In flachen Datensätzen (Linien, Zerfallsarten) heißen die Begleitfelder `<feld
   - `"<"` oder `">"`: Ober- bzw. Untergrenze
   - `"~"`: Abschätzung
   - `"sys"`: aus Systematik abgeleitet
-  - `"?"`: unsicher zugeordnet
+  - `"?"`: unsicher zugeordnet, seit 1.8 auch: Wert der Quelle ist physikalisch unmöglich (4.9)
 - `<feld>_text`, optional: die Originalschreibweise der Quelle, z. B. `"5.2714(5) y"`.
 
 ### 3.3 Nuklidnamen
@@ -326,7 +326,7 @@ Gemeinsame Felder: `nuclide` (das **zerfallende** Nuklid), `energy_kev`, `energy
 
 | Datei | Zusätzliche Felder |
 |---|---|
-| `decay_gamma.json` | `radiation`: `G` (Gamma), `XK`/`XL` (Röntgen; `xray_line` in Schreibweise der Quelle, DDEP z. B. `Ka1`, `K'b1`, ENSDF z. B. `KA1`, `L`), `ANN` (511 keV aus β⁺, Intensität bis 2: zwei Quanten pro Positron). Optional: `origin` (aussendender Kern bzw. Atom), `energy_range_kev` [von, bis] bei Röntgengruppen, `multipolarity`, `conversion_coeff`, `decay_mode`. NAA-Daten stehen getrennt in `activation_gamma.json` (4.10) |
+| `decay_gamma.json` | `radiation`: `G` (Gamma), `XK`/`XL` (Röntgen; `xray_line` in Schreibweise der Quelle, DDEP z. B. `Ka1`, `K'b1`, ENSDF z. B. `KA1`, `L`), `ANN` (511 keV aus β⁺, Intensität bis 2: zwei Quanten pro Positron). Optional: `origin` (aussendender Kern bzw. Atom), `energy_range_kev` [von, bis] bei Röntgengruppen, `multipolarity`, `conversion_coeff`, `decay_mode`, seit 1.8 `repeated` (siehe unten). NAA-Daten stehen getrennt in `activation_gamma.json` (4.10) |
 | `decay_alpha.json` | optional `daughter_level_kev`, `beta_delayed: true` (β-verzögerte „long-range“ Alphas, z. B. beim Bi-212-Zerfall aus angeregtem Po-212) |
 | `decay_beta.json` | `type`: `B-` oder `B+`. **`energy_kev` ist die Endpunktenergie (= E_max)**, dazu `mean_energy_kev` (+ `_unc`), optional `transition` (ENSDF-Schreibweise: `A` erlaubt, `1NU` erstverboten nicht-unique, `1U`, `2U` … für Spektrenformen im LSC-Tool), `log_ft`, `daughter_level_kev`; bei β⁺ zusätzlich `ec_intensity` (EC-Anteil zum selben Niveau) |
 | `decay_electron.json` | `type`: `CE` (Konversion) oder `AU` (Auger), `shell` (z. B. `K`, `L`, `KLL`, `KLX`). Intensitäten können über 1 liegen (mehrere Auger-Elektronen pro Zerfall) |
@@ -337,6 +337,13 @@ Nuklid geführt, so wie in DDEP und ENSDF.
 Gammalinien werden vom angeregten Tochterkern ausgesandt (`origin`), gehören aber zum Zerfall des
 genannten Nuklids (`nuclide`). Linien aus dem Zerfall von Folgenukliden stehen bei diesen, nie bei
 der Mutter (Sr-90 hat keine Gammas; die 2186 keV gehören zu Y-90).
+
+**Doppelt platzierte Gammalinien** (seit 1.8): Passt eine gemessene Linie zu zwei Übergängen im Niveauschema, führt
+ENSDF sie zweimal, jeweils mit der vollen Intensität (Ir-194m2: 562,4 keV, zweimal 35 %). Die erste Zeile steht wie
+bisher in der Datei, jede weitere trägt `repeated: true`. Wer Intensitäten **addiert** (Dosisleistung, Energiebilanz,
+Summe in einem Energiefenster), überspringt Linien mit `g.fields.get("repeated")`, sonst zählen sie doppelt.
+Für das Niveauschema sind beide Zeilen nötig. Betroffen sind 161 Nuklide der verteilten Datenbank.
+Die wenigen Doppellinien von DDEP (nur lokal, alle unter 0,1 %) tragen kein Kennzeichen, weil DDEP die Intensität dort teils aufteilt.
 
 **Quellen der Zerfallsstrahlung:** Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
 In **lokalen** Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
@@ -452,6 +459,10 @@ Seit 1.5 optional (Quelle `EGAF`, mit Niveauschema):
 - `sigma_isotopic_b`, `sigma_isotopic_b_unc`: partieller Querschnitt bezogen auf das Isotop statt auf das Element
 - `sigma_capture_b`: gesamter thermischer Einfangquerschnitt des Targets
 - `multipolarity` (unsicher in Klammern), `mixing_ratio`, `conversion_coeff` (gesamt, berechnet)
+- seit 1.8 `per_capture_flag: "?"`: Die Gammas des Targets tragen zusammen mehr Energie (über 15 %), als beim Einfang frei
+  wird; die Intensitäten je Einfang sind so nicht möglich und nicht absolut verwendbar (24 Targets, z. B. H-2, Cd-110,
+  Zr-90). `sigma_capture_b_flag: "?"`: σγ weicht um mehr als Faktor 10 von ENDF/B ab (Dy-160, Xe-130, Tl-205, Hg-196, Mo-94).
+  Die Werte bleiben wie in der Quelle, die partiellen Querschnitte sind davon nicht betroffen
 - `k0_source`: EGAF nennt kein k0; `k0`/`k0_unc` stammen dann aus der genannten Quelle (`PGAA-XLS`, gleiche Linie)
 
 Quellen: `PGAA-XLS` (Excel-Tabelle, Herkunft nicht belegt) und seit 1.5 `EGAF` (Evaluated Gamma-ray
@@ -468,7 +479,10 @@ standen beide Listen nebeneinander; mit nur einer Quelle ändert sich nichts.
 Zerfallslinien von Aktivierungsprodukten, aber mit Werten **pro Target** statt pro Zerfall:
 `target` (z. B. `Al-27`), `product` (`Al-28`), `element`, `energy_kev` (+ `_unc`), `sigma_partial_b`
 (+ `_unc`, elementarer partieller Querschnitt σγ), `k0` (+ `_unc`), optional `half_life_s` und
-`half_life_text` des Produkts laut Quelle, `source`. Für die Neutronenaktivierungsanalyse; die Linien
+`half_life_text` des Produkts laut Quelle, `source`. `product` ist der Zustand, der zerfällt: Die Quelle nennt nur
+die Massenzahl, seit 1.8 ordnet der Import über die Halbwertszeit das Isomer zu (Co-59 → `Co-60m` mit 10,5 min).
+`target_decay: true` (seit 1.8): Die Linie entsteht nicht durch Aktivierung, sondern ist natürliche Strahlung des
+Targets (K-40, V-50, La-138, Lu-176, Th-232, U-235); `product` ist dann das Target. Für die Neutronenaktivierungsanalyse; die Linien
 pro Zerfall stehen weiterhin in `decay_gamma.json`. Python: `db.activation_gammas(element="Al")`.
 
 ### 4.11 `changelog.json`
@@ -820,3 +834,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.5 | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
 | 1.6 | 2026-12-19 | Effektive Anteile einer Mutter je Quelle zusammen höchstens 1 (4.6): Überschuss geht vom einzigen 100-%-Zweig ab, sonst anteilig; neue Attribute `DecayMode.normalized` und `DecayMode.branching_sum`. `nucdb chain --csv` hat die Spalte `normalized` am Ende. Format der Datenbank unverändert, voll kompatibel zu 1.5; nur Zahlenwerte von `effective_branching` ändern sich bei den betroffenen Müttern |
 | 1.7 | 2026-12-28 | Optionale Nuklidfelder `ddep_citation` (Literaturangabe je DDEP-Auswertung) und `ddep_updated` (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block `local` (4.1), Quellenfeld `source_date` (4.2), API `db.local_info` und Modul `nucdb.local_sources` (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6. Nachtrag 2026-12-30, ohne Formatänderung: Zuordnung der ENSDF-Zustände zu Isomeren berichtigt (4.7), Datenstand 2026.12.4 |
+| 1.8 | 2026-12-30 | Kennzeichen für Datenprobleme, alle optional: `repeated` bei doppelt platzierten Gammalinien (4.7), `per_capture_flag` und `sigma_capture_b_flag` bei unmöglichen EGAF-Werten (4.9), `target_decay` bei Eigenstrahlung des Targets (4.10). `product` der Aktivierungslinien nennt das zerfallende Isomer (4.10). `nucdb validate` prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.5 |

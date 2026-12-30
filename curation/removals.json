@@ -1,0 +1,5 @@
+{"format": "nucdb/removals", "schema_version": "1.8.0",
+ "records": [
+{"changed_at": "2026-12-29T23:54:56Z", "comment": "Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "key": ["Pt-182", "Ir-182", "B+", "NUBASE2020"]},
+{"changed_at": "2026-12-29T23:54:57Z", "comment": "Druckfehler der Quelle (B+ 0,962 statt 99,962 %); Zerfallswege aus ENSDF übernommen", "file": "decay_modes", "key": ["Pt-182", "Os-178", "A", "NUBASE2020"]}
+]}

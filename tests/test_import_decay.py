@@ -385,3 +385,30 @@ def test_packaged_db_isomer_radiation():
     db = NucDB(PACKAGE_DATA, overlay=False)
     for name in ("Tb-154", "Tb-154m", "Tb-154m2", "Sb-120m", "Ta-178", "Nb-89m", "Ho-156m2", "La-146", "La-146m"):
         assert db.gammas(name, radiation="G"), name
+
+
+def test_repeated_gammas_marked_once():
+    def g(e, i, **k):
+        return {"nuclide": "Ir-194m2", "radiation": "G", "decay_mode": "B-", "energy_kev": e, "intensity": i, **k}
+    lines = [g(562.4, 0.35), g(562.4, 0.35), g(562.4, 0.10), g(600.0, None), g(600.0, None), g(600.0, 0.2, radiation="XK")]
+    assert livechart._mark_repeated(lines) == 1
+    assert [bool(r.get("repeated")) for r in lines] == [False, True, False, False, False, False]
+
+
+def test_ec_energy_given_as_endpoint():
+    row = {"q": "2680", "daughter_level_energy": "880", "p_energy": "0", "intensity_beta": "12"}
+    assert livechart._ec_energy({**row, "energy_ec": "1800"}) == 1800.0
+    assert livechart._ec_energy({**row, "energy_ec": "778"}) == pytest.approx(778 + 1021.998, abs=0.01)     # wie Rb-84
+    assert livechart._ec_energy({**row, "energy_ec": "1500"}) == 1500.0                                     # nur abweichend
+    assert livechart._ec_energy({**row, "energy_ec": "778", "intensity_beta": ""}) == 778.0                 # reiner EC-Zweig
+
+
+def test_packaged_db_corrections():
+    from nucdb.locate import PACKAGE_DATA
+    db = NucDB(PACKAGE_DATA, overlay=False)
+    assert sum(b.intensity for b in db.betas("In-115m")) == pytest.approx(0.05, abs=0.001)
+    rb = [b for b in db.betas("Rb-84") if b.type == "B+"]
+    assert sorted(round(b.energy_kev) for b in rb) == [782, 1658] and all(b.mean_energy_kev for b in rb)
+    pt = {m.daughter: m.effective_branching for m in db.decay_modes("Pt-182")}
+    assert pt["Ir-182"] == pytest.approx(0.99962) and sum(pt.values()) == pytest.approx(1.0)
+    assert any(g.fields.get("repeated") for g in db.gammas("I-132"))

@@ -1,0 +1,5 @@
+{"format": "nucdb/decay_modes", "schema_version": "1.8.0",
+ "records": [
+{"branching": 0.00038, "branching_unc": 2e-05, "daughter": "Os-178", "mode": "A", "parent": "Pt-182", "source": "ENSDF-LiveChart"},
+{"branching": 0.99962, "branching_unc": 2e-05, "daughter": "Ir-182", "mode": "B+", "parent": "Pt-182", "source": "ENSDF-LiveChart"}
+]}

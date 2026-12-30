@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="4acdf6eefe00e10e8752924c0248f10e8df97753005f3f761b944e5175bb7c06">
+<meta name="nucdb-source" content="d451716340b3fdf8028898a795c57db7895764749703fb86641517003940c00e">
 <title>NucDB – Spezifikation</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -92,7 +92,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-spezifikation-der-nukliddatenbank">NucDB – Spezifikation der Nukliddatenbank</h1>
-<p><strong>Version der Spezifikation: 1.7</strong> · Stand 2026-12-28 · 1.4 und 1.5 umgesetzt ab <code>nucdb</code> 1.6.0, 1.6 ab 1.7.0, 1.7 ab 1.8.0
+<p><strong>Version der Spezifikation: 1.8</strong> · Stand 2026-12-30 · 1.4 und 1.5 umgesetzt ab <code>nucdb</code> 1.6.0, 1.6 ab 1.7.0, 1.7 ab 1.8.0
 Projekt: NucDB (<code>github.com/symbio-n0mad/NucDB</code>) · Daten: je Quelle (4.2, <code>DATA-LICENSE.md</code>) · Code: GPL-3.0-or-later</p>
 <p>Dieses Dokument richtet sich an <strong>Konsumenten</strong> der Datenbank: plotSPE, plotRDE/radonlab,
 ActivityPartitioner, das geplante LSC-Tool und NucOffice. Es kann in diesen Projekten direkt als
@@ -201,7 +201,7 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <li><code>"&lt;"</code> oder <code>"&gt;"</code>: Ober- bzw. Untergrenze</li>
 <li><code>"~"</code>: Abschätzung</li>
 <li><code>"sys"</code>: aus Systematik abgeleitet</li>
-<li><code>"?"</code>: unsicher zugeordnet</li>
+<li><code>"?"</code>: unsicher zugeordnet, seit 1.8 auch: Wert der Quelle ist physikalisch unmöglich (4.9)</li>
 <li><code>&lt;feld&gt;_text</code>, optional: die Originalschreibweise der Quelle, z. B. <code>"5.2714(5) y"</code>.</li>
 </ul>
 <h3 id="33-nuklidnamen">3.3 Nuklidnamen</h3>
@@ -558,7 +558,7 @@ Für Aktivitäts- und Kettenrechnungen immer <code>effective_branching</code> ve
 <tbody>
 <tr>
 <td><code>decay_gamma.json</code></td>
-<td><code>radiation</code>: <code>G</code> (Gamma), <code>XK</code>/<code>XL</code> (Röntgen; <code>xray_line</code> in Schreibweise der Quelle, DDEP z. B. <code>Ka1</code>, <code>K'b1</code>, ENSDF z. B. <code>KA1</code>, <code>L</code>), <code>ANN</code> (511 keV aus β⁺, Intensität bis 2: zwei Quanten pro Positron). Optional: <code>origin</code> (aussendender Kern bzw. Atom), <code>energy_range_kev</code> [von, bis] bei Röntgengruppen, <code>multipolarity</code>, <code>conversion_coeff</code>, <code>decay_mode</code>. NAA-Daten stehen getrennt in <code>activation_gamma.json</code> (4.10)</td>
+<td><code>radiation</code>: <code>G</code> (Gamma), <code>XK</code>/<code>XL</code> (Röntgen; <code>xray_line</code> in Schreibweise der Quelle, DDEP z. B. <code>Ka1</code>, <code>K'b1</code>, ENSDF z. B. <code>KA1</code>, <code>L</code>), <code>ANN</code> (511 keV aus β⁺, Intensität bis 2: zwei Quanten pro Positron). Optional: <code>origin</code> (aussendender Kern bzw. Atom), <code>energy_range_kev</code> [von, bis] bei Röntgengruppen, <code>multipolarity</code>, <code>conversion_coeff</code>, <code>decay_mode</code>, seit 1.8 <code>repeated</code> (siehe unten). NAA-Daten stehen getrennt in <code>activation_gamma.json</code> (4.10)</td>
 </tr>
 <tr>
 <td><code>decay_alpha.json</code></td>
@@ -579,6 +579,12 @@ Nuklid geführt, so wie in DDEP und ENSDF.</p>
 <p>Gammalinien werden vom angeregten Tochterkern ausgesandt (<code>origin</code>), gehören aber zum Zerfall des
 genannten Nuklids (<code>nuclide</code>). Linien aus dem Zerfall von Folgenukliden stehen bei diesen, nie bei
 der Mutter (Sr-90 hat keine Gammas; die 2186 keV gehören zu Y-90).</p>
+<p><strong>Doppelt platzierte Gammalinien</strong> (seit 1.8): Passt eine gemessene Linie zu zwei Übergängen im Niveauschema, führt
+ENSDF sie zweimal, jeweils mit der vollen Intensität (Ir-194m2: 562,4 keV, zweimal 35 %). Die erste Zeile steht wie
+bisher in der Datei, jede weitere trägt <code>repeated: true</code>. Wer Intensitäten <strong>addiert</strong> (Dosisleistung, Energiebilanz,
+Summe in einem Energiefenster), überspringt Linien mit <code>g.fields.get("repeated")</code>, sonst zählen sie doppelt.
+Für das Niveauschema sind beide Zeilen nötig. Betroffen sind 161 Nuklide der verteilten Datenbank.
+Die wenigen Doppellinien von DDEP (nur lokal, alle unter 0,1 %) tragen kein Kennzeichen, weil DDEP die Intensität dort teils aufteilt.</p>
 <p><strong>Quellen der Zerfallsstrahlung:</strong> Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
 In <strong>lokalen</strong> Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
 Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide haben
@@ -717,6 +723,10 @@ Zerfall. Ein Kern steht unter dem Namen seines Grundzustands: Das Niveau von Ba-
 <li><code>sigma_isotopic_b</code>, <code>sigma_isotopic_b_unc</code>: partieller Querschnitt bezogen auf das Isotop statt auf das Element</li>
 <li><code>sigma_capture_b</code>: gesamter thermischer Einfangquerschnitt des Targets</li>
 <li><code>multipolarity</code> (unsicher in Klammern), <code>mixing_ratio</code>, <code>conversion_coeff</code> (gesamt, berechnet)</li>
+<li>seit 1.8 <code>per_capture_flag: "?"</code>: Die Gammas des Targets tragen zusammen mehr Energie (über 15 %), als beim Einfang frei
+  wird; die Intensitäten je Einfang sind so nicht möglich und nicht absolut verwendbar (24 Targets, z. B. H-2, Cd-110,
+  Zr-90). <code>sigma_capture_b_flag: "?"</code>: σγ weicht um mehr als Faktor 10 von ENDF/B ab (Dy-160, Xe-130, Tl-205, Hg-196, Mo-94).
+  Die Werte bleiben wie in der Quelle, die partiellen Querschnitte sind davon nicht betroffen</li>
 <li><code>k0_source</code>: EGAF nennt kein k0; <code>k0</code>/<code>k0_unc</code> stammen dann aus der genannten Quelle (<code>PGAA-XLS</code>, gleiche Linie)</li>
 </ul>
 <p>Quellen: <code>PGAA-XLS</code> (Excel-Tabelle, Herkunft nicht belegt) und seit 1.5 <code>EGAF</code> (Evaluated Gamma-ray
@@ -730,7 +740,10 @@ standen beide Listen nebeneinander; mit nur einer Quelle ändert sich nichts.</p
 <p>Zerfallslinien von Aktivierungsprodukten, aber mit Werten <strong>pro Target</strong> statt pro Zerfall:
 <code>target</code> (z. B. <code>Al-27</code>), <code>product</code> (<code>Al-28</code>), <code>element</code>, <code>energy_kev</code> (+ <code>_unc</code>), <code>sigma_partial_b</code>
 (+ <code>_unc</code>, elementarer partieller Querschnitt σγ), <code>k0</code> (+ <code>_unc</code>), optional <code>half_life_s</code> und
-<code>half_life_text</code> des Produkts laut Quelle, <code>source</code>. Für die Neutronenaktivierungsanalyse; die Linien
+<code>half_life_text</code> des Produkts laut Quelle, <code>source</code>. <code>product</code> ist der Zustand, der zerfällt: Die Quelle nennt nur
+die Massenzahl, seit 1.8 ordnet der Import über die Halbwertszeit das Isomer zu (Co-59 → <code>Co-60m</code> mit 10,5 min).
+<code>target_decay: true</code> (seit 1.8): Die Linie entsteht nicht durch Aktivierung, sondern ist natürliche Strahlung des
+Targets (K-40, V-50, La-138, Lu-176, Th-232, U-235); <code>product</code> ist dann das Target. Für die Neutronenaktivierungsanalyse; die Linien
 pro Zerfall stehen weiterhin in <code>decay_gamma.json</code>. Python: <code>db.activation_gammas(element="Al")</code>.</p>
 <h3 id="411-changelogjson">4.11 <code>changelog.json</code></h3>
 <p>Felder: <code>changed_at</code>, <code>file</code>, <code>record</code>, <code>field</code>, <code>old</code>, <code>new</code>, <code>comment</code>.
@@ -1213,6 +1226,11 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <td>1.7</td>
 <td>2026-12-28</td>
 <td>Optionale Nuklidfelder <code>ddep_citation</code> (Literaturangabe je DDEP-Auswertung) und <code>ddep_updated</code> (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block <code>local</code> (4.1), Quellenfeld <code>source_date</code> (4.2), API <code>db.local_info</code> und Modul <code>nucdb.local_sources</code> (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6. Nachtrag 2026-12-30, ohne Formatänderung: Zuordnung der ENSDF-Zustände zu Isomeren berichtigt (4.7), Datenstand 2026.12.4</td>
+</tr>
+<tr>
+<td>1.8</td>
+<td>2026-12-30</td>
+<td>Kennzeichen für Datenprobleme, alle optional: <code>repeated</code> bei doppelt platzierten Gammalinien (4.7), <code>per_capture_flag</code> und <code>sigma_capture_b_flag</code> bei unmöglichen EGAF-Werten (4.9), <code>target_decay</code> bei Eigenstrahlung des Targets (4.10). <code>product</code> der Aktivierungslinien nennt das zerfallende Isomer (4.10). <code>nucdb validate</code> prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.5</td>
 </tr>
 </tbody>
 </table><footer>NucDB 1.8.0 · erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code></footer></main>

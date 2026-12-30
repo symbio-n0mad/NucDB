@@ -121,3 +121,22 @@ REAL = Path(__file__).parents[1] / "db-source"
 def test_real_files_parse():
     prompt = pgaa_xls.parse_lines(REAL / pgaa_xls.FILES["prompt"], kind="prompt")
     assert len(prompt) > 30000 and prompt[0]["target"] == "H-1"
+
+
+def _line(target, product, hl_s, text):
+    return {"target": target, "product": product, "energy_kev": 100.0, "half_life_s": hl_s, "half_life_text": text}
+
+
+def test_activation_product_by_half_life():
+    # erfundene Zeilen; Halbwertszeiten gerundet
+    hl = {"Co-59": None, "Co-60": 1.66e8, "Co-60m": 628.0, "K-40": 3.94e16, "K-41": None, "Lu-176": 1.17e18,
+          "Lu-177": 5.74e5, "Lu-177m": 1.386e7, "Zn-71": 144.0, "Zn-71m": 14900.0, "V-50": 8.6e24, "V-51": None}
+    lines = [_line("Co-59", "Co-60", 1.66e8, "5.27 Y"), _line("Co-59", "Co-60", 628.0, "10.467 M"),
+             _line("K-40", "K-41", 3.99e16, "1.265E+9 Y"), _line("Zn-70", "Zn-71", 14300.0, "3.96 H"),
+             _line("Lu-176", "Lu-177", 1.26e18, "6.73 D"), _line("Lu-176", "Lu-177", 5.81e5, "4.00E10 Y"),
+             _line("Co-59", "Co-60", 77.0, "77 S"), _line("V-50", "V-51", 4.4e24, "1.4E+17 Y")]
+    counts = pgaa_xls.assign_products(lines, hl)
+    assert [r["product"] for r in lines] == ["Co-60", "Co-60m", "K-40", "Zn-71m", "Lu-177", "Lu-176", "Co-60", "V-50"]
+    assert [bool(r.get("target_decay")) for r in lines] == [False, False, True, False, False, True, False, True]
+    assert lines[4]["half_life_s"] == pytest.approx(6.73 * 86400)          # Zahlenspalte vertauscht: Text gilt
+    assert counts == {"isomer": 2, "target_decay": 3, "unmatched": 1}
