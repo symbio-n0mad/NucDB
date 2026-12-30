@@ -2,7 +2,8 @@
 
 Quelle: ``All-nuclides_lara.zip`` von https://www.lnhb.fr/nuclides/ (eine Datei je Nuklid).
 Übernommen werden Halbwertszeit, Zerfallsarten mit Anteilen, Gamma-, Röntgen- und Alpha-Linien.
-Beta- und Elektronendaten enthalten die Lara-Dateien nicht; sie kommen aus ENSDF (LiveChart).
+Beta-Zweige enthalten die Lara-Dateien nicht; sie kommen aus ``All-nuclides_Ensdf.zip`` (:mod:`nucdb.importers.ddep_beta`),
+Elektronen (Konversion, Auger) aus ENSDF (LiveChart).
 
 Konventionen:
 
@@ -34,7 +35,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from .. import names, units
-from . import common
+from . import common, ddep_beta
 
 SOURCE = "DDEP"
 ARCHIVE = "All-nuclides_lara.zip"
@@ -42,6 +43,8 @@ URL = "https://www.lnhb.fr/nuclides/All-nuclides_lara.zip"
 #: Nuklidtabelle des LNHB: je Nuklid Band der Veröffentlichung ("in") und letzte Änderung ("lastEntry")
 TABLE = "nucleides.json"
 TABLE_URL = "https://www.lnhb.fr/nucleides.json"
+#: Dateien im Zwischenspeicher
+FILES = ((URL, ARCHIVE), (ddep_beta.URL, ddep_beta.ARCHIVE), (TABLE_URL, TABLE))
 #: Neuigkeiten des LNHB, darunter "DDEP upd: <Nuklide> (<Datum>)"
 RSS_URL = "https://www.lnhb.fr/LNHB_news.xml"
 #: Einzelne Lara-Datei, immer der neueste Stand
@@ -309,7 +312,7 @@ def check_updates(src_dir: Path, *, get=None) -> dict:
            "unknown_volumes": sorted({e["volume"] for e in re_.values() if e["volume"] and e["volume"] not in VOLUMES},
                                      key=lambda v: (len(v), v)),
            "news": news, "local_date": local_date, "remote_date": remote_date,
-           "archive": (Path(src_dir) / ARCHIVE).is_file()}
+           "archive": all((Path(src_dir) / a).is_file() for a in (ARCHIVE, ddep_beta.ARCHIVE))}
     res["up_to_date"] = res["archive"] and not (res["changed"] or res["new"] or res["removed"]) and bool(lo)
     return res
 
@@ -320,7 +323,7 @@ def update(src_dir: Path, *, get=None) -> list[Path]:
     src = Path(src_dir)
     src.mkdir(parents=True, exist_ok=True)
     written = []
-    for url, name in ((URL, ARCHIVE), (TABLE_URL, TABLE)):
+    for url, name in FILES:
         data, p = get(url), src / name
         if p.is_file() and p.read_bytes() == data:
             continue
@@ -332,7 +335,7 @@ def update(src_dir: Path, *, get=None) -> list[Path]:
 
 
 def fetch(src_dir: Path) -> None:
-    for url, name in ((URL, ARCHIVE), (TABLE_URL, TABLE)):
+    for url, name in FILES:
         p = Path(src_dir) / name
         if not p.is_file():
             common.download(url, p)
@@ -420,8 +423,14 @@ def run(root: Path, src_dir: Path) -> dict:
     common.mark_sum_lines(em_out["gamma"])
     n_g = common.replace_records(root, "decay_gamma", SOURCE, em_out["gamma"])
     n_a = common.replace_records(root, "decay_alpha", SOURCE, em_out["alpha"])
+    beta_file = src_dir / ddep_beta.ARCHIVE
+    betas, bad = ddep_beta.read(beta_file, known, modes_out) if beta_file.is_file() else ([], [])
+    n_b = common.replace_records(root, "decay_beta", SOURCE, betas)
+    ddep_beta.complete(root, SOURCE)
+    beta_text = f"{n_b} Betazweige" + (f" (β-Summe unstimmig, bleibt bei ENSDF: {', '.join(bad)})" if bad else "") \
+        if beta_file.is_file() else f"keine Betazweige ({ddep_beta.ARCHIVE} fehlt, neu laden)"
     summary = (f"DDEP: {len(meta)} Nuklide, {n_modes} Zerfallsarten, {n_g} Gamma-/Röntgenlinien, "
-               f"{n_a} Alphalinien; nur aus Mutter-Dateien: {', '.join(from_progeny) or '—'}; "
+               f"{n_a} Alphalinien, {beta_text}; nur aus Mutter-Dateien: {', '.join(from_progeny) or '—'}; "
                f"übersprungen: {', '.join(skipped) or '—'}")
     common.log_import(root, SOURCE, summary)
     return {"nuclides": len(meta), "skipped": skipped, "summary": summary}

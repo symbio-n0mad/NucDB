@@ -33,7 +33,7 @@ from pathlib import Path
 
 from .. import names
 from ..physics import PAIR_THRESHOLD_KEV
-from . import common
+from . import common, ddep_beta
 from .livechart_fetch import code
 
 SOURCE = "ENSDF-LiveChart"
@@ -477,6 +477,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
     for k in ("decay_gamma", "decay_alpha", "decay_beta", "decay_electron"):
         if k not in out:
             counts[k] = common.replace_records(root, k, SOURCE, [])
+    ddep_beta.complete(root, "DDEP")                 # nur lokale Datenbanken mit DDEP
     # ENSDF-Bearbeiter je Nuklid vermerken; decay_source nur, wo noch keine bevorzugte Quelle steht (DDEP)
     with_lines = {r["nuclide"] for recs in out.values() for r in recs}
     from ..fileformat import read_file, write_file

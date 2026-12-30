@@ -47,13 +47,13 @@ class LoadableSource:
 SOURCES: dict[str, LoadableSource] = {s.key: s for s in (
     LoadableSource(
         "DDEP", "ddep", "ddep",
-        "DDEP – Decay Data Evaluation Project (LNHB): Halbwertszeiten, Zerfallsarten, Gamma-, Röntgen- und Alphalinien",
+        "DDEP – Decay Data Evaluation Project (LNHB): Halbwertszeiten, Zerfallsarten, Gamma-, Röntgen- und Alphalinien, Betazweige",
         "download", "https://www.lnhb.fr/home/nuclear-data/nuclear-data-table/",
         "Bedingungen des LNHB (Auskunft 2026-12-24): Die Daten dürfen frei genutzt werden, aber nicht in Software, die "
         "verkauft wird. Sie dürfen nicht an andere weitergegeben werden, auch nicht in anderer Software. Wer DDEP-Werte "
         "zeigt oder verwendet, nennt je Nuklid die Quelle (Band der DDEP-Tabelle). Das LNHB bittet, die Daten aktuell "
         "zu halten (vergleichen: nucdb local check ddep).",
-        "NucDB lädt das Archiv All-nuclides_lara.zip und die Nuklidtabelle vom LNHB (unter 1 MB)."),
+        "NucDB lädt die Archive All-nuclides_lara.zip und All-nuclides_Ensdf.zip und die Nuklidtabelle vom LNHB (rund 1 MB)."),
     LoadableSource(
         "EGAF", "egaf", "egaf",
         "EGAF – Evaluated Gamma-ray Activation File: Prompt-Gammas nach Neutroneneinfang, mit Niveauschema",
@@ -126,6 +126,8 @@ def status(key: str) -> dict:
         out["source_date"] = (table.get("*") or {}).get("updated") or out["source_date"]
         if not (source_dir(key) / ddep.ARCHIVE).is_file():
             out["problem"] = f"{ddep.ARCHIVE} fehlt, bitte neu laden"
+        elif not (source_dir(key) / ddep.ddep_beta.ARCHIVE).is_file():       # vor NucDB 1.9 geladen
+            out["problem"] = "Betazweige fehlen noch, bitte neu laden"
     elif st and s.key == "EGAF":
         from .importers import egaf
         if egaf.data_dir() is None:

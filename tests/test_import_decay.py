@@ -321,16 +321,16 @@ def test_ddep_check_and_update(tmp_path):
     remote = [dict(e) for e in TABLE] + [{"element": "Na", "zNum": 11, "aNum": "22", "in": "26", "lastEntry": "2026-03-05", "type": "N"}]
     remote[0]["lastEntry"] = remote[1]["lastEntry"] = "2026-03-05"
     files = {ddep.TABLE_URL: json.dumps({"nucleides": remote}).encode(), ddep.RSS_URL: RSS.encode("iso-8859-1"),
-             ddep.URL: b"neu"}
+             ddep.URL: b"neu", ddep.ddep_beta.URL: b"beta"}
     res = ddep.check_updates(src, get=files.__getitem__)
     assert res["changed"] == ["Co-60"] and res["new"] == ["Na-22"] and not res["up_to_date"]
     assert res["local_date"] == "2026-01-02" and res["remote_date"] == "2026-03-05"
     assert res["news"] == [("2026-03-05", "DDEP upd: Co-60 (5/3/2026)")]          # ohne Vorlage und ältere
     assert "26" in res["unknown_volumes"] or "26" in ddep.VOLUMES
     written = ddep.update(src, get=files.__getitem__)
-    assert {p.name for p in written} == {ddep.ARCHIVE, ddep.TABLE}
+    assert {p.name for p in written} == {ddep.ARCHIVE, ddep.TABLE, ddep.ddep_beta.ARCHIVE}
     assert (src / ddep.ARCHIVE).read_bytes() == b"neu"
-    assert sorted(p.name for p in src.iterdir()) == [ddep.ARCHIVE, ddep.TABLE]     # keine Historie: alter Stand ersetzt
+    assert sorted(p.name for p in src.iterdir()) == sorted([ddep.ARCHIVE, ddep.TABLE, ddep.ddep_beta.ARCHIVE])     # keine Historie: alter Stand ersetzt
     assert ddep.update(src, get=files.__getitem__) == []                              # nichts Neues
     assert ddep.check_updates(src, get=files.__getitem__)["up_to_date"]
 
@@ -446,7 +446,7 @@ def test_packaged_db_nuclide_review():
     tc = max(db.betas("Tc-99"), key=lambda b: b.intensity)
     assert tc.mean_energy_kev == 98.51 and "mean_energy_kev_flag" not in tc.fields
     cl = next(b for b in db.betas("Cl-36") if b.type == "B-")
-    assert cl.fields["mean_energy_kev_flag"] == "~"
+    assert cl.fields["mean_energy_kev_flag"] == "~" and db.betas("Bi-210")[0].fields["mean_energy_kev_flag"] == "~"
     k = [g for g in db.gammas("Cs-137", radiation="XK")]
     assert [g.xray_line for g in k if g.fields.get("sum_line")] == ["KB"]
     ca = {e.shell: e for e in db.electrons("Ca-41")}

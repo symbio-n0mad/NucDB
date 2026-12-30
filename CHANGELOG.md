@@ -3,7 +3,16 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
-## Unveröffentlicht
+## 1.9.0 – 2026-12-30
+
+Daten inhaltlich geprüft und berichtigt (Datenstand 2026.12.7), bessere Betadaten in lokalen Datenbanken. Spezifikation **1.8**
+(voll kompatibel zu 1.7): Kennzeichen für Doppellinien, Sammelzeilen und genäherte Werte.
+
+- **Betazweige aus DDEP (lokale Datenbanken):** Endpunkte, Anteile und mittlere Energien von rund 155 Nukliden kommen jetzt aus DDEP
+  statt aus ENSDF. ENSDF rechnet verbotene Übergänge mit der erlaubten Spektrenform, dadurch war die mittlere Energie z. B. bei Cl-36,
+  Rb-87, Bi-210 und I-129 falsch. Unmögliche Werte der Quelle werden verworfen, Lücken aus ENSDF gefüllt (`note`). Wer DDEP schon selbst
+  geladen hat, lädt es einmal neu (`nucdb local load ddep`).
+- **Bi-210:** mittlere β-Energie in der verteilten Datenbank als genähert gekennzeichnet (Messungen liegen deutlich tiefer).
 
 - **Datenfehler behoben – Strahlung beim falschen Isomer (Datenstand 2026.12.4):** Der ENSDF-Import setzte „Energie 0“
   mit dem Grundzustand von NUBASE gleich, ohne Halbwertszeit und Spin zu prüfen. Halten beide Quellen verschiedene

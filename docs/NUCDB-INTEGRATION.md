@@ -1,6 +1,6 @@
 # NucDB einbinden – Anleitung für die Tools
 
-**Zu NucDB-Spezifikation 1.8** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0) · Stand 2026-12-28
+**Zu NucDB-Spezifikation 1.8** (Paket ab 1.2.0, Molmassen ab 1.4.0, Quellenwahl und Niveaus ab 1.6.0, gekürzte Zerfallsanteile ab 1.7.0, Quellen selbst laden ab 1.8.0, Kennzeichen für Datenprobleme ab 1.9.0) · Stand 2026-12-30
 
 Diese Datei sagt jedem Tool, **was es ändern muss**, um seine Nukliddaten aus NucDB zu beziehen.
 Das Format selbst beschreibt `NUCDB-SPEC.md`; beide Dateien gehören zusammen.
@@ -19,7 +19,7 @@ und nicht den Einsatz in verkaufter Software (Auskunft vom 2026-12-24, `DATA-LIC
 Lese-API bleiben gleich. Zu tun ist:
 
 - **Versionsangabe anheben:** Die Tags bis `v1.4.0` enthalten noch DDEP-Werte. Ab jetzt mindestens `@v1.5.0`
-  einbinden, besser `@v1.8.0` (Quellenwahl, gekürzte Zerfallsanteile, ohne doppelte Röntgenlinien, richtige Anteile eigener Zerfallswege), auch in Programmpaketen, die `nucdb/data` mitliefern.
+  einbinden, besser `@v1.9.0` (Quellenwahl, gekürzte Zerfallsanteile, ohne doppelte Röntgenlinien, richtige Isomer-Zuordnung, Kennzeichen für Sammelzeilen und genäherte Werte), auch in Programmpaketen, die `nucdb/data` mitliefern.
 - **Röntgenlinien doppelt (Datenstand 2026.12.2, Tags `v1.5.0` bis `v1.7.0`):** Dort steht jede ENSDF-Röntgenlinie
   zusätzlich als Gammalinie (`radiation == "G"`, gleiche Energie und Intensität wie die `XK`/`XL`-Zeile); die
   20 Nuklide der plotSPE-Bibliothek haben 192 statt 116 Linien. Behoben ab Datenstand 2026.12.3 (`v1.7.1`); bis zum Update
@@ -37,6 +37,9 @@ Lese-API bleiben gleich. Zu tun ist:
   Kennzeichen nicht: dort `KB` weglassen, wenn `KpB1` da ist, Auger-`K` neben `KLL` und `N+` neben `N`.
 - **Mittlere β-Energie (LSC, Dosis):** Bei `fields.get("mean_energy_kev_flag") == "~"` ist der Wert nur genähert (höher verbotene
   Übergänge, z. B. Cl-36). Tc-99 ist ab Datenstand 2026.12.6 berichtigt: 98,51 statt 84,6 keV.
+  Lokale Datenbanken mit DDEP enthalten ab Datenstand 2026.12.7 auch die Betazweige von DDEP (rund 155 Nuklide), meist mit besserer
+  mittlerer Energie. Tools müssen dafür nichts ändern: `db.betas()` liefert sie, `source` ist dann `DDEP`. `mean_energy_kev` kann bei
+  einzelnen schwachen Zweigen fehlen.
 - **Zerfallswege in lokalen Datenbanken mit DDEP:** `decay_modes()` enthält ab `nucdb` mit Spezifikation 1.8 auch Spontanspaltung und andere
   kleine Zweige, die DDEP nicht nennt. `source` kann sich deshalb innerhalb eines Nuklids unterscheiden, `daughter` kann `None` sein.
 - **Aktivierungslinien (seit Spezifikation 1.8, nur lokale Datenbanken):** `product` kann ein Isomer sein (`Co-60m`); Linien
@@ -75,11 +78,11 @@ ohne weitere Einrichtung.
 
 | Wann | Eintrag in `pyproject.toml` bzw. `requirements.txt` |
 |---|---|
-| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0` |
-| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.8.0-py3-none-any.whl` |
+| empfohlen | `nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0` |
+| alternativ: Wheel aus dem [GitHub-Release](https://github.com/symbio-n0mad/NucDB/releases) | `nucdb-1.9.0-py3-none-any.whl` |
 | beim Entwickeln an NucDB selbst | `pip install -e /pfad/zu/nc-database-editor` (nicht in die Abhängigkeitsliste schreiben) |
 
-Immer auf ein **Release-Tag** festlegen (`@v1.8.0`), nicht auf `main`. Ein Update auf `v1.x` ist
+Immer auf ein **Release-Tag** festlegen (`@v1.9.0`), nicht auf `main`. Ein Update auf `v1.x` ist
 nach Spezifikation 10 ohne Codeänderung möglich. Paketversion (Tag) und Spezifikation sind
 getrennt nummeriert: 1.3.0 bringt nur Plots und Werkzeuge und implementiert weiterhin
 Spezifikation 1.2; 1.4.0 implementiert Spezifikation 1.3 mit Molmassen und
@@ -87,7 +90,8 @@ Atomgewichten, 1.5.0 enthält keine DDEP-Werte mehr (Abschnitt 0), 1.6.0 impleme
 Spezifikation 1.4 mit der Quellenwahl (Abschnitt 1.6a) und 1.5 mit den Niveaus (Abschnitt 1.6b), 1.7.0 die
 Spezifikation 1.6 mit gekürzten Zerfallsanteilen (Abschnitt 1.6c); 1.7.1 behebt doppelte Röntgenlinien in den
 Daten (Abschnitt 0), 1.8.0 implementiert Spezifikation 1.7 (Quellen selbst laden, Abschnitt 0) und berichtigt die
-Anteile eigener Zerfallswege ohne Zerfallsart. Was sich ändert, steht in `CHANGELOG.md`.
+Anteile eigener Zerfallswege ohne Zerfallsart; 1.9.0 implementiert Spezifikation 1.8 und berichtigt viele Einzelwerte
+(Abschnitt 0). Was sich ändert, steht in `CHANGELOG.md`.
 
 ### 1.2 PyInstaller-Builds
 

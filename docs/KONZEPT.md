@@ -249,7 +249,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
    NUBASE-Daten (z. B. Verzweigungssumme ≠ 100 % bei Pt-182, Zn-54).
 3. **Etappe 3 – Importer DDEP + IAEA LiveChart (erledigt):**
    - DDEP (Lara-Archiv): 251 Nuklide (davon 17 nur aus Mutter-Dateien, z. B. Th-227, I-132, U-233),
-     T½, Zerfallsarten, Gamma/Röntgen, Alpha. α-Anteile in Lara gekürzt → als Rest berechnet.
+     T½, Zerfallsarten, Gamma/Röntgen, Alpha. α-Anteile in Lara gekürzt → als Rest berechnet. Betazweige aus `All-nuclides_Ensdf.zip` (seit 2026-12-30).
      Jahresdefinition DDEP = tropisches Jahr (aus Jahres- und Sekundenangaben bestätigt).
    - ENSDF über LiveChart-API (8902 Abfragen, Zwischenspeicher `db-source/livechart/`): alle Nuklide
      mit T½ ≥ 1 s, Gamma/Röntgen ≥ 0,1 %, Alpha, Beta⁻/⁺ (Endpunkt, Mittel, Übergangstyp),
@@ -356,8 +356,8 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7; Release 1.8.0 am 2026-12-28): siehe Abschnitt 17.
 15. **Inhaltliche Prüfung der Daten** (2026-12-30): Isomer-Zuordnung von ENSDF berichtigt, Aktivierungsprodukte dem Isomer
     zugeordnet, Kennzeichen für Doppellinien und unmögliche EGAF-Werte (Spezifikation 1.8), erste Kurationseinträge
-    (In-115m, Pt-182), Plausibilitätsprüfungen in `nucdb validate` (`src/nucdb/plausibility.py`); danach Detailprüfung häufig genutzter Nuklide (Cl-36, Pu-242, Tc-99 berichtigt, Sammelzeilen gekennzeichnet, DDEP-Zerfallswege ergänzt); Datenstand 2026.12.6.
-15. **Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC** (geplant 2026-12-29, Beginn nach der
+    (In-115m, Pt-182), Plausibilitätsprüfungen in `nucdb validate` (`src/nucdb/plausibility.py`); danach Detailprüfung häufig genutzter Nuklide (Cl-36, Pu-242, Tc-99 berichtigt, Sammelzeilen gekennzeichnet, DDEP-Zerfallswege ergänzt); lokal auch Betazweige aus DDEP (`importers/ddep_beta.py`); Datenstand 2026.12.7, Release 1.9.0 am 2026-12-30.
+16. **Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC** (geplant 2026-12-29, Beginn nach der
     Konsistenzprüfung des Bestands): siehe Abschnitt 18.
 
 ## 9. Spezifikation 1.0 (2026-11-24)
@@ -806,7 +806,7 @@ ist auch alles, was die Server der Herausgeber belastet oder lange Wartezeiten b
   Vergleich mit dem LNHB, Entfernen, Neu bauen); der Tab **Quellen** zeigt je Quelle „abgerufen“ und „bei der
   Herausgeberin“ (`source_date`, Spezifikation 4.2). Rohdaten unter `<Benutzerdaten>/nucdb-sources/<Quelle>/` mit
   `nucdb-state.json` (geladen am, Bedingungen angenommen am).
-- **Je Quelle:** DDEP lädt Archiv und Nuklidtabelle vom LNHB (zwei Abrufe); EGAF liest weiter aus pyEGAF (nichts kopiert,
+- **Je Quelle:** DDEP lädt zwei Archive (Lara, ENSDF-Format mit Betazweigen) und die Nuklidtabelle vom LNHB (drei Abrufe); EGAF liest weiter aus pyEGAF (nichts kopiert,
   fehlt pyEGAF später, meldet der Status das); PGAA übernimmt die vier Excel-Dateien aus einem Ordner des Nutzers.
   Programmpakete: DDEP geht, EGAF und PGAA nicht (pyEGAF bzw. xlrd fehlen dort).
 - **Noch offen:** ob der Excel-Download der IAEA dieselben Dateien und Spalten hat wie unsere Excel-Liste (nicht

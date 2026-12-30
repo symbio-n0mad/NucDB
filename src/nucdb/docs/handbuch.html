@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="cbf0800c5680540ae2542ec4ffda0268ced9348785a13a7c3fbc266e58017929">
+<meta name="nucdb-source" content="ac621badb6f97a0ed5bc116f3e5ad1573bea6e9e335952ac1a642c98e48053cd">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -65,7 +65,7 @@ footer { color:var(--muted); font-size:.85rem; margin-top:3rem; }
 </div>
 </nav>
 <main><h1 id="nucdb-handbuch">NucDB – Handbuch</h1>
-<p><strong>Paket 1.8.0 · Spezifikation 1.7</strong> · Stand 2026-12-28</p>
+<p><strong>Paket 1.9.0 · Spezifikation 1.8</strong> · Stand 2026-12-30</p>
 <p>NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
 Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
@@ -84,11 +84,11 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
 <tbody>
 <tr>
 <td>nur Lese-API und Kommandozeile (keine Abhängigkeiten)</td>
-<td><code>pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"</code></td>
+<td><code>pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"</code></td>
 </tr>
 <tr>
 <td>mit Editor und Plots</td>
-<td><code>pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"</code></td>
+<td><code>pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"</code></td>
 </tr>
 <tr>
 <td>Plots als Bild ohne Editor</td>
@@ -96,11 +96,11 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.</p>
 </tr>
 <tr>
 <td>eigene Nuklidkarte (große Bild-PDF)</td>
-<td><code>pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"</code> (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows)</td>
+<td><code>pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"</code> (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows)</td>
 </tr>
 <tr>
 <td>neuester Stand vor dem nächsten Release</td>
-<td>wie oben, aber <code>@main</code> statt <code>@v1.8.0</code></td>
+<td>wie oben, aber <code>@main</code> statt <code>@v1.9.0</code></td>
 </tr>
 <tr>
 <td>Entwicklung</td>
@@ -135,7 +135,7 @@ eine lokale mit Prompt-Gammas. <code>nucdb info</code> zeigt, welche geladen ist
 PGAA-Excel-Liste darf NucDB nicht mitliefern. Für den eigenen Gebrauch lädt man sie selbst, im Editor unter
 <strong>Datei → Quellen selbst laden …</strong> oder auf der Kommandozeile:</p>
 <pre><code class="language-bash">nucdb local                       # was geladen ist, wann, und der Stand bei der Herausgeberin
-nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung ein Download (unter 1 MB)
+nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung drei Dateien (rund 1 MB)
 nucdb local load egaf             # aus dem Paket pyEGAF (vorher: pip install pyEGAF)
 nucdb local load pgaa ~/Downloads/pgaa   # Excel-Dateien, die man selbst im Browser geladen hat
 nucdb local check ddep            # Stand mit dem LNHB vergleichen (nur auf diesen Befehl)
@@ -850,7 +850,9 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt <code>NUCDB_I18N_MISSING=datei
   (31 615 von 31 616 Linien wiedergefunden).</li>
 <li>Quellen mit <code>redistributable: false</code> (DDEP, PGAA, EGAF, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   <code>validate --distributable</code> meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
-  und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).</li>
+  und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %). Das gilt auch für Betazweige und ihre mittlere Energie: Für LSC- und
+  Dosisrechnungen ist die lokale Datenbank besser, „≈“ steht dort nur noch, wo auch DDEP nichts Genaueres nennt.
+  Wer DDEP vor Paket 1.9.0 geladen hat, lädt es einmal neu (<code>nucdb local</code> weist darauf hin).</li>
 <li><strong>DDEP</strong> (Bedingungen des LNHB in <code>DATA-LICENSE.md</code>: nicht in verkaufter Software, keine Weitergabe, Zitat je
   Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
   („Zitat DDEP“), ebenso <code>nucdb show</code>. <code>nucdb ddep-check</code> vergleicht <code>db-source/ddep</code> mit der Nuklidtabelle und den
@@ -908,5 +910,5 @@ Tool, das Werte anzeigt oder exportiert:</p>
 <p>Nukliddaten: NucDB, nach ENSDF (IAEA LiveChart of Nuclides), NUBASE2020, AME2020 und
 ENDF/B-VIII.1 (NNDC).</p>
 </blockquote>
-<p>Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.</p><footer>NucDB 1.8.0 · erzeugt aus <code>docs/HANDBUCH.md</code> mit <code>tools/build_docs.py</code></footer></main>
+<p>Wer Atomgewichte oder Molmassen von Elementen anzeigt, nennt zusätzlich „Atomgewichte: CIAAW (IUPAC)“.</p><footer>NucDB 1.9.0 · erzeugt aus <code>docs/HANDBUCH.md</code> mit <code>tools/build_docs.py</code></footer></main>
 </div><script src="search-index.js"></script><script src="search.js"></script></body></html>

@@ -35,7 +35,7 @@ def home(tmp_path, monkeypatch, dbdir):
 @pytest.fixture()
 def lnhb(monkeypatch):
     """Antworten des LNHB (erfunden); jeder Abruf wird mitgeschrieben."""
-    files = {ddep.URL: _archive(), ddep.TABLE_URL: json.dumps({"nucleides": TABLE}).encode(),
+    files = {ddep.URL: _archive(), ddep.ddep_beta.URL: _archive({}), ddep.TABLE_URL: json.dumps({"nucleides": TABLE}).encode(),
              ddep.RSS_URL: b"<rss><channel></channel></rss>"}
     calls = []
 
@@ -55,7 +55,7 @@ def test_terms_must_be_accepted(home, lnhb):
 def test_load_ddep_builds_local_database_used_by_default(home, lnhb):
     target = ls.load("DDEP", accept=True, log=lambda _s: None)
     assert target == locate.user_local_database()
-    assert sorted(lnhb[1]) == sorted([ddep.URL, ddep.TABLE_URL])
+    assert sorted(lnhb[1]) == sorted([ddep.URL, ddep.ddep_beta.URL, ddep.TABLE_URL])
     db = NucDB(overlay=False)
     assert db.location == target
     n = db.nuclide("Co-60")
@@ -74,7 +74,7 @@ def test_reload_replaces_old_state_without_history(home, lnhb):
     ls.load("ddep", accept=True, log=lambda _s: None)
     lnhb[0][ddep.URL] = _archive({k: v for k, v in LARA.items() if k != "Na-22"})
     ls.load("ddep", accept=True, log=lambda _s: None)
-    assert sorted(p.name for p in ls.source_dir("DDEP").iterdir()) == sorted([ddep.ARCHIVE, ddep.TABLE, ls.STATE])
+    assert sorted(p.name for p in ls.source_dir("DDEP").iterdir()) == sorted([ddep.ARCHIVE, ddep.ddep_beta.ARCHIVE, ddep.TABLE, ls.STATE])
     db = NucDB(overlay=False)
     assert db.nuclide("Co-60").decay_source == "DDEP" and db.nuclide("Na-22").decay_source != "DDEP"
 
@@ -93,7 +93,7 @@ def test_stale_when_base_changes_and_rebuild(home, lnhb):
         db = NucDB(overlay=False)
     assert db.local_info["stale"] and db.local_info["current_base_data_version"] == "2027.1.0"
     ls.build(log=lambda _s: None)                            # ohne Netz
-    assert len(lnhb[1]) == 2
+    assert len(lnhb[1]) == 3
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         db = NucDB(overlay=False)

@@ -637,7 +637,7 @@ def cmd_ddep_check(args) -> int:
         return 2
     _print_ddep_check(res, f" ({src})")
     if not res["archive"]:
-        print(f"  {ddep.ARCHIVE} fehlt")
+        print(f"  {ddep.ARCHIVE} oder {ddep.ddep_beta.ARCHIVE} fehlt")
     if res["up_to_date"]:
         print("Aktuell.")
         return 0

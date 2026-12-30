@@ -1,6 +1,6 @@
 # NucDB – Handbuch
 
-**Paket 1.8.0 · Spezifikation 1.7** · Stand 2026-12-28
+**Paket 1.9.0 · Spezifikation 1.8** · Stand 2026-12-30
 
 NucDB ist eine Nukliddatenbank für die Tools von NucOffice (plotSPE, plotRDE/radonlab,
 ActivityPartitioner, LSC-Tool): ein Ordner mit JSON-Dateien, eine Lese-API für Python, eine
@@ -13,11 +13,11 @@ Kommandozeile und ein Editor mit Plots. Jede Angabe trägt ihre Quelle.
 
 | Zweck | Befehl |
 |---|---|
-| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"` |
-| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"` |
+| nur Lese-API und Kommandozeile (keine Abhängigkeiten) | `pip install "nucdb @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"` |
+| mit Editor und Plots | `pip install "nucdb[gui] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"` |
 | Plots als Bild ohne Editor | Extra `plot` (matplotlib) |
-| eigene Nuklidkarte (große Bild-PDF) | `pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.8.0"` (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows) |
-| neuester Stand vor dem nächsten Release | wie oben, aber `@main` statt `@v1.8.0` |
+| eigene Nuklidkarte (große Bild-PDF) | `pip install "nucdb[gui,chart] @ git+https://github.com/symbio-n0mad/NucDB.git@v1.9.0"` (pymupdf, pyvips mit mitgelieferter libvips, auch unter Windows) |
+| neuester Stand vor dem nächsten Release | wie oben, aber `@main` statt `@v1.9.0` |
 | Entwicklung | `python3 -m venv .venv && .venv/bin/pip install -e '.[dev,gui,chart]'` |
 
 NucDB liegt **nicht auf PyPI**: `pip install 'nucdb[chart]'` allein findet nichts. Extras immer mit
@@ -54,7 +54,7 @@ PGAA-Excel-Liste darf NucDB nicht mitliefern. Für den eigenen Gebrauch lädt ma
 
 ```bash
 nucdb local                       # was geladen ist, wann, und der Stand bei der Herausgeberin
-nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung ein Download (unter 1 MB)
+nucdb local load ddep             # zeigt die Bedingungen des LNHB, nach Zustimmung drei Dateien (rund 1 MB)
 nucdb local load egaf             # aus dem Paket pyEGAF (vorher: pip install pyEGAF)
 nucdb local load pgaa ~/Downloads/pgaa   # Excel-Dateien, die man selbst im Browser geladen hat
 nucdb local check ddep            # Stand mit dem LNHB vergleichen (nur auf diesen Befehl)
@@ -672,7 +672,9 @@ Was zur Laufzeit trotzdem deutsch bleibt, sammelt `NUCDB_I18N_MISSING=datei nucd
   (31 615 von 31 616 Linien wiedergefunden).
 - Quellen mit `redistributable: false` (DDEP, PGAA, EGAF, ENSDF-LEVELS) gelangen nie in die verteilte Datenbank;
   `validate --distributable` meldet sie als Fehler. In der lokalen Datenbank hat DDEP Vorrang vor ENSDF
-  und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %).
+  und NUBASE, deshalb weichen dort einzelne Werte ab (K-40: 10,34 % statt 10,66 %). Das gilt auch für Betazweige und ihre mittlere Energie: Für LSC- und
+  Dosisrechnungen ist die lokale Datenbank besser, „≈“ steht dort nur noch, wo auch DDEP nichts Genaueres nennt.
+  Wer DDEP vor Paket 1.9.0 geladen hat, lädt es einmal neu (`nucdb local` weist darauf hin).
 - **DDEP** (Bedingungen des LNHB in `DATA-LICENSE.md`: nicht in verkaufter Software, keine Weitergabe, Zitat je
   Nuklid, aktueller Stand): Der Editor zeigt bei DDEP-Nukliden die Veröffentlichung der Auswertung in der Kopfzeile
   („Zitat DDEP“), ebenso `nucdb show`. `nucdb ddep-check` vergleicht `db-source/ddep` mit der Nuklidtabelle und den

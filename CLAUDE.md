@@ -27,7 +27,7 @@ plotSPE, plotRDE/radonlab, ActivityPartitioner.
   `gui/local_sources_dialog.py`): Rohdaten `<Benutzerdaten>/nucdb-sources/`, lokale Datenbank des Nutzers
   `<Benutzerdaten>/nucdb-local/` (Fundort vor NucOffice); nur nach Annahme der Bedingungen, keine Historie alter Stände.
   Neue solche Quellen in `SOURCES` eintragen. Tests nie gegen den echten Benutzerordner (`locate._user_data_root` umlenken).
-- Spezifikation ist 1.8, noch nicht veröffentlicht (1.7 mit Paket 1.8.0; `docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
+- Spezifikation ist 1.8 (veröffentlicht mit Paket 1.9.0; `docs/NUCDB-SPEC.md`, Zusagen in Abschnitt 10): innerhalb 1.x nichts
   umbenennen/entfernen, nur ergänzen (MINOR). Bei jeder Änderung auch `docs/NUCDB-INTEGRATION.md`
   prüfen und `tools/build_docs.py` laufen lassen (HTML mit Formeln, Suche, API-Referenz nach `src/nucdb/docs/`,
   wird mitgeliefert; `tests/test_docs.py` merkt veraltete HTML). Rechenwege und Formeln: `docs/PHYSIK.md` (bei Änderungen

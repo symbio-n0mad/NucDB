@@ -1,14 +1,14 @@
 {
- "created_at": "2026-12-30T00:44:23Z",
- "data_version": "2026.12.6",
+ "created_at": "2026-12-30T01:30:20Z",
+ "data_version": "2026.12.7",
  "files": {
   "activation_gamma.json": {
    "records": 0,
    "sha256": "936b098e2174e89c610369efdda33fed8c4df64069924c64a01d33812057ddc0"
   },
   "changelog.json": {
-   "records": 13,
-   "sha256": "d31131e2b1080847e1c5f91609988dcac8745f6050c1fc3e2bb8799309802025"
+   "records": 14,
+   "sha256": "60d128420954688281e47450696d78e7ed9eb6a56140d0046fcf21f0e572001d"
   },
   "decay_alpha.json": {
    "records": 1212,
@@ -16,7 +16,7 @@
   },
   "decay_beta.json": {
    "records": 18118,
-   "sha256": "9e40bd53bf46150c39457563eb86bdfa1bd99adc88231a658cd7f1d5847c4c88"
+   "sha256": "16bb1240f358893f6d147635775fb2bd525365ef00f90692381676281b8b4cdf"
   },
   "decay_electron.json": {
    "records": 24146,
