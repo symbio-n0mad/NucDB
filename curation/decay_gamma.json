@@ -1,0 +1,5 @@
+{"format": "nucdb/decay_gamma", "schema_version": "1.8.0",
+ "records": [
+{"decay_mode": "EC+B+", "energy_kev": 511.0, "intensity": 3.32e-05, "intensity_unc": 2.2e-06, "note": "2 × β⁺-Intensität nach Pierson, Phys. Rev. 159 (1967) 951: (0,00166 ± 0,00011) % Positronen je Zerfall; ENSDF nennt 0,028 %", "nuclide": "Cl-36", "radiation": "ANN", "source": "ENSDF-LiveChart"},
+{"conversion_coeff": 11.36, "decay_mode": "A", "energy_kev": 103.5, "energy_kev_unc": 0.04, "intensity": 2.53e-05, "intensity_unc": 1.2e-06, "multipolarity": "[E2]", "note": "Zehnerfehler in ENSDF (0,0253 %) berichtigt; Bilanz desselben Datensatzes: 0,031 % Zufluss / (1 + 11,36) = 0,0025 %", "nuclide": "Pu-242", "radiation": "G", "source": "ENSDF-LiveChart"}
+]}

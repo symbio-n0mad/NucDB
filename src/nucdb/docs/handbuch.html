@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="abfb5e75f9699dfc07439b111de3abf0fc77ed0995a0e7f343c8ef47abe6d26c">
+<meta name="nucdb-source" content="cbf0800c5680540ae2542ec4ffda0268ced9348785a13a7c3fbc266e58017929">
 <title>NucDB – Handbuch</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -709,7 +709,11 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
   eigene Werte lassen sich im Datenfeld eintragen.</li>
 <li><strong>Einfangquerschnitt</strong> (<code>sigma_capture_b</code>): σ(n,γ) bei 0,0253 eV (2200 m/s) aus ENDF/B-VIII.1,
   von NucDB aus den Resonanzparametern berechnet (0 K, Abschnitt 7). In der lokalen Datenbank
-  stehen zusätzlich die PGAA-Werte (<em>Ansicht → Werte aller Quellen zeigen</em>); bevorzugt ist ENDF.</li>
+  stehen zusätzlich die PGAA-Werte (<em>Ansicht → Werte aller Quellen zeigen</em>); bevorzugt ist ENDF.
+  „≈ geschätzt“ im Reiter <em>Werte</em> heißt: ENDF hat für das Nuklid (z. B. Ca-41) keine gemessenen Resonanzen, der Wert ist nur grob.</li>
+<li><strong>Hinweise bei Linien:</strong> In der Spalte <em>Notiz</em> steht „Summe der Einzellinien“ bei Sammelzeilen (Röntgen <code>KB</code>, Auger <code>K</code>, Konversion
+  <code>N+</code>) und „doppelt geführt“ bei doppelt platzierten Gammalinien; beide nicht mitaddieren. „≈“ vor E_mittel heißt: mit erlaubter
+  Spektrenform genähert, bei höher verbotenen Übergängen wie Cl-36 merklich ungenau.</li>
 <li><strong>Export:</strong> Bild (PNG, PDF, SVG) oder Daten. <code>.csv</code> hat eine Kopfzeile mit den Spaltennamen,
   <code>.dat</code> ist für gnuplot gedacht (Leerraum getrennt, Kopf mit <code>#</code>, fehlende Werte <code>NaN</code>):</li>
 </ul>

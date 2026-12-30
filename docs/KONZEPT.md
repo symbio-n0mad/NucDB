@@ -356,7 +356,7 @@ F7 (keine Benutzer), F8 (NucDB, GPL-3.0, HTML-Doku). Neue/offene Fragen siehe Ab
     *Datei → Quellen selbst laden …*, lokale Datenbank des Nutzers, Spezifikation 1.7; Release 1.8.0 am 2026-12-28): siehe Abschnitt 17.
 15. **Inhaltliche Prüfung der Daten** (2026-12-30): Isomer-Zuordnung von ENSDF berichtigt, Aktivierungsprodukte dem Isomer
     zugeordnet, Kennzeichen für Doppellinien und unmögliche EGAF-Werte (Spezifikation 1.8), erste Kurationseinträge
-    (In-115m, Pt-182), Plausibilitätsprüfungen in `nucdb validate` (`src/nucdb/plausibility.py`); Datenstand 2026.12.5.
+    (In-115m, Pt-182), Plausibilitätsprüfungen in `nucdb validate` (`src/nucdb/plausibility.py`); danach Detailprüfung häufig genutzter Nuklide (Cl-36, Pu-242, Tc-99 berichtigt, Sammelzeilen gekennzeichnet, DDEP-Zerfallswege ergänzt); Datenstand 2026.12.6.
 15. **Etappe 12 – Spaltausbeuten, Strahlenschutz, Abschirmung, Beta/LSC** (geplant 2026-12-29, Beginn nach der
     Konsistenzprüfung des Bestands): siehe Abschnitt 18.
 

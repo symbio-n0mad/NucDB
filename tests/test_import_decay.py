@@ -412,3 +412,44 @@ def test_packaged_db_corrections():
     pt = {m.daughter: m.effective_branching for m in db.decay_modes("Pt-182")}
     assert pt["Ir-182"] == pytest.approx(0.99962) and sum(pt.values()) == pytest.approx(1.0)
     assert any(g.fields.get("repeated") for g in db.gammas("I-132"))
+
+
+def test_sum_lines_marked_beside_their_parts():
+    from nucdb.importers.common import mark_sum_lines
+
+    def x(kind, label, e=10.0, nuc="Ca-41"):
+        key = "xray_line" if kind.startswith("X") else "shell"
+        return {"nuclide": nuc, "decay_mode": "EC", "radiation" if kind.startswith("X") else "type": kind, key: label,
+                "energy_kev": e, "intensity": 0.1}
+    lines = [x("XK", "KA1"), x("XK", "KB"), x("XK", "KpB1"), x("XK", "KB", nuc="K-40"),      # K-40: KB steht allein
+             x("AU", "K"), x("AU", "KLL"), x("AU", "L"),
+             x("CE", "N+", 661.4), x("CE", "N", 661.4), x("CE", "O", 661.6), x("CE", "N+", 283.0),    # 283: ohne N
+             x("XK", "KTot", nuc="U-235"), x("XK", "Kb1", nuc="U-235"), x("XL", "LTot", nuc="U-235")]
+    assert mark_sum_lines(lines) == 4
+    assert [(r["nuclide"], r.get("xray_line") or r.get("shell"), r["energy_kev"]) for r in lines if r.get("sum_line")] == [
+        ("Ca-41", "KB", 10.0), ("Ca-41", "K", 10.0), ("Ca-41", "N+", 661.4), ("U-235", "KTot", 10.0)]
+
+
+def test_ddep_branch_rounded_to_zero_is_unknown():
+    a, b = ddep._fix_modes([{"mode": "A", "daughter": "Hg-206", "pct": "0", "text": "(alpha)"},
+                            {"mode": "B-", "daughter": "Bi-210", "pct": "100", "text": "(B-)"}])
+    assert "branching" not in a and a["branching_flag"] == "?" and b["branching"] == 1.0
+
+
+def test_packaged_db_nuclide_review():
+    from nucdb.locate import PACKAGE_DATA
+    db = NucDB(PACKAGE_DATA, overlay=False)
+    (bp,) = [b for b in db.betas("Cl-36") if b.type == "B+"]
+    (ann,) = db.gammas("Cl-36", radiation="ANN")
+    assert bp.intensity == pytest.approx(1.66e-5) and ann.intensity == pytest.approx(2 * bp.intensity)
+    assert next(g for g in db.gammas("Pu-242") if g.energy_kev == 103.5).intensity == pytest.approx(2.53e-5)
+    tc = max(db.betas("Tc-99"), key=lambda b: b.intensity)
+    assert tc.mean_energy_kev == 98.51 and "mean_energy_kev_flag" not in tc.fields
+    cl = next(b for b in db.betas("Cl-36") if b.type == "B-")
+    assert cl.fields["mean_energy_kev_flag"] == "~"
+    k = [g for g in db.gammas("Cs-137", radiation="XK")]
+    assert [g.xray_line for g in k if g.fields.get("sum_line")] == ["KB"]
+    ca = {e.shell: e for e in db.electrons("Ca-41")}
+    assert ca["K"].fields.get("sum_line") and sum(ca[s].intensity for s in ("KLL", "KLX", "KXY")) == pytest.approx(ca["K"].intensity)
+    assert db.nuclide("Ca-41").preferred("sigma_capture_b").flag == "~"
+    assert db.nuclide("Co-59").preferred("sigma_capture_b").flag is None

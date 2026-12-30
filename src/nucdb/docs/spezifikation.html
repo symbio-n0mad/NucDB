@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="d451716340b3fdf8028898a795c57db7895764749703fb86641517003940c00e">
+<meta name="nucdb-source" content="27fa97e0c03bfd733f5be9a02cc7c1888fa2ed354834237d92d82cc1015e4740">
 <title>NucDB – Spezifikation</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -373,6 +373,8 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <li><code>source_date</code> (seit 1.7, optional): Stand der Daten bei der Herausgeberin, soweit sie ihn nennt (DDEP: letzte
   Änderung laut Nuklidtabelle des LNHB). Tools zeigen <code>retrieved_at</code> und <code>source_date</code>, damit der Nutzer sieht, wie
   aktuell eine Quelle ist; NucDB prüft das nie von sich aus.</li>
+<li><code>decay_modes_partial</code> (seit 1.8, optional): <code>true</code>, wenn die Quelle bei den Zerfallsarten nur Hauptzweige nennt (DDEP).
+  Die Lese-API ergänzt dann die fehlenden (4.6).</li>
 </ul>
 <h3 id="43-quantitiesjson">4.3 <code>quantities.json</code></h3>
 <p>Felder: <code>quantity</code>, <code>unit</code>, <code>dtype</code> (<code>real</code> | <code>int</code> | <code>text</code>), <code>description</code>.</p>
@@ -424,7 +426,7 @@ Th-232-Kette gebildet, das steckt nicht in seinen Linienintensitäten.</p>
 <tr>
 <td><code>sigma_capture_b</code></td>
 <td>b</td>
-<td>ENDF/B-VIII.1 (553 Nuklide, bei 0,0253 eV); in lokalen Datenbanken zusätzlich PGAA-Excel (4.12)</td>
+<td>ENDF/B-VIII.1 (553 Nuklide, bei 0,0253 eV); seit 1.8 <code>flag: "~"</code> bei 51 kurzlebigen bzw. nicht gemessenen Nukliden (z. B. Ca-41), deren ENDF-Datei nur künstliche Resonanzen mit mittleren Parametern enthält: grobe Schätzung, kein Messwert; in lokalen Datenbanken zusätzlich PGAA-Excel (4.12)</td>
 </tr>
 <tr>
 <td><code>g_factor_westcott</code></td>
@@ -516,6 +518,12 @@ angegebenen Tochter führt. Beim Hauptzweig werden die Teilzweige mit anderer To
 (Li-11: <code>B-</code> → Be-11 effektiv 6 %). Teilzweige mit derselben Tochter wie ihr Hauptzweig sind nur
 Information (<code>informational</code>) und zählen in Ketten nicht doppelt. Konsumenten, die Ketten oder
 Aktivitäten rechnen, verwenden <strong>immer</strong> <code>effective_branching</code>.</p>
+<p><strong>Ergänzte Zweige</strong> (seit 1.8): Manche Quellen nennen nur die Hauptzweige; sie tragen in <code>sources.json</code>
+<code>decay_modes_partial: true</code> (derzeit DDEP, also nur lokale Datenbanken). Ist eine solche Quelle bevorzugt, ergänzt
+<code>decay_modes()</code> die fehlenden Zweige aus den übrigen Quellen: Spontanspaltung (Cf-252 3,1 %, Cm-246, Pu-242, U-238 …),
+Clusterzerfall, β⁻n. Übernommen werden nur bekannte Anteile, keine Obergrenzen (<code>&lt;</code>), je Zerfallsart aus einer Quelle; β⁺ und EC gelten
+dabei als eine Art. Ein Zweig, dessen Anteil die bevorzugte Quelle nicht kennt, wird ersetzt (Pb-210: α 1,9·10⁻⁸). Ergänzte
+Zweige behalten ihre <code>source</code>; Teilzweige und Kürzung (nächster Absatz) rechnen über alle Zweige zusammen (Cf-252: α effektiv 0,969).</p>
 <p><strong>Gekürzte Anteile</strong> (seit 1.6): Ergeben die effektiven Anteile einer Mutter aus einer Quelle zusammen mehr
 als 1 (mehr als 10⁻⁶ darüber), kürzt die Lese-API sie auf 1. NUBASE schreibt einen beherrschenden Zweig oft als
 100 % („≈ 100“, also der Rest) und nennt kleine Zweige dazu (Co-60m: IT 100 %, β⁻ 0,25 %). Gibt es genau
@@ -585,6 +593,42 @@ bisher in der Datei, jede weitere trägt <code>repeated: true</code>. Wer Intens
 Summe in einem Energiefenster), überspringt Linien mit <code>g.fields.get("repeated")</code>, sonst zählen sie doppelt.
 Für das Niveauschema sind beide Zeilen nötig. Betroffen sind 161 Nuklide der verteilten Datenbank.
 Die wenigen Doppellinien von DDEP (nur lokal, alle unter 0,1 %) tragen kein Kennzeichen, weil DDEP die Intensität dort teils aufteilt.</p>
+<p><strong>Sammelzeilen</strong> (seit 1.8): ENSDF nennt neben den Einzellinien auch deren Summe. Solche Zeilen tragen <code>sum_line: true</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Zeile</th>
+<th>enthält</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Röntgen <code>KB</code></td>
+<td><code>KpB1</code> + <code>KpB2</code></td>
+</tr>
+<tr>
+<td>Auger <code>K</code></td>
+<td><code>KLL</code> + <code>KLX</code> + <code>KXY</code></td>
+</tr>
+<tr>
+<td>Konversion <code>N+</code></td>
+<td><code>N</code> + <code>O</code> + …; über 1022 keV teils auch innere Paarbildung</td>
+</tr>
+<tr>
+<td>Röntgen <code>KTot</code>, <code>LTot</code> (DDEP, nur lokal)</td>
+<td>alle K- bzw. L-Linien</td>
+</tr>
+</tbody>
+</table>
+<p>Wer Intensitäten addiert, überspringt sie wie <code>repeated</code>; sonst ist z. B. die K-Röntgenintensität rund 20 % zu hoch. Das
+Kennzeichen steht nur, wenn Einzellinien vorhanden sind. Eine Sammelzeile ohne Einzellinien (Importgrenze) ist die einzige
+Angabe und zählt mit. In der verteilten Datenbank betrifft das 1357 Nuklide bei Röntgenlinien und 1373 bei Elektronen.</p>
+<pre><code class="language-python">summe = sum(x.intensity or 0 for x in db.gammas(&quot;Cs-137&quot;, radiation=&quot;XK&quot;)
+            if not (x.fields.get(&quot;sum_line&quot;) or x.fields.get(&quot;repeated&quot;)))
+</code></pre>
+<p><strong>Mittlere β-Energie</strong> (seit 1.8): <code>mean_energy_kev_flag: "~"</code> steht bei höher verbotenen, nicht-uniquen Übergängen (<code>2NU</code>,
+<code>3NU</code> …). ENSDF rechnet deren mittlere Energie mit der erlaubten Spektrenform, der wahre Wert kann deutlich abweichen (Cl-36:
+251 keV). Für Tc-99 steht der Messwert 98,51 keV in der Datenbank (ENSDF: 84,6 keV), dort ohne Kennzeichen.</p>
 <p><strong>Quellen der Zerfallsstrahlung:</strong> Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
 In <strong>lokalen</strong> Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
 Nuklide Gamma-, Röntgen- und Alphalinien sowie Zerfallsarten; diese Nuklide haben
@@ -1230,7 +1274,7 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.</p>
 <tr>
 <td>1.8</td>
 <td>2026-12-30</td>
-<td>Kennzeichen für Datenprobleme, alle optional: <code>repeated</code> bei doppelt platzierten Gammalinien (4.7), <code>per_capture_flag</code> und <code>sigma_capture_b_flag</code> bei unmöglichen EGAF-Werten (4.9), <code>target_decay</code> bei Eigenstrahlung des Targets (4.10). <code>product</code> der Aktivierungslinien nennt das zerfallende Isomer (4.10). <code>nucdb validate</code> prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.5</td>
+<td>Kennzeichen für Datenprobleme, alle optional: <code>repeated</code> bei doppelt platzierten Gammalinien (4.7), <code>per_capture_flag</code> und <code>sigma_capture_b_flag</code> bei unmöglichen EGAF-Werten (4.9), <code>target_decay</code> bei Eigenstrahlung des Targets (4.10). <code>product</code> der Aktivierungslinien nennt das zerfallende Isomer (4.10). Sammelzeilen <code>sum_line</code> und <code>mean_energy_kev_flag</code> (4.7), <code>flag: "~"</code> bei geschätzten Einfangquerschnitten (4.3), Quellenfeld <code>decay_modes_partial</code> (4.2) und ergänzte Zweige in <code>decay_modes()</code> (4.6, nur lokale Datenbanken). <code>nucdb validate</code> prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.6</td>
 </tr>
 </tbody>
 </table><footer>NucDB 1.8.0 · erzeugt aus <code>docs/NUCDB-SPEC.md</code> mit <code>tools/build_docs.py</code></footer></main>

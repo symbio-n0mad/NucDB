@@ -252,6 +252,7 @@ class Material:
     liso: int
     sigma_b: float | None
     note: str = ""
+    estimated: bool = False      # künstliche Resonanzen: σ geschätzt, nicht an Messwerte angepasst
 
 
 def _k(awri: float, e: float) -> float:
@@ -371,12 +372,17 @@ def _rml_range(sec: Section, e: float) -> float:
     return total
 
 
+#: Evaluationen ohne gemessene Resonanzen: EMPEND setzt drei Resonanzen mit mittleren Parametern aus RIPL-3 ein
+_ARTIFICIAL = re.compile(r"artificial\s+resonances\s+were\s+added\s+by\s+the\s+EMPEND\s+code")
+
+
 def capture_at(text: str, e: float = E_THERMAL, name: str = "") -> Material:
     """σ(n,γ) eines Materials (ENDF-6-Text) bei der Energie ``e`` (eV), 0 K."""
     secs = sections(text)
     if (1, 451) not in secs or (3, 102) not in secs:
         h = Section(secs.get((1, 451), [" " * 80])).cont()
         return Material(name, int(h[0]), h[1], 0, None, "kein MT=102")
+    estimated = bool(_ARTIFICIAL.search(" ".join(line[:66] for line in secs[(1, 451)])))
     s1 = Section(secs[(1, 451)])
     h1 = s1.cont()
     h2 = s1.cont()
@@ -422,7 +428,7 @@ def capture_at(text: str, e: float = E_THERMAL, name: str = "") -> Material:
             else:
                 raise NotImplementedError(f"LRF={lrf}")
             break
-    return Material(name, za, awr, liso, sigma, note)
+    return Material(name, za, awr, liso, sigma, note, estimated)
 
 
 # ----------------------------------------------------------------------------------------------
@@ -495,9 +501,11 @@ def run(root: Path, src_dir: Path) -> dict:
         if nuc not in known:
             skipped.append(nuc)
             continue
-        vals[nuc] = {"sigma_capture_b": [{"value": float(_format(mat.sigma_b))}]}
+        vals[nuc] = {"sigma_capture_b": [{"value": float(_format(mat.sigma_b)), **({"flag": "~"} if mat.estimated else {})}]}
     _c, n_v = common.replace_nuclide_data(root, SOURCE, {}, vals)
+    n_est = sum(1 for v in vals.values() if v["sigma_capture_b"][0].get("flag"))
     summary = f"ENDF/B-VIII.1: {n_v} thermische Einfangquerschnitte" + (
+        f", davon {n_est} geschätzt (künstliche Resonanzen)" if n_est else "") + (
         f", {len(skipped)} Materialien ohne Nuklid in der Datenbank" if skipped else "")
     common.log_import(root, SOURCE, summary)
     return {"summary": summary}

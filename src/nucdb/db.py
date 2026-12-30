@@ -492,6 +492,8 @@ class NucDB:
 
         Hat das Nuklid eigene Zerfallswege im Overlay (``DecayMode.user``), ersetzen sie **alle**
         zentralen Zweige dieses Nuklids (Spezifikation 8.3). ``all_sources=True`` liefert alles.
+        Nennt die bevorzugte Quelle nur Hauptzweige (DDEP: keine Spontanspaltung), kommen die fehlenden aus
+        den übrigen Quellen dazu (Spezifikation 4.6, seit 1.8); ``DecayMode.source`` nennt ihre Herkunft.
 
         Jede Zerfallsart trägt ``effective_branching``: den Anteil, der wirklich zu ihrer Tochter
         führt (Hauptzweig minus Teilzweige mit anderer Tochter, Spezifikation 4.6).
@@ -503,8 +505,18 @@ class NucDB:
         elif any(m.user for m in items):
             sel = [m for m in items if m.user]
         else:
-            sel = self._select_sources(items, self._decay_source_of(canon))
+            chosen = self._select_sources(items, self._decay_source_of(canon))
+            sel = chosen
+            if len(chosen) < len(items) and all(self._partial_modes(m.source) for m in chosen):
+                sel = _supplement_modes(chosen, items, self._source_priority())
+            if sel is not chosen:
+                return self._apply_isomer_feeding(canon, _with_effective_branching(sel, merged=True))
         return self._apply_isomer_feeding(canon, _with_effective_branching(sel))
+
+    def _partial_modes(self, source: str) -> bool:
+        """Nennt die Quelle nur die messbaren Hauptzweige (``decay_modes_partial`` in ``sources.json``)?"""
+        s = self.sources().get(source)
+        return bool(s and s.fields.get("decay_modes_partial"))
 
     def isomer_feedings(self, name: str) -> list[dict]:
         """Bevölkerung von Tochter-Isomeren je Mutter (Datei ``isomer_feeding.json``)."""
@@ -1089,31 +1101,69 @@ def _activation_from(rec: dict, user: bool) -> "ActivationGamma":
         fields={k: v for k, v in rec.items() if k not in core}, user=user)
 
 
-def _with_effective_branching(modes: list[DecayMode]) -> list[DecayMode]:
+def _mode_family(mode: str | None) -> str | None:
+    """β⁺ und EC gelten als eine Zerfallsart: Die Quellen fassen sie verschieden zusammen (B+, EC, e+, EC+B+)."""
+    return "EC" if mode in ("B+", "e+", "EC", "EC+B+") else mode
+
+
+def _supplement_modes(chosen: list[DecayMode], items: list[DecayMode], priority: list[str]) -> list[DecayMode]:
+    """Zweige ergänzen, die der bevorzugten Quelle fehlen oder deren Anteil sie nicht kennt (Spezifikation 4.6).
+
+    Nur Zweige mit bekanntem Anteil, keine Obergrenzen. Je Zerfallsart zählt die erste Quelle nach ``priority``.
+    Ohne Ergänzung kommt ``chosen`` selbst zurück.
+    """
+    if not chosen or any(m.mode is None for m in chosen):
+        return chosen
+    rank = {s: i for i, s in enumerate(priority)}
+    main = {_mode_family(m.mode): m for m in chosen if not m.parent_mode}
+    known = {_mode_family(m.mode) for m in chosen if m.branching}
+    used = {m.source for m in chosen}
+    extra: dict[str | None, list[DecayMode]] = {}
+    for m in sorted(items, key=lambda m: (rank.get(m.source, len(rank)), m.source)):
+        fam = _mode_family(m.mode)
+        if m.source in used or m.mode is None or fam in known or not m.branching or m.fields.get("branching_flag") in ("<", "?"):
+            continue
+        if m.parent_mode:                                  # Teilzweig: nur mit Hauptzweig und anderer Tochter
+            parent = main.get(_mode_family(m.parent_mode))
+            if parent is None or parent.daughter == m.daughter:
+                continue
+        if not extra.get(fam) or extra[fam][0].source == m.source:
+            extra.setdefault(fam, []).append(m)
+    if not extra:
+        return chosen
+    return [m for m in chosen if m.branching or _mode_family(m.mode) not in extra] + [m for v in extra.values() for m in v]
+
+
+def _with_effective_branching(modes: list[DecayMode], *, merged: bool = False) -> list[DecayMode]:
+    """Effektive Anteile je Quelle; ``merged``: Zweige verschiedener Quellen gehören zu einem Zerfallsschema."""
     from dataclasses import replace
+
+    def part_of(sub: DecayMode, main: DecayMode) -> bool:
+        if merged:
+            return _mode_family(main.mode) == _mode_family(sub.parent_mode)
+        return main.mode == sub.parent_mode and main.source == sub.source
     out = []
     for m in modes:
         pm = m.parent_mode
         if pm:
-            main = next((x for x in modes if x.mode == pm and x.source == m.source and not x.parent_mode), None)
+            main = next((x for x in modes if not x.parent_mode and part_of(m, x)), None)
             same = main is not None and main.daughter == m.daughter
             out.append(replace(m, effective_branching=None if same else m.branching, informational=same))
             continue
         # ohne Zerfallsart keine Teilzweige: sonst träfe None == None auf alle Hauptzweige der Quelle zu
-        subs = [x for x in modes if x.parent_mode == m.mode and x.source == m.source
-                and x.daughter != m.daughter] if m.mode else []
+        subs = [x for x in modes if x.parent_mode and part_of(x, m) and x.daughter != m.daughter] if m.mode else []
         eff = m.branching
         if eff is not None and subs:
             eff = round(max(eff - sum(x.branching or 0.0 for x in subs), 0.0), 12)
         out.append(replace(m, effective_branching=eff))
-    return _normalize_sums(out)
+    return _normalize_sums(out, merged=merged)
 
 
 #: Überschuss der Summe über 1, bis zu dem nicht gekürzt wird (Rundung der Quellen)
 BRANCHING_SUM_TOLERANCE = 1e-6
 
 
-def _normalize_sums(modes: list[DecayMode]) -> list[DecayMode]:
+def _normalize_sums(modes: list[DecayMode], *, merged: bool = False) -> list[DecayMode]:
     """Effektive Anteile je Quelle auf höchstens 1 kürzen (Spezifikation 4.6, seit 1.6).
 
     NUBASE schreibt einen beherrschenden Zweig oft als 100 % („≈ 100“, der Rest) und nennt kleine
@@ -1125,7 +1175,7 @@ def _normalize_sums(modes: list[DecayMode]) -> list[DecayMode]:
     groups: dict[str, list[int]] = defaultdict(list)
     for i, m in enumerate(modes):
         if not m.informational and m.effective_branching is not None:
-            groups[m.source].append(i)
+            groups["" if merged else m.source].append(i)
     out = list(modes)
     for idx in groups.values():
         total = sum(out[i].effective_branching for i in idx)

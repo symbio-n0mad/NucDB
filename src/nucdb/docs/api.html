@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="7554c51c2b42f1b4baf79d6eb423224a6d558ce5656907b9da0a142dd2d5c086">
+<meta name="nucdb-source" content="20ca899164c4ef3d95a5295e7fbf02c62c97b36062775e3b200784af5cfca19c">
 <title>NucDB – API-Referenz</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -139,7 +139,9 @@ ActivityPartitioner angelegtes Nuklid auch in plotSPE erscheint.</p>
 
 <p>Zerfallsarten eines Nuklids (aus seiner bevorzugten Quelle).</p>
 <p>Hat das Nuklid eigene Zerfallswege im Overlay (<code>DecayMode.user</code>), ersetzen sie <strong>alle</strong>
-zentralen Zweige dieses Nuklids (Spezifikation 8.3). <code>all_sources=True</code> liefert alles.</p>
+zentralen Zweige dieses Nuklids (Spezifikation 8.3). <code>all_sources=True</code> liefert alles.
+Nennt die bevorzugte Quelle nur Hauptzweige (DDEP: keine Spontanspaltung), kommen die fehlenden aus
+den übrigen Quellen dazu (Spezifikation 4.6, seit 1.8); <code>DecayMode.source</code> nennt ihre Herkunft.</p>
 <p>Jede Zerfallsart trägt <code>effective_branching</code>: den Anteil, der wirklich zu ihrer Tochter
 führt (Hauptzweig minus Teilzweige mit anderer Tochter, Spezifikation 4.6).</p>
 <h3 id="nucdbisomer_feedings"><code>NucDB.isomer_feedings</code></h3>

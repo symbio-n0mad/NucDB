@@ -86,3 +86,55 @@ def test_supported_half_life_and_filter(real):
     assert "Cl-40" in {h.nuclide for h in ps.search(Query(energies=[1460.8], tol_kev=1.0))}
     assert "K-40" in found(True, 1460.8) and "Cl-40" not in found(True, 1460.8)
     assert "Tl-208" in found(True, 2614.5) and "Tl-208" not in found(False, 2614.5)
+
+
+def _supplemented(chosen, items):
+    from nucdb.db import _supplement_modes
+    sel = _supplement_modes(chosen, items, ["D", "S"])
+    return sel, {(m.mode, m.source): m.effective_branching for m in _with_effective_branching(sel, merged=True)}
+
+
+def test_missing_branches_come_from_other_sources():
+    # wie Cf-252: D nennt nur α mit 100 %, S auch die Spontanspaltung
+    d = [_m("A", "Y-1", 1.0, "D")]
+    s = [_m("A", "Y-1", 0.97), _m("SF", None, 0.03)]
+    assert _supplemented(d, d + s)[1] == {("A", "D"): pytest.approx(0.97), ("SF", "S"): 0.03}
+    # auf 0 gerundeter bzw. unbekannter Anteil wird ersetzt (wie Pb-210 α)
+    d = [_m("A", "Y-1", None, "D"), _m("B-", "Z-1", 1.0, "D")]
+    s = [_m("A", "Y-1", 2e-8), _m("B-", "Z-1", 1.0)]
+    assert set(_supplemented(d, d + s)[1]) == {("B-", "D"), ("A", "S")}
+
+
+def test_supplement_skips_limits_same_kind_and_same_daughter():
+    d = [_m("EC+B+", "Y-1", 1.0, "D")]
+    limit = _m("IT", "X-1", 0.002)
+    limit.fields["branching_flag"] = "<"
+    s = [_m("B+", "Y-1", 1.0), _m("e+", "Y-1", 0.9, parent_mode="B+"), limit, _m("SF", None, None)]
+    assert _supplemented(d, d + s)[0] is d                   # nichts zu ergänzen
+    # Teilzweig mit anderer Tochter: vom Hauptzweig der bevorzugten Quelle abgezogen
+    d = [_m("B-", "Y-1", 1.0, "D")]
+    s = [_m("B-", "Y-1", 1.0), _m("B-n", "Z-1", 0.1, parent_mode="B-")]
+    assert _supplemented(d, d + s)[1] == {("B-", "D"): pytest.approx(0.9), ("B-n", "S"): 0.1}
+
+
+def test_only_partial_sources_are_supplemented(dbdir):
+    from nucdb.fileformat import read_file, write_file
+    recs = read_file(dbdir / "decay_modes.json")[1]
+    nuc = read_file(dbdir / "nuclides.json")[1]
+    parent = next(r["name"] for r in nuc if not r.get("stable"))
+    for n in nuc:
+        if n["name"] == parent:
+            n["decay_source"] = "TEST-B"
+    write_file(dbdir / "nuclides.json", "nuclides", nuc)
+    base = {"parent": parent, "mode": "A", "daughter": None, "branching": 1.0}
+    write_file(dbdir / "decay_modes.json", "decay_modes", [r for r in recs if r["parent"] != parent] + [
+        {**base, "source": "TEST-B"}, {**base, "source": "TEST-A"}, {**base, "mode": "SF", "branching": 0.03, "source": "TEST-A"}])
+    assert [m.source for m in NucDB(dbdir, overlay=False).decay_modes(parent)] == ["TEST-B"]
+    src = read_file(dbdir / "sources.json")[1]
+    for r in src:
+        if r["key"] == "TEST-B":
+            r["decay_modes_partial"] = True
+    write_file(dbdir / "sources.json", "sources", src)
+    modes = NucDB(dbdir, overlay=False).decay_modes(parent)
+    assert [(m.mode, m.source) for m in modes] == [("A", "TEST-B"), ("SF", "TEST-A")]
+    assert sum(m.effective_branching for m in modes) == pytest.approx(1.0)

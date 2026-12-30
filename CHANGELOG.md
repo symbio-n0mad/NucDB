@@ -17,6 +17,15 @@ Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die
   β⁺-Endpunkt an der Stelle der EC-Energie: Endpunkte berichtigt, der fehlende Zweig von Rb-84 (12,6 %) ist da.
 - **Spezifikation 1.8 – Kennzeichen für Datenprobleme:** `repeated` bei Gammalinien, die ENSDF doppelt führt (161 Nuklide, beim
   Addieren überspringen); in lokalen Datenbanken `per_capture_flag` und `sigma_capture_b_flag` bei unmöglichen EGAF-Werten.
+- **Weitere Datenfehler behoben (Datenstand 2026.12.6, Prüfung häufig genutzter Nuklide):** Cl-36 hatte einen 8-fach zu hohen
+  β⁺-Anteil (jetzt 0,00166 % nach Pierson 1967, 511 keV entsprechend), Pu-242 bei 103,5 keV eine 10-fach zu hohe Intensität
+  (Zehnerfehler in ENSDF), Tc-99 eine zu kleine mittlere β-Energie (jetzt gemessen: 98,51 statt 84,6 keV).
+- **Sammelzeilen gekennzeichnet:** ENSDF nennt neben Einzellinien auch deren Summe (Röntgen `KB`, Auger `K`, Konversion `N+`). Sie tragen
+  jetzt `sum_line`; wer Intensitäten addiert, überspringt sie (K-Röntgen war sonst rund 20 % zu hoch).
+- **Genäherte Werte gekennzeichnet:** mittlere β-Energien höher verbotener Übergänge (`mean_energy_kev_flag`) und 51 Einfangquerschnitte,
+  die in ENDF/B nur auf künstlichen Resonanzen beruhen (`flag: "~"`, z. B. Ca-41). Der Editor zeigt beides mit „≈“.
+- **Zerfallswege mit DDEP** (lokale Datenbanken): Spontanspaltung und andere kleine Zweige, die DDEP nicht nennt, kommen aus NUBASE dazu
+  (Cf-252 3,1 %, Pu-242, U-238 …); der α-Zweig von Pb-210 steht nicht mehr auf 0.
 - **Aktivierungslinien** (lokale Datenbanken) nennen das Isomer, das zerfällt (`Co-60m` statt `Co-60` bei 10,5 min);
   Eigenstrahlung des Targets (K-40, Lu-176 …) ist mit `target_decay` gekennzeichnet.
 - **`nucdb validate`** prüft auch die Plausibilität: Intensitäten gegen Zerfallsanteile, Energien gegen Q-Werte, Quellen

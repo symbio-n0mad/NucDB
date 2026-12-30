@@ -993,6 +993,7 @@
   "Suchen oder Ausdruck …": "Search or expression …",
   "Suchen: Co-60, 60Co, Cobalt, Z=27, A=60 …": "Search: Co-60, 60Co, Cobalt, Z=27, A=60 …",
   "Summe aus β⁺ und EC größer als der Zerfallsanteil": "Sum of β⁺ and EC exceeds the branching fraction",
+  "Summe der Einzellinien": "sum of the individual lines",
   "Summe der α-Intensitäten größer als der Zerfallsanteil": "Sum of α intensities exceeds the branching fraction",
   "Summe der β⁻-Intensitäten größer als der Zerfallsanteil": "Sum of β⁻ intensities exceeds the branching fraction",
   "Summenpeak 2 × 511 keV (beide Vernichtungsquanten im Detektor)": "Sum peak 2 × 511 keV (both annihilation quanta in the detector)",
@@ -1301,6 +1302,7 @@
   "docs/PHYSIK.md": "=",
   "doi": "=",
   "doppelt": "duplicate",
+  "doppelt geführt": "listed twice",
   "doppelt magisch": "doubly magic",
   "doppelte Gammalinie ohne Kennzeichen repeated": "duplicate gamma line without the repeated flag",
   "download": "=",
@@ -1831,6 +1833,7 @@
   "— (abgeschaltet)": "— (switched off)",
   "— (nur Kern)": "— (nucleus only)",
   "− (nur kleiner)": "− (smaller only)",
+  "≈ geschätzt": "≈ estimated",
   "≥ 1 min": "=",
   "≥ 1 ms": "=",
   "≥ 10 min": "="

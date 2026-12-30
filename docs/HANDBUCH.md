@@ -502,6 +502,10 @@ nucdb plot --x n --y s_2n_mev --connect z --magic --z 40-60 -o s2n.png
 - **Einfangquerschnitt** (`sigma_capture_b`): σ(n,γ) bei 0,0253 eV (2200 m/s) aus ENDF/B-VIII.1,
   von NucDB aus den Resonanzparametern berechnet (0 K, Abschnitt 7). In der lokalen Datenbank
   stehen zusätzlich die PGAA-Werte (*Ansicht → Werte aller Quellen zeigen*); bevorzugt ist ENDF.
+  „≈ geschätzt“ im Reiter *Werte* heißt: ENDF hat für das Nuklid (z. B. Ca-41) keine gemessenen Resonanzen, der Wert ist nur grob.
+- **Hinweise bei Linien:** In der Spalte *Notiz* steht „Summe der Einzellinien“ bei Sammelzeilen (Röntgen `KB`, Auger `K`, Konversion
+  `N+`) und „doppelt geführt“ bei doppelt platzierten Gammalinien; beide nicht mitaddieren. „≈“ vor E_mittel heißt: mit erlaubter
+  Spektrenform genähert, bei höher verbotenen Übergängen wie Cl-36 merklich ungenau.
 - **Export:** Bild (PNG, PDF, SVG) oder Daten. `.csv` hat eine Kopfzeile mit den Spaltennamen,
   `.dat` ist für gnuplot gedacht (Leerraum getrennt, Kopf mit `#`, fehlende Werte `NaN`):
 

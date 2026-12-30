@@ -48,6 +48,17 @@ def _pct(x: float | None) -> str:
     return "" if x is None else f"{x * 100:.4g}"
 
 
+def _remark(e: Any) -> str:
+    """Notiz einer Linie; Kennzeichen der Daten (Spezifikation 4.7) in Worten."""
+    marks = [text for key, text in (("sum_line", "Summe der Einzellinien"), ("repeated", "doppelt geführt")) if e.get(key)]
+    return "; ".join([*marks, *([e.get("note") or e.get("flag")] if e.get("note") or e.get("flag") else [])])
+
+
+def _mean_energy(e: Any) -> str:
+    text = _g(e.get("mean_energy_kev"))
+    return f"≈ {text}" if text and e.get("mean_energy_kev_flag") == "~" else text
+
+
 def _origin(obj: Any) -> str:
     return "eigen" if getattr(obj, "user", False) else "zentral"
 
@@ -344,7 +355,7 @@ class MainWindow(QMainWindow):
                  Column("Quelle", lambda r: r[1].source),
                  Column("bevorzugt", lambda r: "✓" if r[1].preferred else ""),
                  Column("Herkunft", lambda r: _origin(r[1])),
-                 Column("Originaltext", lambda r: r[1].text or "")]
+                 Column("Originaltext", lambda r: r[1].text or ("≈ geschätzt" if r[1].flag == "~" else ""))]
         self.val_view, self.val_model, _ = make_table(vcols, self)
         self.val_view.doubleClicked.connect(lambda _i: self.edit_selected_value())
         self.val_view.setToolTip("Doppelklick: Wert bearbeiten · Rechtsklick: hinzufügen, entfernen")
@@ -373,10 +384,10 @@ class MainWindow(QMainWindow):
                     Column("± %", lambda e: _pct(e.intensity_unc), align_right=True),
                     Column("Typ", lambda e: e.get("radiation") or e.get("type") or "")]
             if kind == "beta":
-                cols.append(Column("E_mittel keV", lambda e: _g(e.get("mean_energy_kev")),
+                cols.append(Column("E_mittel keV", _mean_energy,
                                    lambda e: e.get("mean_energy_kev") or 0.0, align_right=True))
             cols += [Column("Quelle", lambda e: e.source), Column("Herkunft", _origin),
-                     Column("Notiz", lambda e: e.get("note") or e.get("flag") or "")]
+                     Column("Notiz", _remark)]
             view, model, _ = make_table(cols, self)
             self.em_views[kind] = (view, model)
             view.setToolTip("Rechtsklick: hinzufügen, entfernen")

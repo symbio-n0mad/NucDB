@@ -199,8 +199,9 @@ def _energies(d: _Data) -> list[Check]:
         a = d.nuclides.get(n, {}).get("a") or 0
         for s in _sources_of(d, n):
             e = sum(_num(r.get("intensity")) * r["energy_kev"] for r in d.lines["decay_gamma"].get((n, s), [])
-                    if r.get("radiation") != "ANN" and not r.get("repeated"))
-            e += sum(_num(r.get("intensity")) * r["energy_kev"] for r in d.lines["decay_electron"].get((n, s), []))
+                    if r.get("radiation") != "ANN" and not r.get("repeated") and not r.get("sum_line"))
+            e += sum(_num(r.get("intensity")) * r["energy_kev"] for r in d.lines["decay_electron"].get((n, s), [])
+                     if not r.get("sum_line"))
             e += sum(_num(r.get("intensity")) * r["energy_kev"] * a / (a - 4)
                      for r in d.lines["decay_alpha"].get((n, s), []) if not r.get("beta_delayed") and a > 4)
             e += sum(_num(r.get("intensity")) * (r["energy_kev"] + (PAIR_THRESHOLD_KEV if r.get("type") == "B+" else 0))

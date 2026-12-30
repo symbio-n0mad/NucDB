@@ -81,6 +81,7 @@ SOURCE_RECORD = {
                "Software; Quelle je Nuklid sichtbar zitieren (Feld 'ddep_citation'); Daten aktuell halten "
                "(nucdb ddep-check). Nur für lokale Datenbanken",
     "redistributable": False,
+    "decay_modes_partial": True,             # nur Hauptzweige, keine Spontanspaltung (Spezifikation 4.2, 4.6)
     "citation": "Decay Data Evaluation Project (DDEP), recommended data, LNHB/CEA, "
                 "https://www.lnhb.fr/home/nuclear-data/nuclear-data-table/ (Lara-Dateien); je Nuklid die "
                 "Veröffentlichung im Feld 'ddep_citation'",
@@ -205,7 +206,10 @@ def _fix_modes(modes: list[dict]) -> list[dict]:
     for i, m in enumerate(modes):
         rec = {"mode": m["mode"], "daughter": m["daughter"], "text": f"{m['text']} {m['pct']}"}
         if i in derive:
-            if len(derive) == 1 and len(others) == len(modes) - 1 and rest >= 0:
+            if vals[i] == 0 and rest <= 0:            # kleiner Zweig, der neben 100 % verschwindet (Pb-210: α 1,9·10⁻⁶ %)
+                rec["branching_flag"] = "?"
+                rec["note"] = "Anteil in der Lara-Datei auf 0 gerundet, tatsächlich größer als 0"
+            elif len(derive) == 1 and len(others) == len(modes) - 1 and rest >= 0:
                 rec["branching"] = float(rest / 100)
                 rec["branching_flag"] = "~"
                 rec["note"] = "aus 100 % minus übrige Zweige berechnet (Lara-Angabe gekürzt/gerundet)"
@@ -413,6 +417,7 @@ def run(root: Path, src_dir: Path) -> dict:
                 r["ddep_updated"] = entry["updated"]
     write_file(root / "nuclides.json", "nuclides", recs)
     n_modes = common.replace_records(root, "decay_modes", SOURCE, modes_out)
+    common.mark_sum_lines(em_out["gamma"])
     n_g = common.replace_records(root, "decay_gamma", SOURCE, em_out["gamma"])
     n_a = common.replace_records(root, "decay_alpha", SOURCE, em_out["alpha"])
     summary = (f"DDEP: {len(meta)} Nuklide, {n_modes} Zerfallsarten, {n_g} Gamma-/Röntgenlinien, "

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="nucdb-source" content="52bb008afff69e08c4008777e863cf394f529a991ed178b4e16ffc24a8bf0e30">
+<meta name="nucdb-source" content="da47b2e899ca5ea1afbbe47c732ba9addbd4732210b345959424f268abb953f0">
 <title>NucDB – Einbindung in die Tools</title><style>
 :root { --bg:#ffffff; --fg:#1d1d1f; --muted:#5f6368; --line:#d9dce1; --code:#f3f4f6; --accent:#0b57d0; --hit:#fff3c4; }
 @media (prefers-color-scheme: dark) {
@@ -107,6 +107,13 @@ Lese-API bleiben gleich. Zu tun ist:</p>
   Datenstand 2026.12.4; Erwartungswerte in Tests für solche Nuklide prüfen.</li>
 <li><strong>Gammalinien addieren (seit Spezifikation 1.8):</strong> Linien mit <code>g.fields.get("repeated")</code> beim Summieren überspringen,
   ENSDF führt sie doppelt (161 Nuklide, z. B. I-132, Lu-172). Ältere Datenstände haben das Kennzeichen nicht.</li>
+<li><strong>Röntgen- und Elektronenlinien addieren (seit Spezifikation 1.8):</strong> Zeilen mit <code>fields.get("sum_line")</code> überspringen. ENSDF nennt
+  neben den Einzellinien auch deren Summe (Röntgen <code>KB</code>, Auger <code>K</code>, Konversion <code>N+</code>; Spezifikation 4.7). Ältere Datenstände haben das
+  Kennzeichen nicht: dort <code>KB</code> weglassen, wenn <code>KpB1</code> da ist, Auger-<code>K</code> neben <code>KLL</code> und <code>N+</code> neben <code>N</code>.</li>
+<li><strong>Mittlere β-Energie (LSC, Dosis):</strong> Bei <code>fields.get("mean_energy_kev_flag") == "~"</code> ist der Wert nur genähert (höher verbotene
+  Übergänge, z. B. Cl-36). Tc-99 ist ab Datenstand 2026.12.6 berichtigt: 98,51 statt 84,6 keV.</li>
+<li><strong>Zerfallswege in lokalen Datenbanken mit DDEP:</strong> <code>decay_modes()</code> enthält ab <code>nucdb</code> mit Spezifikation 1.8 auch Spontanspaltung und andere
+  kleine Zweige, die DDEP nicht nennt. <code>source</code> kann sich deshalb innerhalb eines Nuklids unterscheiden, <code>daughter</code> kann <code>None</code> sein.</li>
 <li><strong>Aktivierungslinien (seit Spezifikation 1.8, nur lokale Datenbanken):</strong> <code>product</code> kann ein Isomer sein (<code>Co-60m</code>); Linien
   mit <code>fields.get("target_decay")</code> sind Eigenstrahlung des Targets und gehören nicht in eine Aktivierungsrechnung.</li>
 <li><strong>Quellenvermerk</strong> durch den neuen Text in 1.4 ersetzen.</li>

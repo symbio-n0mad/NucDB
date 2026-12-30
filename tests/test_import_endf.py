@@ -112,6 +112,12 @@ def _archive(path, members):
             tf.addfile(info, io.BytesIO(data))
 
 
+def test_artificial_resonances_are_estimates():
+    line = "Three evenly spaced artificial resonances were added by the".ljust(66)
+    text = material(2) + line + "2028 1451    9\n" + " EMPEND code with average widths".ljust(66) + "2028 1451   10\n"
+    assert endf.capture_at(text).estimated and not endf.capture_at(material(2)).estimated
+
+
 def test_run_imports_values(dbdir, tmp_path):
     src = tmp_path / "endf"
     src.mkdir()

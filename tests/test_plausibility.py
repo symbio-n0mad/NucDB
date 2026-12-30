@@ -60,6 +60,12 @@ def test_flagged_values_are_not_reported_again():
     assert not {"repeated-gamma", "per-capture", "activation-product"} & set(keys)
 
 
+def test_sum_lines_do_not_count_in_energy_balance():
+    auger = {"nuclide": "Co-60", "type": "AU", "shell": "K", "energy_kev": 2000.0, "intensity": 0.8, "source": "S"}
+    assert "energy-balance" in _keys(_data(decay_electron=[auger]))
+    assert "energy-balance" not in _keys(_data(decay_electron=[{**auger, "sum_line": True}]))
+
+
 def test_validate_summarises_or_lists(dbdir):
     recs = read_file(dbdir / "decay_gamma.json")[1]
     g = next(r for r in recs if r.get("radiation") == "G" and r.get("intensity"))

@@ -181,6 +181,8 @@ Felder je Quelle:
 - `source_date` (seit 1.7, optional): Stand der Daten bei der Herausgeberin, soweit sie ihn nennt (DDEP: letzte
   Änderung laut Nuklidtabelle des LNHB). Tools zeigen `retrieved_at` und `source_date`, damit der Nutzer sieht, wie
   aktuell eine Quelle ist; NucDB prüft das nie von sich aus.
+- `decay_modes_partial` (seit 1.8, optional): `true`, wenn die Quelle bei den Zerfallsarten nur Hauptzweige nennt (DDEP).
+  Die Lese-API ergänzt dann die fehlenden (4.6).
 
 ### 4.3 `quantities.json`
 
@@ -197,7 +199,7 @@ Anfängliche Größen:
 | `level_energy_kev` | keV | NUBASE2020 (Isomere) |
 | `spin_parity` | text | NUBASE2020 |
 | `abundance_percent` | % | NUBASE2020 / IUPAC |
-| `sigma_capture_b` | b | ENDF/B-VIII.1 (553 Nuklide, bei 0,0253 eV); in lokalen Datenbanken zusätzlich PGAA-Excel (4.12) |
+| `sigma_capture_b` | b | ENDF/B-VIII.1 (553 Nuklide, bei 0,0253 eV); seit 1.8 `flag: "~"` bei 51 kurzlebigen bzw. nicht gemessenen Nukliden (z. B. Ca-41), deren ENDF-Datei nur künstliche Resonanzen mit mittleren Parametern enthält: grobe Schätzung, kein Messwert; in lokalen Datenbanken zusätzlich PGAA-Excel (4.12) |
 | `g_factor_westcott` | 1 | derzeit nur in lokalen Datenbanken (PGAA-Excel) |
 | `resonance_integral_b` | b | vorgesehen, noch ohne Daten |
 | `q_beta_minus_kev`, `q_alpha_kev`, `q_ec_kev` | keV | AME2020 |
@@ -285,6 +287,13 @@ angegebenen Tochter führt. Beim Hauptzweig werden die Teilzweige mit anderer To
 Information (`informational`) und zählen in Ketten nicht doppelt. Konsumenten, die Ketten oder
 Aktivitäten rechnen, verwenden **immer** `effective_branching`.
 
+**Ergänzte Zweige** (seit 1.8): Manche Quellen nennen nur die Hauptzweige; sie tragen in `sources.json`
+`decay_modes_partial: true` (derzeit DDEP, also nur lokale Datenbanken). Ist eine solche Quelle bevorzugt, ergänzt
+`decay_modes()` die fehlenden Zweige aus den übrigen Quellen: Spontanspaltung (Cf-252 3,1 %, Cm-246, Pu-242, U-238 …),
+Clusterzerfall, β⁻n. Übernommen werden nur bekannte Anteile, keine Obergrenzen (`<`), je Zerfallsart aus einer Quelle; β⁺ und EC gelten
+dabei als eine Art. Ein Zweig, dessen Anteil die bevorzugte Quelle nicht kennt, wird ersetzt (Pb-210: α 1,9·10⁻⁸). Ergänzte
+Zweige behalten ihre `source`; Teilzweige und Kürzung (nächster Absatz) rechnen über alle Zweige zusammen (Cf-252: α effektiv 0,969).
+
 **Gekürzte Anteile** (seit 1.6): Ergeben die effektiven Anteile einer Mutter aus einer Quelle zusammen mehr
 als 1 (mehr als 10⁻⁶ darüber), kürzt die Lese-API sie auf 1. NUBASE schreibt einen beherrschenden Zweig oft als
 100 % („≈ 100“, also der Rest) und nennt kleine Zweige dazu (Co-60m: IT 100 %, β⁻ 0,25 %). Gibt es genau
@@ -344,6 +353,28 @@ bisher in der Datei, jede weitere trägt `repeated: true`. Wer Intensitäten **a
 Summe in einem Energiefenster), überspringt Linien mit `g.fields.get("repeated")`, sonst zählen sie doppelt.
 Für das Niveauschema sind beide Zeilen nötig. Betroffen sind 161 Nuklide der verteilten Datenbank.
 Die wenigen Doppellinien von DDEP (nur lokal, alle unter 0,1 %) tragen kein Kennzeichen, weil DDEP die Intensität dort teils aufteilt.
+
+**Sammelzeilen** (seit 1.8): ENSDF nennt neben den Einzellinien auch deren Summe. Solche Zeilen tragen `sum_line: true`:
+
+| Zeile | enthält |
+|---|---|
+| Röntgen `KB` | `KpB1` + `KpB2` |
+| Auger `K` | `KLL` + `KLX` + `KXY` |
+| Konversion `N+` | `N` + `O` + …; über 1022 keV teils auch innere Paarbildung |
+| Röntgen `KTot`, `LTot` (DDEP, nur lokal) | alle K- bzw. L-Linien |
+
+Wer Intensitäten addiert, überspringt sie wie `repeated`; sonst ist z. B. die K-Röntgenintensität rund 20 % zu hoch. Das
+Kennzeichen steht nur, wenn Einzellinien vorhanden sind. Eine Sammelzeile ohne Einzellinien (Importgrenze) ist die einzige
+Angabe und zählt mit. In der verteilten Datenbank betrifft das 1357 Nuklide bei Röntgenlinien und 1373 bei Elektronen.
+
+```python
+summe = sum(x.intensity or 0 for x in db.gammas("Cs-137", radiation="XK")
+            if not (x.fields.get("sum_line") or x.fields.get("repeated")))
+```
+
+**Mittlere β-Energie** (seit 1.8): `mean_energy_kev_flag: "~"` steht bei höher verbotenen, nicht-uniquen Übergängen (`2NU`,
+`3NU` …). ENSDF rechnet deren mittlere Energie mit der erlaubten Spektrenform, der wahre Wert kann deutlich abweichen (Cl-36:
+251 keV). Für Tc-99 steht der Messwert 98,51 keV in der Datenbank (ENSDF: 84,6 keV), dort ohne Kennzeichen.
 
 **Quellen der Zerfallsstrahlung:** Strahlung aus ENSDF (IAEA LiveChart), Zerfallsarten aus NUBASE2020.
 In **lokalen** Datenbanken (4.12) kommt DDEP (Lara-Dateien) dazu: für die rund 250 dort evaluierten
@@ -834,4 +865,4 @@ gleichwertiger Treffer der Peak-Suche und die Gewichte ihrer Bewertung.
 | 1.5 | 2026-12-18 | Niveaus: neue Dateien `decay_placement.json` (4.7a, Start- und Endniveau der Zerfallslinien, Art der Zuordnung, Kandidaten bei Mehrdeutigkeit), `levels.json` (4.7b) und `level_gammas.json` (4.7c, adoptierte Niveaus und Übergänge); Quelle `ENSDF-LEVELS`, vorerst nur lokal (4.12). API `db.placement_of()`, `db.placements()`, `db.has_placements()`, `db.levels()`, `db.level()`, `db.level_gammas()`, `db.has_levels()`, Klassen `Placement`, `Level`, `LevelGamma`. Lokale Datenbanken ohne Importgrenzen (4.1). Prompt-Gammas (4.9): Quelle `EGAF` mit optionalen Feldern `primary`, `start_level_kev`, `end_level_kev`, `capture_state_kev`, `per_capture` u. a., Vorrang EGAF vor PGAA-XLS je Target, `all_sources=True` in `prompt_gammas()`/`find_prompt_gammas()`. Vorhandene Dateien unverändert, voll kompatibel zu 1.4 |
 | 1.6 | 2026-12-19 | Effektive Anteile einer Mutter je Quelle zusammen höchstens 1 (4.6): Überschuss geht vom einzigen 100-%-Zweig ab, sonst anteilig; neue Attribute `DecayMode.normalized` und `DecayMode.branching_sum`. `nucdb chain --csv` hat die Spalte `normalized` am Ende. Format der Datenbank unverändert, voll kompatibel zu 1.5; nur Zahlenwerte von `effective_branching` ändern sich bei den betroffenen Müttern |
 | 1.7 | 2026-12-28 | Optionale Nuklidfelder `ddep_citation` (Literaturangabe je DDEP-Auswertung) und `ddep_updated` (4.5, nur lokal); Bedingungen des LNHB für DDEP (4.12). Nicht weitergebbare Quellen selbst laden (4.12): lokale Datenbank des Nutzers als neuer Fundort 2.2 (vor NucOffice), Manifest-Block `local` (4.1), Quellenfeld `source_date` (4.2), API `db.local_info` und Modul `nucdb.local_sources` (9); keine Verbindung ohne Befehl des Nutzers. Format sonst unverändert, voll kompatibel zu 1.6. Nachtrag 2026-12-30, ohne Formatänderung: Zuordnung der ENSDF-Zustände zu Isomeren berichtigt (4.7), Datenstand 2026.12.4 |
-| 1.8 | 2026-12-30 | Kennzeichen für Datenprobleme, alle optional: `repeated` bei doppelt platzierten Gammalinien (4.7), `per_capture_flag` und `sigma_capture_b_flag` bei unmöglichen EGAF-Werten (4.9), `target_decay` bei Eigenstrahlung des Targets (4.10). `product` der Aktivierungslinien nennt das zerfallende Isomer (4.10). `nucdb validate` prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.5 |
+| 1.8 | 2026-12-30 | Kennzeichen für Datenprobleme, alle optional: `repeated` bei doppelt platzierten Gammalinien (4.7), `per_capture_flag` und `sigma_capture_b_flag` bei unmöglichen EGAF-Werten (4.9), `target_decay` bei Eigenstrahlung des Targets (4.10). `product` der Aktivierungslinien nennt das zerfallende Isomer (4.10). Sammelzeilen `sum_line` und `mean_energy_kev_flag` (4.7), `flag: "~"` bei geschätzten Einfangquerschnitten (4.3), Quellenfeld `decay_modes_partial` (4.2) und ergänzte Zweige in `decay_modes()` (4.6, nur lokale Datenbanken). `nucdb validate` prüft auch die physikalische Plausibilität. Voll kompatibel zu 1.7; Datenstand 2026.12.6 |

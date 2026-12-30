@@ -242,6 +242,11 @@ def _ec_energy(r: dict) -> float | None:
     return e + PAIR_THRESHOLD_KEV if abs(missing - PAIR_THRESHOLD_KEV) <= EC_ENERGY_TOL_KEV else e
 
 
+#: höher verbotene, nicht-unique Übergänge: Ihre Spektrenform hängt von den Kernmatrixelementen ab, ENSDF (LOGFT) rechnet
+#: die mittlere Energie trotzdem mit der erlaubten Form
+_NON_UNIQUE = re.compile(r"[2-9]NU")
+
+
 def _mark_repeated(lines: list[dict]) -> int:
     """Doppelt platzierte Gammalinien kennzeichnen: ENSDF führt eine Linie, die zu zwei Übergängen passt, zweimal
     mit voller Intensität. Die erste Zeile bleibt, wie sie ist; jede weitere bekommt ``repeated: true``."""
@@ -325,6 +330,8 @@ def parse_file(path: Path, rt: str) -> list[tuple[str, dict, dict]]:
                 rec["mean_energy_kev"] = rec["mean_energy_kev_unc"] = None
             if r.get("transition_type"):
                 rec["transition"] = r["transition_type"].strip()
+                if rec.get("mean_energy_kev") is not None and _NON_UNIQUE.match(rec["transition"]):
+                    rec["mean_energy_kev_flag"] = "~"       # mit erlaubter Spektrenform gerechnet (Tc-99: 84,6 statt 98,5 keV)
             if r.get("log_ft"):
                 rec["log_ft"] = _f(r["log_ft"])
             if r.get("daughter_level_energy"):
@@ -462,6 +469,7 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
         out[kind].extend(keep)
         n_weak += len(keep)
     n_rep = _mark_repeated(out["decay_gamma"])
+    n_sum = sum(common.mark_sum_lines(out[k]) for k in ("decay_gamma", "decay_electron"))
 
     common.upsert_source(root, {**SOURCE_RECORD, "file_name": f"{len(files)} CSV-Dateien (LiveChart-API)",
                                 "retrieved_at": common.now()[:10]})
@@ -482,6 +490,6 @@ def run(root: Path, src_dir: Path, *, min_intensity: float = MIN_INTENSITY, min_
     summary = (f"ENSDF/LiveChart: {len(files)} Dateien, Gamma/Röntgen {counts['decay_gamma']}, Alpha "
                f"{counts['decay_alpha']}, Beta {counts['decay_beta']}, Elektronen {counts['decay_electron']}; "
                f"{sum(unmatched.values())} Zeilen ohne passenden Mutterzustand; {n_feed} Isomer-Fütterungen; {n_weak} schwache Linien behalten; "
-               f"{n_rep} doppelt platzierte Gammalinien gekennzeichnet")
+               f"{n_rep} doppelt platzierte Gammalinien und {n_sum} Sammelzeilen gekennzeichnet")
     common.log_import(root, SOURCE, summary)
     return {"counts": counts, "unmatched": unmatched, "summary": summary}

@@ -32,6 +32,13 @@ Lese-API bleiben gleich. Zu tun ist:
   Datenstand 2026.12.4; Erwartungswerte in Tests für solche Nuklide prüfen.
 - **Gammalinien addieren (seit Spezifikation 1.8):** Linien mit `g.fields.get("repeated")` beim Summieren überspringen,
   ENSDF führt sie doppelt (161 Nuklide, z. B. I-132, Lu-172). Ältere Datenstände haben das Kennzeichen nicht.
+- **Röntgen- und Elektronenlinien addieren (seit Spezifikation 1.8):** Zeilen mit `fields.get("sum_line")` überspringen. ENSDF nennt
+  neben den Einzellinien auch deren Summe (Röntgen `KB`, Auger `K`, Konversion `N+`; Spezifikation 4.7). Ältere Datenstände haben das
+  Kennzeichen nicht: dort `KB` weglassen, wenn `KpB1` da ist, Auger-`K` neben `KLL` und `N+` neben `N`.
+- **Mittlere β-Energie (LSC, Dosis):** Bei `fields.get("mean_energy_kev_flag") == "~"` ist der Wert nur genähert (höher verbotene
+  Übergänge, z. B. Cl-36). Tc-99 ist ab Datenstand 2026.12.6 berichtigt: 98,51 statt 84,6 keV.
+- **Zerfallswege in lokalen Datenbanken mit DDEP:** `decay_modes()` enthält ab `nucdb` mit Spezifikation 1.8 auch Spontanspaltung und andere
+  kleine Zweige, die DDEP nicht nennt. `source` kann sich deshalb innerhalb eines Nuklids unterscheiden, `daughter` kann `None` sein.
 - **Aktivierungslinien (seit Spezifikation 1.8, nur lokale Datenbanken):** `product` kann ein Isomer sein (`Co-60m`); Linien
   mit `fields.get("target_decay")` sind Eigenstrahlung des Targets und gehören nicht in eine Aktivierungsrechnung.
 - **Quellenvermerk** durch den neuen Text in 1.4 ersetzen.

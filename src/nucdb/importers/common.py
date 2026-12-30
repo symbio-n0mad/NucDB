@@ -152,3 +152,36 @@ def group_by_parent(modes: list[dict]) -> dict[str, list[dict]]:
 
 def nuclide_name(z: int, a: int, isomer: int = 0) -> str:
     return names.canonical_name(z, a, isomer)
+
+
+#: Sammelzeile → Einzelzeilen, die sie zusammenfasst; Schlüssel (Art, Linie bzw. Schale). ``None`` = alle übrigen
+_SUM_PARTS = {("XK", "KB"): {"KpB1", "KpB2"}, ("XK", "KTot"): None, ("XL", "LTot"): None,
+              ("AU", "K"): {"KLL", "KLX", "KXY"}, ("CE", "N+"): {"N"}}
+
+
+def mark_sum_lines(lines: Iterable[dict]) -> int:
+    """Sammelzeilen mit ``sum_line: true`` kennzeichnen, wenn ihre Einzelzeilen auch da sind (Spezifikation 4.7).
+
+    ENSDF führt ``KB`` neben ``KpB1``/``KpB2``, Auger ``K`` neben ``KLL``/``KLX``/``KXY`` und Konversion ``N+``
+    neben ``N`` und ``O`` (über 1022 keV teils mit innerer Paarbildung). Steht die Sammelzeile allein, bleibt sie
+    ohne Kennzeichen: Dann ist sie die einzige Angabe.
+    """
+    def group(r: dict) -> tuple:
+        kind = r.get("radiation") or r.get("type")
+        # Konversionslinien gehören zu einem Übergang: N und N+ stehen bei derselben Energie
+        return r.get("nuclide"), r.get("decay_mode"), kind, r.get("energy_kev") if kind == "CE" else None
+
+    lines = list(lines)
+    present: dict[tuple, set] = {}
+    for r in lines:
+        present.setdefault(group(r), set()).add(r.get("xray_line") or r.get("shell"))
+    n = 0
+    for r in lines:
+        g, label = group(r), r.get("xray_line") or r.get("shell")
+        if (g[2], label) not in _SUM_PARTS:
+            continue
+        parts = _SUM_PARTS[g[2], label]
+        if (present[g] - {label, None}) if parts is None else (present[g] & parts):
+            r["sum_line"] = True
+            n += 1
+    return n
