@@ -3,6 +3,13 @@
 Paketversionen (Git-Tags). Die Spezifikation hat eine eigene Version (`docs/NUCDB-SPEC.md`,
 Abschnitt 11); Tools prüfen die Spezifikation über `schema_version`, nicht die Paketversion.
 
+## Unveröffentlicht
+
+- **Editor, Speichern:** Nach ergänzter Dateiendung wird vor dem Überschreiben gefragt; Namen mit Punkt („Probe 1.2“) bleiben
+  vollständig.
+- **Editor, Fehler:** Unerwartete Programmfehler erscheinen als Meldung statt nur im Terminal.
+- **Editor, Zahlenfelder:** Ein Komma oder Punkt in einem Feld für ganze Zahlen fällt nicht mehr still weg (aus „5,2“ wurde 52).
+
 ## 1.9.0 – 2026-12-30
 
 Daten inhaltlich geprüft und berichtigt (Datenstand 2026.12.7), bessere Betadaten in lokalen Datenbanken. Spezifikation **1.8**

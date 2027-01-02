@@ -45,6 +45,11 @@ def main(argv: list[str] | None = None) -> int:
     w = MainWindow(db, curation)
     raw = _without_lang(sys.argv[1:] if argv is None else argv)      # nach dem Sprachwechsel gilt die neue Wahl
     w.restart_command = _restart_command(args, raw)
+    from .error_report import ErrorReporter
+    reporter = ErrorReporter(lambda: (i18n.tr("Unerwarteter Programmfehler"), i18n.tr(
+        "Im Programm ist ein unerwarteter Fehler aufgetreten. Die letzte Aktion wurde vielleicht nicht vollständig "
+        "ausgeführt.")), app)
+    reporter.install()
     w.show()
     return app.exec()
 

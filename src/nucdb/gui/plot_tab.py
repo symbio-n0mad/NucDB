@@ -14,8 +14,8 @@ from matplotlib.figure import Figure
 from PySide6.QtCore import QEvent, Qt, Signal
 import re
 
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QSpinBox, QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit,
+                               QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from ..db import NucDB
 from . import theme
@@ -29,6 +29,8 @@ from ..plotting.render import IMAGE_FORMATS, Drawn, draw, nearest, set_highlight
 from .field_combo import FieldCombo
 from .formula_dialog import FormulaManager
 from .nuclide_panel import NuclidePanel
+from .number_fields import IntegerSpinBox
+from .save_path import ask_save_path
 
 CUSTOM = "__custom__"
 USER = "user:"            # Präfix der eigenen Vorlagen in der Vorlagenliste
@@ -76,7 +78,7 @@ class PlotTab(QWidget):
                              "Nuklide je Klasse von X (Y wird nicht gebraucht), gestapelt nach einer Kategorie "
                              "als Farbe")
         row1.addWidget(self.kind)
-        self.bins = QSpinBox()
+        self.bins = IntegerSpinBox()
         self.bins.setRange(0, 500)
         self.bins.setSpecialValueText("Klassen: auto")
         self.bins.setPrefix("Klassen: ")
@@ -791,12 +793,13 @@ class PlotTab(QWidget):
             return None
         if not path:
             filt = ";;".join(f"{f.upper()} (*.{f})" for f in IMAGE_FORMATS)
-            path, _ = QFileDialog.getSaveFileName(self, "Bild exportieren", self._default_name() + ".png", filt)
-            if not path:
+            path = ask_save_path(self, "Bild exportieren", self._default_name() + ".png", filt,
+                                 (".png", *(f".{f}" for f in IMAGE_FORMATS)))
+            if path is None:
                 return None
         p = Path(path)
         if p.suffix.lstrip(".").lower() not in IMAGE_FORMATS:
-            p = p.with_suffix(".png")
+            p = p.with_name(p.name + ".png")
         try:
             fig = Figure(figsize=tuple(self.figure.get_size_inches()))     # hell, außer „Grafiken immer dunkel“
             out = draw(fig, self.data, highlight=self.current, marked=self.marked, theme=theme.export_theme())
@@ -813,13 +816,13 @@ class PlotTab(QWidget):
         if self.data is None:
             return None
         if not path:
-            path, _ = QFileDialog.getSaveFileName(self, "Daten exportieren", self._default_name() + ".csv",
-                                                  "CSV (*.csv);;gnuplot (*.dat)")
-            if not path:
+            path = ask_save_path(self, "Daten exportieren", self._default_name() + ".csv",
+                                 "CSV (*.csv);;gnuplot (*.dat)", (".csv", ".dat", ".txt"))
+            if path is None:
                 return None
         p = Path(path)
         if p.suffix.lower() not in (".csv", ".dat", ".txt"):
-            p = p.with_suffix(".csv")
+            p = p.with_name(p.name + ".csv")
         try:
             return write_table(self.data, p)
         except OSError as e:

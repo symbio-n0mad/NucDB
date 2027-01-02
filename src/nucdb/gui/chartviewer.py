@@ -38,9 +38,10 @@ from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QRunnable, QSetting
 from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPainterPath, QPen, QPixmap
 from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QFileDialog, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox,
-                               QProgressDialog, QPushButton, QSpinBox, QToolBar, QVBoxLayout, QWidget)
+                               QProgressDialog, QPushButton, QToolBar, QVBoxLayout, QWidget)
 
 from .. import elements, names
+from .number_fields import IntegerSpinBox
 
 TILE_SIZE = 512        # Kantenlänge der Kacheln beim Erzeugen
 CACHE_TILES = 400      # Kacheln im Speicher (je ca. 1 MB)
@@ -960,7 +961,7 @@ class ChartWindow(QMainWindow):
         self.act_cal = tb.addAction("Kalibrieren", self.toggle_calibration)
         self.act_cal.setCheckable(True)
         tb.addWidget(QLabel(" Abschnitt: "))
-        self.segment = QSpinBox()
+        self.segment = IntegerSpinBox()
         self.segment.setRange(1, 20)
         self.segment.setToolTip("Große Karten bestehen aus versetzten Streifen. Jeder Streifen ist ein eigener "
                                 "Abschnitt mit eigenen Kalibrierpunkten.")

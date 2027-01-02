@@ -19,7 +19,7 @@ from PySide6.QtCore import QPoint, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QPushButton,
-                               QSpinBox, QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem,
+                               QStackedWidget, QToolButton, QTreeWidget, QTreeWidgetItem,
                                QVBoxLayout, QWidget)
 
 from .. import elements, units
@@ -28,6 +28,8 @@ from ..db import NucDB
 from ..peaksearch import (DECAY_CATEGORIES, GROUPS, LISTS, SEPARATE_LISTS, STATES, WINDOW_MODES, Hit,
                           PeakSearcher, Query, energy_of, parse_energies, parse_nuclide_list, rank, strength,
                           transition_text)
+from .number_fields import IntegerSpinBox
+from .save_path import ask_save_path
 from .table import ROW_ROLE, Column, make_table, selected_row
 
 KIND_TEXT = {"decay": "Linie", "single_escape": "Single-Escape", "double_escape": "Double-Escape",
@@ -375,7 +377,7 @@ class PeakTab(QWidget):
         self.view_mode.currentIndexChanged.connect(self._show_results)
         row.addWidget(self.view_mode)
         row.addWidget(QLabel("Gegenprobe:"))
-        self.others = QSpinBox()
+        self.others = IntegerSpinBox()
         self.others.setRange(0, 30)
         self.others.setValue(5)
         self.others.setSuffix(" Linien")
@@ -930,8 +932,8 @@ class PeakTab(QWidget):
     def export_csv(self, path: str | None = None) -> None:
         if path is None:
             start = str(Path(self._last_dir or Path.home()) / "peaksuche.csv")
-            path, _f = QFileDialog.getSaveFileName(self, "Ergebnis speichern", start, "CSV (*.csv)")
-            if not path:
+            path = ask_save_path(self, "Ergebnis speichern", start, "CSV (*.csv)", (".csv", ".txt"))
+            if path is None:
                 return
         try:
             with open(path, "w", newline="", encoding="utf-8-sig") as fh:

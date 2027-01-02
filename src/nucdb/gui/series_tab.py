@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QLineF, QPoint, QPointF, QRectF, QSettings, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPainterPathStroker, QPen, QPolygonF
-from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QFileDialog, QGraphicsItem, QGraphicsPathItem,
+from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QGraphicsItem, QGraphicsPathItem,
                                QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QHBoxLayout, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QSplitter, QTextBrowser, QVBoxLayout, QWidget)
 
@@ -22,6 +22,7 @@ from ..db import NucDB, UnknownNuclideError
 from ..plotting.data import decay_category
 from ..series import MAIN, RARE, SUSPECTED, Branch, SeriesView
 from .graphics import ZoomView, decay_color, export_scene, scheme, text_on
+from .save_path import ask_save_path
 
 CELL_W, CELL_H = 156, 130         # Rasterzelle: Lücken für Beschriftungen (β⁻ waagrecht, α in der Zeilenlücke)
 TILE_W, TILE_H = 112, 80          # Kachel (bei Isomer und Grundzustand geteilt)
@@ -796,12 +797,10 @@ class SeriesTab(QWidget):
             return None
         title = self.data.info.label if self.data.info else f"Kette ab {self.data.root}"
         if path is None:
-            path, _f = QFileDialog.getSaveFileName(self, "Zerfallsreihe exportieren", f"{title}.svg",
-                                                   "SVG (*.svg);;PNG (*.png)")
-            if not path:
+            path = ask_save_path(self, "Zerfallsreihe exportieren", f"{title}.svg",
+                                 "SVG (*.svg);;PNG (*.png)", (".svg", ".png"))
+            if path is None:
                 return None
-            if Path(path).suffix.lower() not in (".svg", ".png"):
-                path += ".svg"
         try:
             with theme.exporting():                  # Export hell, außer „Grafiken immer dunkel“
                 self.render()

@@ -14,9 +14,9 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QPainterPath, QPainterPathStroker, QPen, QPolygonF
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGraphicsItem, QGraphicsPathItem,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QGraphicsItem, QGraphicsPathItem,
                                QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QHBoxLayout,
-                               QApplication, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSpinBox,
+                               QApplication, QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton,
                                QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from .. import levelscheme, names, units
@@ -24,6 +24,8 @@ from . import i18n, theme
 from ..db import NucDB
 from ..levelscheme import FEED_TEXT, Scheme, SchemeFilter, Transition
 from .graphics import ZoomView, export_scene, is_dark, scheme
+from .number_fields import IntegerSpinBox
+from .save_path import ask_save_path
 
 # Geometrie (Szenenkoordinaten)
 LEVEL_MIN_W = 320
@@ -305,7 +307,7 @@ class LevelSchemeTab(QWidget):
             cb.toggled.connect(lambda _b: self.apply_filters())
             row.addWidget(cb)
         row.addWidget(QLabel("max."))
-        self.max_levels = QSpinBox()
+        self.max_levels = IntegerSpinBox()
         self.max_levels.setRange(5, 2000)
         self.max_levels.setValue(levelscheme.DEFAULT_MAX_LEVELS)
         self.max_levels.setSuffix(" Niveaus")
@@ -1116,9 +1118,9 @@ class LevelSchemeTab(QWidget):
             return None
         if path is None:
             base = (self.data.parent or self.data.nucleus).replace("/", "_")
-            path, _f = QFileDialog.getSaveFileName(self, "Niveauschema exportieren", f"niveauschema-{base}.svg",
-                                                   "SVG (*.svg);;PNG (*.png);;CSV (*.csv)")
-            if not path:
+            path = ask_save_path(self, "Niveauschema exportieren", f"niveauschema-{base}.svg",
+                                 "SVG (*.svg);;PNG (*.png);;CSV (*.csv)", (".svg", ".png", ".csv"))
+            if path is None:
                 return None
         path = Path(path)
         try:
